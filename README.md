@@ -153,6 +153,7 @@ The product overview stays here. The engineering notes live in the docs:
 | [Architecture and repository map](docs/architecture.md) | The three layers, the Android process model, and where each part of the repo lives. |
 | [The quick-add parser](docs/quick-add-parser.md) | The grammar, examples, live highlighting, and how to add a phrase or language. |
 | [Data model and sync](docs/data-model-and-sync.md) | The local replica, op log, hybrid clock, conflict rule and repeating-task records. |
+| [E2EE v2 envelope](docs/e2ee-v2.md) | Timestamp-bound ciphertexts, the read path and the switch-over checklist. |
 | [Reminders](docs/reminders.md) | The pure planner, Android alarms and snooze handling. |
 | [The home-screen widget](docs/home-screen-widget.md) | Snapshot building, native rendering, tap actions and widget look settings. |
 | [Settings](docs/settings.md) | Account preferences versus device-only settings, and the server tab. |

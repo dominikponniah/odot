@@ -13,9 +13,11 @@ Status values: **todo** · **doing** · **done**.
 (workspaces, project sharing, invitations, public links) and Milestone 4 (export,
 statistics, activity, theming) are done, except that note pages await the notes
 feature. Milestone 3 (enable/disable, resumable rewrite, file encryption and
-biometric unlock) is done. Milestone 5 (1.13 grouping and quick filters) is open.
-Inside Milestone 3, `enc:v2:` read support (3.5) remains open. The device relay is
-outside this roadmap.
+biometric unlock) is done; its `enc:v2:` read path (3.5) is also done, with writes
+deliberately left on v1. Milestone 5 is partly done: deadline grouping is done,
+duration quick filters and their synced layout are done, and the custom-query step
+remains. Milestone 6 (Open Loops and the Next action view) is open. The device
+relay is outside this roadmap.
 
 ---
 
@@ -341,7 +343,7 @@ Platform failure is caught and the passphrase remains the fallback.
 
 ### 3.5 Read `enc:v2:` ciphertexts
 
-**Status: todo.**
+**Status: done (read path); writes remain v1.**
 
 **Why** OpenTodo 1.12 introduced `enc:v2:`, which binds a ciphertext to the
 timestamp of the operation that carries it. OTDA understands only `enc:v1:`, so a
@@ -349,19 +351,19 @@ v2 value written through REST, MCP or `ot` currently shows as `[Cannot decrypt]`
 The upstream apps still write v1, which gives us time; this becomes urgent when
 they switch writes to v2.
 
-**Scope**
-- Accept both `enc:v1:` and `enc:v2:` in the E2EE decoder.
-- For v2, read the 8-byte big-endian stamp and verify it equals the operation
-  timestamp, then build the v2 AAD:
-  `"opentodo/e2ee/v2\0" + entity + "\0" + entityId + "\0" + field + "\0" + stamp`.
-- Thread the operation timestamp into the decrypt path; a v2 value whose stamp
-  does not match is refused as `[Cannot decrypt]`, never accepted as newer.
-- Keep **writing v1** until OpenTodo switches its own apps; do not rewrite existing
-  values yet.
-- Cover the shared v1/v2 vectors and a mismatched-stamp case.
+**Implemented**
+- Both `enc:v1:` and `enc:v2:` are accepted by the decoder.
+- V2 verifies the 8-byte big-endian stamp against the operation timestamp and
+  builds the v2 AAD; a mismatch is refused as `[Cannot decrypt]`.
+- `openOp` passes the op `ts`; `openLocalReplica` passes the stored field `ts`.
+- `encryptValueV2` exists and is covered by OpenTodo's vectors, but production
+  still calls `encryptValue` (v1).
+- See [the v2 envelope guide](docs/e2ee-v2.md).
 
-**Notes** this is a read-compatibility change, not a format migration. Do not
-combine it with re-encrypting existing values; that is a later upstream switch.
+**Remaining when upstream switches writes**
+- Thread the outgoing op timestamp into `seal`; call `encryptValueV2`.
+- Re-encrypt existing values only when OpenTodo does, or as an explicit migration.
+- Keep the v1 read branch indefinitely.
 
 ---
 
@@ -456,7 +458,8 @@ existing sections.
 
 ### 5.1 Group by deadline
 
-**Status: todo.**
+**Status: done for Inbox, Today and project lists.** Label/saved-view grouping
+lands when those surfaces exist.
 
 **Why** OpenTodo 1.13 lets Inbox, Today, projects, labels and saved views group by
 a task's **deadline** (Earlier, Today, Tomorrow, each later date, No deadline).
@@ -477,7 +480,8 @@ choice is a view preference, so do not stamp task fields.
 
 ### 5.2 Quick filters
 
-**Status: todo.**
+**Status: doing — duration filters and the synced layout are implemented; the
+custom-query step is still open.**
 
 **Why** OpenTodo 1.13's Filter button opens a compact panel of quick filters, with
 a custom query and a synced order. OTDA has no quick-filter surface, even though
@@ -502,6 +506,109 @@ The order is a user preference, not a view's sort.
 
 ---
 
+## Milestone 6 — Open Loops and the Next action view
+
+**Status: todo.** This is the largest remaining product milestone. OpenTodo's
+**Open Loops** method is a GTD-inspired workflow around five moves: **Catch,
+Clarify, Place, Do, Review**. Its central promise is that every project always
+shows one concrete **next action**, and the **Next** view is where those actions
+are worked from.
+
+The upstream contract is documented in
+`docs/method/overview.md`, `docs/method/do.md` and `docs/method/place.md`; the
+OpenAPI already exposes every field needed, so this is a client feature, not a
+server migration.
+
+### 6.1 The Next view
+
+**Scope**
+- Add a **Next** destination beside Today/Upcoming/Inbox, reachable from the
+  sidebar and, on a phone, the More group.
+- For every live project, show its **first available task**: the first task in
+  project order that is not completed, deleted, blocked by another open task,
+  deferred to a later start, assigned to someone else, or parked in Someday.
+- Group rows by **context**: a label whose name starts with `@` (for example
+  `@home`, `@computer`, `@calls`). Tasks without a context go under **Anywhere**.
+- Show a line above the list: how many next actions exist and how many projects
+  have none.
+- Under **Without a next action**, list those projects with their open count and
+  the age of their last progress, and offer **Add next step**. Adding a step
+  creates a task in that project; choosing an existing task (such as a Someday
+  task) clears its earlier start/Someday state.
+- Respect blocked-by, start dates, assignment, project sharing and E2EE exactly
+  as the normal lists do. Never expose another account's assigned task.
+- Reuse the existing task row, project chooser and label chips; no new task
+  fields are needed.
+- Tests: project order, exclusions, contexts, empty projects, multiple projects,
+  a repeating task, a blocked task and a deferred/Someday task.
+
+**Notes** "next action" is a decision about the project's order, not a new stored
+flag. A task can become the next action without any write; only **Add next step**
+writes a task.
+
+### 6.2 Loop home
+
+**Scope**
+- A dashboard with:
+  - a **Next step** card naming the next move and why, with one primary button:
+    Clarify when the Inbox has items, then Place when a project has no next
+    action, then Review when a rhythm is due, then Do when a next action exists,
+    otherwise Catch;
+  - the five-move **stepper** with live counts and a done mark when a move has
+    nothing waiting;
+  - the open move below it, with Back closing it and the address/state preserved.
+- **Clarify** opens the Inbox triage decisions; **Place** opens projects without a
+  next action and stalled projects; **Do** opens Today's focus and Next by
+  context; **Review** lists the Daily check, weekly review and Monthly look when
+  those rhythms exist.
+- Keep it usable offline from the replica; no server-only counts.
+- On a phone, use full-width cards and the same bottom navigation as the rest of
+  the app.
+
+**Notes** this milestone can land in slices: Next first, then the Loop home, then
+the review rhythms. The Loop home must not become a second task list with
+different rules; it reads the same view rules as Next and Inbox.
+
+### 6.3 How you work
+
+**Scope**
+- Add the account preference **How you work**: `lists` (default), `companion`
+  (method hints) and `first` (full Open Loops).
+- Store it as the upstream additive preference under `user_prefs`; sync it and
+  apply an unknown value as `lists`.
+- In `companion` and `first`, show the small move link beside the relevant screen
+  title (Inbox → Catch, triage → Clarify, Next → Do, Waiting → Place, reviews →
+  Review).
+- Offer **Loop home** as a start view on this device; do not change another
+  device's start view.
+- A missing or old preference must leave the current UI unchanged.
+- Tests: default, companion, first, unknown value, offline change and sync.
+
+### 6.4 Project health and `no_next_action`
+
+**Scope**
+- Read and display the project flag `no_next_action` from OpenTodo 1.11+.
+- Add **Needs a next action** to the project menu; editing it writes one synced
+  project field and is available to owners/admins of a shared project.
+- A project marked as not needing one is omitted from **Without a next action**,
+  stalled markers and the Loop home's Place count; its tasks still appear in Next
+  and normal lists.
+- Define "stalled" from the replica without a server query: no open-task progress
+  or completion for the upstream threshold; keep the threshold in one constant and
+  test the boundary.
+- Do not infer health for archived, deleted or empty projects.
+
+**Notes** `no_next_action` is already preserved in `Project.raw`; this is the first
+UI that reads or writes it. Do not add a second local flag.
+
+### 6.5 Deliberately later
+
+The Daily check's focus slots, weekly review, Monthly look, Waiting screen,
+Graduated habits and full method onboarding can follow after 6.1–6.4. They reuse
+the same Next/Place data and should not block the first useful release.
+
+---
+
 ## Suggested order
 
 1. Trash → task metadata → subtasks (all local, no new routes, immediate value).
@@ -513,6 +620,9 @@ The order is a user preference, not a view's sort.
    (the riskiest work, and the only part that can lose data if it is wrong).
 6. `enc:v2:` read support before OpenTodo switches its apps from writing v1.
 7. Deadline grouping and quick filters after the existing view rules are stable.
+8. **Next** first, then the Loop home, then project health and the `How you work`
+   preference; ship the Next view on its own rather than waiting for the whole
+   method.
 
 ## Assumptions to check before starting
 

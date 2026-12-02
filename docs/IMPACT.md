@@ -110,17 +110,18 @@ an upstream-only field does not require a client migration.
 
 ### Encryption: `enc:v1:` and `enc:v2:`
 
-OTDA currently writes and reads **`enc:v1:`** only. OpenTodo 1.12 introduced
-**`enc:v2:`**, which binds a ciphertext to its operation timestamp:
+OTDA currently writes **`enc:v1:`** and reads both v1 and **`enc:v2:`**. OpenTodo
+1.12 introduced the v2 format, which binds a ciphertext to its operation
+timestamp:
 
 ```text
 enc:v2: + b64url(stamp(8) || nonce(12) || AES-256-GCM(...) || tag(16))
 AAD = "opentodo/e2ee/v2\0" + entity + "\0" + entityId + "\0" + field + "\0" + stamp
 ```
 
-The current OpenTodo apps still write v1, so there is no immediate break. A v2
-value written through REST, MCP or `ot` would display as `[Cannot decrypt]` in
-OTDA. Reading v2 without writing it is tracked in the roadmap.
+The current OpenTodo apps still write v1, so there is no immediate break. OTDA's
+v2 read path verifies the stamp against the operation timestamp; writes stay v1
+until OpenTodo switches. See [the v2 envelope guide](e2ee-v2.md).
 
 ### Notification completion
 
@@ -137,12 +138,11 @@ These are product gaps, not compatibility breaks:
 - **Time entries** — the synced data is accepted by the replica but there is no
   time-entry UI or Statistics view.
 - **Locations map** — no map surface.
-- **Group by deadline** — unknown grouping from an upstream view is not rendered
-  as a deadline group.
-- **Quick filters** — the synced filter order is not exposed.
 - **Loop / next-action view** — no Loop home or Next view.
 - **Upstream Inbox widget and iPhone push** — OTDA has its own widget and no
   iPhone push relay.
+- **Custom quick-filter queries** — duration filters and their synced order are
+  implemented; the upstream query step is not.
 
 ## Maintenance rule
 
