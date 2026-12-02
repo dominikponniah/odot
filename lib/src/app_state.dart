@@ -569,6 +569,11 @@ class AppState extends ChangeNotifier {
     _pendingSignedIn = null;
     _pendingMethod = null;
     _server = await _auth.health(client);
+    await refreshMfaStatus();
+    if (mfaEnrolmentRequired) {
+      notifyListeners();
+      return;
+    }
     _encryptionReady = loadEncryption();
     await _encryptionReady;
     await _openReplica();
