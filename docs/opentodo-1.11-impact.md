@@ -1,5 +1,9 @@
 # OpenTodo 1.11: what changes for OTDA
 
+> **Superseded for server compatibility by 1.13:** see
+> [the 1.13 impact note](opentodo-1.13-impact.md). The API remained additive;
+> 1.13 adds a project flag and new, unused routes.
+
 Checked on 28 November 2026 against the published
 [v1.11.0 release](https://github.com/OpenTodoApp/OpenTodo/releases/tag/v1.11.0),
 its changelog and the v1.10.1…v1.11.0 comparison, including both OpenAPI
