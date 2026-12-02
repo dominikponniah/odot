@@ -1,5 +1,27 @@
 # Work log
 
+## 2026-12-02 20:25 — Publish APKs before the AAB
+
+**Goal:** Make each release’s APKs downloadable as soon as the APK build finishes, then add the AAB to the same prerelease after it builds.
+
+**Decisions:**
+- The APK build is followed immediately by the GitHub prerelease publish, before the AAB build. The upload-artifact step moved after the publish so it cannot delay access.
+- The AAB build then publishes into the existing release with `softprops/action-gh-release`; no second release is created. Release notes are generated on the first publish only.
+- The prerelease remains a prerelease after the AAB is attached, matching the previous release policy.
+
+**Workflow:** APKs → prerelease → APK artifact → AAB → AAB artifact → add AAB to release.
+
+**Trajectory:**
+- [x] Rewrite the release workflow
+- [x] Validate YAML/diff
+- [ ] Push and verify v1.6.2 partial release timing
+
+**Validation:** not run yet.
+
+**Release:** next tag `v1.6.2`.
+
+---
+
 ## 2026-12-02 20:10 — Use the white launcher mark in-app
 
 **Goal:** Replace the remaining dark in-app logo shown on onboarding, About and the other brand marks.
