@@ -22,16 +22,21 @@
 - [x] Odot rename in app, widget, release, README/docs and remote
 - [x] Analyze and targeted offline tests
 - [x] Full test suite
-- [ ] Push and GitHub build
+- [x] Push and GitHub build
 
 **Observed:**
 - Global case-insensitive string replacement also touched internal identifiers (`otdaLog`, `OtdaDb`, package ids, notification icon and device prefix); restored those before analysis.
 - The repository rename means old release URLs redirect, but the remote is now `https://github.com/driftywinds/odot.git`.
 - The first full run had one flaky `task_sheet_test` case; it passed alone and the full suite passed on rerun (706 tests, 1 skipped).
+- CI `46893702230` passed; release `46894636577` passed on the first run.
 
 **Validation:** `dart analyze lib test` clean; `flutter test --exclude-tags integration` passed 706 tests (1 skipped).
 
-**Release:** not started.
+**Release:** commit `247dc57`; CI `46893702230` succeeded. Tag `v1.5.11` published as **Odot v1.5.11**:
+https://github.com/driftywinds/odot/releases/tag/v1.5.11
+Assets are `odot-1.5.11-*.apk` and `odot-1.5.11.aab`.
+
+**Result:** Offline accounts, local sign-in merge/replace, detach-to-local, disabled encryption while local and retained app lock are shipped. The app, widget and release are branded Odot; `com.dw.otda`, `otda://`, storage keys and database filenames are unchanged. The “replace server with this device” choice remains deliberately unavailable because no atomic remote-account replacement exists.
 
 ---
 
