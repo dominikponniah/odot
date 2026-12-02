@@ -51,6 +51,22 @@ Offline-first, with the same data model as the server so every device converges.
 - Platforms: Android, iOS (the home-screen widget, the quick-add popup and the
   exact-alarm reminders are Android only)
 
+## Quick add
+
+<p align="center">
+  <img src="assets/parser.gif"
+    alt="OTDA's quick-add sheet highlighting the date, time, priority, project and estimate while a task is typed"
+    width="560">
+</p>
+
+<p align="center">
+  <sub>Type it the way you say it — date, time, priority, project and estimate light up as you go.</sub>
+</p>
+
+Type `call Sam tomorrow 3pm p1 #work 30m` and the composer highlights every
+piece it understands before anything is saved. The parser runs on the device, so
+the preview and highlighting work offline. [How the parser works](docs/quick-add-parser.md).
+
 ## Screens
 
 <p align="center">
