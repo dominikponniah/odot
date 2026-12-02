@@ -17,11 +17,15 @@
 - [x] Reorder Inbox sections, including deadline grouping
 - [x] Update tests and widget docs
 - [x] Analyze and run the full test suite
-- [ ] Push and run GitHub build
+- [x] Push and run GitHub build
 
 **Validation:** `dart analyze lib test` clean; `flutter test --exclude-tags integration` passed 704 tests (1 skipped).
 
-**Release:** pending.
+**Release:** commit `9edc46f`; CI `46884609876` succeeded. The first release run
+`46885423978` failed on a transient Gradle Maven resolution (`commons-codec`,
+`javawriter`, `jsr305` missing); rerunning the failed job succeeded. Tag `v1.5.10`
+published with universal/per-ABI APKs and the AAB:
+https://github.com/driftywinds/OTDA/releases/tag/v1.5.10
 
 ---
 
