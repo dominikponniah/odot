@@ -140,7 +140,7 @@ internal object WidgetRenderer {
             views.setViewVisibility(R.id.setup, View.GONE)
             views.setViewVisibility(R.id.content, View.VISIBLE)
 
-            views.setTextViewText(R.id.title, if (refreshing) "Refreshing…" else snapshot.name.ifBlank { "OTDA" })
+            views.setTextViewText(R.id.title, if (refreshing) "Refreshing…" else snapshot.name.ifBlank { "Odot" })
             views.setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_SP, style.sp(20))
             views.setViewVisibility(R.id.refresh_icon, if (refreshing) View.GONE else View.VISIBLE)
             views.setViewVisibility(R.id.refresh_active, if (refreshing) View.VISIBLE else View.GONE)

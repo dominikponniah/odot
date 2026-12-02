@@ -41,7 +41,7 @@ class TasksWidgetConfigActivity : Activity() {
             }
         }
 
-        title = "OTDA widget"
+        title = "Odot widget"
         val list = ListView(this).apply {
             adapter = ArrayAdapter(
                 this@TasksWidgetConfigActivity,

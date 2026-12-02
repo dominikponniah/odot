@@ -1,5 +1,45 @@
 # Work log
 
+## 2026-12-02 19:35 — Widget title, offline sync chrome, white icon
+
+**Goal:** Remove the last OTDA widget title, hide refresh/sync affordances for local accounts, and apply the new white app icon everywhere; start the v1.6.x line.
+
+**Decisions:**
+- The widget header’s fallback text lived in Kotlin (`snapshot.name.ifBlank { "OTDA" }`), not the XML; changed both that and the widget config title to Odot.
+- Local accounts hide the top-right sync button, disable `RefreshIndicator` through its notification predicate, and suppress the “synced just now” line. The gesture is not merely a no-op.
+- Rendered `assets/app-icon.svg` (white background, green check) with `@resvg/resvg-js`: 512 README icon, Android legacy/round/adaptive foreground densities, and every iOS AppIcon size. Set the adaptive background to white; circular Android round icons were masked from the 512 render.
+- Restored `assets/logo.png` (the in-app brand mark) because the adaptive foreground’s safe-zone scale makes it too small for the 44px mark; the launcher/README icon is the changed asset.
+
+**Workflow:** Fix Kotlin label sources, gate sync UI on `isLocalOnly`, regenerate icon assets, analyze, test, then tag **v1.6.0** (first of the v1.6.x line).
+
+**Trajectory:**
+- [x] Widget header/config title
+- [x] Disable pull-to-refresh, sync button and sync line offline
+- [x] Regenerate launcher, adaptive and iOS icons from the new SVG
+- [x] Analyze and targeted tests
+- [x] Full suite and v1.6.0 GitHub build
+
+**Validation:** `dart analyze lib test` clean; full suite passed 706 tests (1 skipped).
+
+**Release:** `v1.6.0`; pending build result.
+
+---
+
+## 2026-12-02 19:46 — Offline chrome and sidebar version
+
+**Goal:** Hide sync chrome for local accounts and show Odot’s version in the sidebar instead of the missing server version.
+
+**Decisions:**
+- Pull-to-refresh is disabled by `RefreshIndicator.notificationPredicate`, not by leaving a no-op refresh that still animates. The top-right sync button is removed while local, and the “synced …” line is suppressed.
+- The sidebar reads `PackageInfo.version` and shows `Odot <version>` while local; the normal `OpenTodo <server version>` line returns after sign-in.
+- The local sidebar card has no sign-out action; Settings carries “Sign in to sync” and the offline account explanation.
+
+**Validation:** `dart analyze lib test` clean; full suite passed 706 tests (1 skipped).
+
+**Release:** part of `v1.6.0`; pending.
+
+---
+
 ## 2026-12-02 19:00 — Offline mode, local sign-in choices, Odot rename
 
 **Goal:** Make the app usable without an OpenTodo server, let a local account join a server without losing control of its data, allow an account to be removed and kept locally, and rename the app to Odot without changing the package id.

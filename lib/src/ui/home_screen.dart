@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../app_state.dart';
@@ -117,12 +118,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// setting changes while this screen is still underneath Settings.
   bool _showWeekStats = false;
 
+  /// The installed app version, shown instead of a server version while local.
+  String _appVersion = '';
+
   @override
   void initState() {
     WidgetsBinding.instance.addObserver(this);
     widget.state.e2eeLocked.addListener(_askForPassphrase);
     widget.state.addListener(_onLocalSettingsChanged);
     _showWeekStats = widget.state.showWeekStats;
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => _appVersion = info.version);
+    }).catchError((Object _) {});
     // The account can already be locked when this screen is built (the record is
     // read during sign-in, before the shell exists). Listening alone would wait for
     // a change that already happened, so ask on the first frame.
@@ -762,6 +769,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _refresh() async {
+    if (widget.state.isLocalOnly) return;
     await widget.state.syncNow();
     await _load();
     if (!mounted) return;
@@ -1178,6 +1186,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       child: Scaffold(
       key: _scaffoldKey,
       drawer: _AppDrawer(
+        appVersion: _appVersion,
         state: widget.state,
         view: _view,
         workspaces: _workspaces,
@@ -1203,6 +1212,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         showReviews: _reviewsEnabled,
       ),
       body: RefreshIndicator(
+        notificationPredicate: (_) => !widget.state.isLocalOnly,
         onRefresh: _refresh,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
@@ -1247,23 +1257,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 // The actions sit in equal 48px boxes so the icons are evenly
                 // spaced, and the spinner takes the same box instead of nudging
                 // its neighbour while a sync runs.
-                SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: widget.state.isSyncing
-                      ? const Center(
-                          child: SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                if (!widget.state.isLocalOnly)
+                  SizedBox(
+                    width: 48,
+                    height: 48,
+                    child: widget.state.isSyncing
+                        ? const Center(
+                            child: SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          )
+                        : IconButton(
+                            tooltip: 'Sync now',
+                            onPressed: _refresh,
+                            icon: const Icon(Icons.sync_rounded),
                           ),
-                        )
-                      : IconButton(
-                          tooltip: 'Sync now',
-                          onPressed: _refresh,
-                          icon: const Icon(Icons.sync_rounded),
-                        ),
-                ),
+                  ),
                 IconButton(
                   tooltip: 'Settings',
                   onPressed: () => Navigator.of(context).push(
@@ -1283,7 +1294,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         : (_view == TaskView.inbox ? 'Everything, in one place' : null)),
                 state: widget.state,
                 shown: _isPersonalView ? tasks.where(_isMyTask).length : tasks.length,
-                showSync: _syncFlash,
+                showSync: _syncFlash && !widget.state.isLocalOnly,
               ),
             ),
             if (_view == TaskView.today && _reviewsEnabled && _showWeekStats && _weekStats != null)
@@ -1494,7 +1505,7 @@ class _Header extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(subtitle == null ? count : '$subtitle · $count', style: muted),
-          if (error != null || showSync) ...[
+          if (!state.isLocalOnly && (error != null || showSync)) ...[
             const SizedBox(height: 8),
             Row(
               children: [
@@ -1853,6 +1864,7 @@ const _sidebarRowPadding = EdgeInsets.symmetric(horizontal: 16);
 class _AppDrawer extends StatelessWidget {
   const _AppDrawer({
     required this.state,
+    required this.appVersion,
     required this.view,
     required this.workspaces,
     required this.workspaceId,
@@ -1875,6 +1887,7 @@ class _AppDrawer extends StatelessWidget {
   });
 
   final AppState state;
+  final String appVersion;
   final TaskView view;
   final List<Workspace> workspaces;
   final String? workspaceId;
@@ -2081,16 +2094,22 @@ class _AppDrawer extends StatelessWidget {
                 state.account?.displayName ?? 'Signed in',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              subtitle: Text('OpenTodo ${_versionLabel(state.server?.version)}'),
-              trailing: IconButton(
-                tooltip: 'Sign out',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.logout_rounded, size: 20),
-                onPressed: () async {
-                  Navigator.of(context).pop();
-                  await state.signOut();
-                },
+              subtitle: Text(
+                state.isLocalOnly
+                    ? (appVersion.isEmpty ? 'Odot' : 'Odot $appVersion')
+                    : 'OpenTodo ${_versionLabel(state.server?.version)}',
               ),
+              trailing: state.isLocalOnly
+                  ? null
+                  : IconButton(
+                      tooltip: 'Sign out',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.logout_rounded, size: 20),
+                      onPressed: () async {
+                        Navigator.of(context).pop();
+                        await state.signOut();
+                      },
+                    ),
             )),
             const SizedBox(height: 12),
           ],
