@@ -14,11 +14,11 @@
 **Trajectory:**
 - [x] Rewrite the release workflow
 - [x] Validate YAML/diff
-- [ ] Push and verify v1.6.2 partial release timing
+- [x] Push and verify v1.6.2 partial release timing
 
-**Validation:** not run yet.
+**Validation:** `v1.6.2` release run `46907654652`; APK assets appeared while the run was still in progress, and the AAB was attached to the same prerelease. The workflow completed successfully.
 
-**Release:** next tag `v1.6.2`.
+**Release:** [Odot v1.6.2](https://github.com/driftywinds/odot/releases/tag/v1.6.2), tag `v1.6.2`.
 
 ---
 
