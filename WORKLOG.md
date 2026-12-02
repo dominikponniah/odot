@@ -11,7 +11,7 @@
 
 **Validation:** `dart analyze lib test` clean.
 
-**Release:** next tag `v1.6.1`.
+**Release:** [Odot v1.6.1](https://github.com/driftywinds/odot/releases/tag/v1.6.1) shipped; CI `46905212054`, release `46905225107`.
 
 ---
 
