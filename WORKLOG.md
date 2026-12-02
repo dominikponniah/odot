@@ -21,7 +21,8 @@
 
 **Validation:** `dart analyze lib test` clean; full suite passed 706 tests (1 skipped).
 
-**Release:** `v1.6.0`; pending build result.
+**Release:** `v1.6.0` built successfully (CI `46900835132`, release `46900848611`):
+https://github.com/driftywinds/odot/releases/tag/v1.6.0
 
 ---
 
@@ -36,7 +37,7 @@
 
 **Validation:** `dart analyze lib test` clean; full suite passed 706 tests (1 skipped).
 
-**Release:** part of `v1.6.0`; pending.
+**Release:** part of `v1.6.0`; shipped.
 
 ---
 
