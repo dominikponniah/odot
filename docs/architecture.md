@@ -20,7 +20,7 @@
 
 ## Architecture at a glance
 
-OTDA is three layers around one local database. Nothing in the UI talks to the
+Odot is three layers around one local database. Nothing in the UI talks to the
 server; everything reads and writes the **replica** on the phone, and a sync
 loop reconciles it with the server in the background.
 
@@ -65,7 +65,7 @@ flowchart TB
   Repo --> Occ
   Repo -->|afterDataChanged| Plan --> Rem
   Repo -->|afterDataChanged| Snap --> Wid
-  Wid -->|otda:// links, background isolate| Repo
+  Wid -->|Odot:// links, background isolate| Repo
 ```
 
 Three rules hold the design together:
@@ -91,7 +91,7 @@ Three rules hold the design together:
 | `quickAddMain()` → `QuickAddActivity` | Only the composer, in its own transparent Flutter engine. | The widget's "+" opens fast over whatever app is in front and never touches the main UI. |
 | `onWidgetAction()` (background isolate) | Opens the replica headlessly (`openHeadlessRepo`), applies the action, rewrites snapshots. | Ticking a task in the widget works with the app closed. |
 
-The widget talks to Dart through `otda://` links (`task`, `new`, `complete`,
+The widget talks to Dart through `Odot://` links (`task`, `new`, `complete`,
 `refresh`, `upcoming`). `MainActivity` hands them to `SystemBridge`, which routes
 them in `handleWidgetUri`.
 

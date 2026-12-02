@@ -15,6 +15,7 @@ import '../api/api_exception.dart';
 import '../auth/mfa_service.dart';
 import '../data/repo.dart';
 import 'admin_view.dart';
+import 'connect_screen.dart';
 import 'encryption_settings.dart';
 import 'export_screen.dart';
 import 'format.dart';
@@ -70,6 +71,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted) setState(() => _prefs = {..._prefs, field: value});
   }
 
+  Future<void> _openSignIn() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => ConnectScreen(state: widget.state)),
+    );
+    if (mounted) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -99,7 +107,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 : ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
-                _Section(
+                if (widget.state.isLocalOnly)
+                  _Section(
+                    title: 'Offline account',
+                    children: [
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        leading: const Icon(Icons.cloud_off_rounded, size: 20),
+                        title: const Text('This device only'),
+                        subtitle: const Text('No server, no account, no sync. Everything stays in the local replica.'),
+                      ),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                        leading: const Icon(Icons.login_rounded, size: 20),
+                        title: const Text('Sign in to sync'),
+                        subtitle: const Text('Connect a server and choose whether to merge or replace local data.'),
+                        onTap: () => _openSignIn(),
+                      ),
+                    ],
+                  )
+                else
+                  _Section(
                   title: 'Account',
                   children: [
                     Padding(
@@ -136,10 +164,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     SettingsRow(label: 'Server version', value: server?.version ?? ''),
                   ],
                 ),
-                _Section(
-                  title: 'Two-factor authentication',
-                  children: [_TwoFactorCard(state: widget.state)],
-                ),
+                if (!widget.state.isLocalOnly)
+                  _Section(
+                    title: 'Two-factor authentication',
+                    children: [_TwoFactorCard(state: widget.state)],
+                  ),
                 _Section(
                   title: 'Dates and times',
                   children: [
@@ -215,15 +244,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _Section(
                   title: 'This device',
                   children: [
-                    SettingsRow(label: 'Sync', value: widget.state.syncError ?? 'Connected'),
+                    SettingsRow(
+                      label: 'Sync',
+                      value: widget.state.isLocalOnly ? 'Offline only' : (widget.state.syncError ?? 'Connected'),
+                    ),
                     SettingsRow(
                       label: 'Waiting to send',
-                      value: widget.state.pending == 0 ? 'Nothing' : '${widget.state.pending} change(s)',
+                      value: widget.state.isLocalOnly
+                          ? 'Not syncing'
+                          : (widget.state.pending == 0 ? 'Nothing' : '${widget.state.pending} change(s)'),
                     ),
                   ],
                 ),
                 _Section(title: 'App lock', children: [_AppLockCard(state: widget.state)]),
-                _Section(title: 'End-to-end encryption', children: [EncryptionSettingsCard(state: widget.state)]),
+                _Section(
+                  title: 'End-to-end encryption',
+                  children: widget.state.isLocalOnly
+                      ? [
+                          Opacity(
+                            opacity: 0.45,
+                            child: IgnorePointer(
+                              child: EncryptionSettingsCard(state: widget.state),
+                            ),
+                          ),
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                            child: Text('Sign in to use end-to-end encryption. App lock remains available.'),
+                          ),
+                        ]
+                      : [EncryptionSettingsCard(state: widget.state)],
+                ),
                 _Section(title: 'Notifications', children: [_NotificationsCard(state: widget.state)]),
                 const _Section(title: 'Home screen widget', children: [_WidgetCard()]),
                 _Section(
@@ -321,14 +371,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   children: [const _AboutCard()],
                 ),
                 const SizedBox(height: 24),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await widget.state.signOut();
-                    if (context.mounted) Navigator.of(context).pop();
-                  },
-                  icon: const Icon(Icons.logout_rounded, size: 18),
-                  label: const Text('Sign out'),
-                ),
+                if (!widget.state.isLocalOnly) ...[
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    leading: const Icon(Icons.cloud_off_rounded, size: 20),
+                    title: const Text('Use without an account'),
+                    subtitle: const Text('Keep this device’s data and stop syncing. The server copy is not changed.'),
+                    onTap: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (context) => AlertDialog(
+                          title: const Text('Use the app offline?'),
+                          content: const Text('The current tasks stay on this device. Sync, sharing and encryption stop until you sign in again.'),
+                          actions: [
+                            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+                            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Use offline')),
+                          ],
+                        ),
+                      );
+                      if (ok == true) {
+                        await widget.state.detachToLocal();
+                        if (context.mounted) setState(() {});
+                      }
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await widget.state.signOut();
+                      if (context.mounted) Navigator.of(context).pop();
+                    },
+                    icon: const Icon(Icons.logout_rounded, size: 18),
+                    label: const Text('Sign out'),
+                  ),
+                ],
               ],
             ),
             if (isAdmin)
@@ -483,7 +560,7 @@ class _AboutCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('OTDA', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        Text('Odot', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                         Text(
                           'A client for OpenTodo servers',
                           style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -500,7 +577,7 @@ class _AboutCard extends StatelessWidget {
               InkWell(
                 onTap: () => showLicensePage(
                   context: context,
-                  applicationName: 'OTDA',
+                  applicationName: 'Odot',
                   applicationVersion: info == null ? null : '${info.version} (${info.buildNumber})',
                 ),
                 child: Padding(
@@ -610,7 +687,7 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
     if (!granted) {
       // Refused (or refused before): Android will not show the dialog again, so the
       // only way left is the system settings page.
-      _say('Turn on notifications for OTDA in the screen that just opened.');
+      _say('Turn on notifications for Odot in the screen that just opened.');
       await SystemBridge.openNotificationSettings();
     }
     await _refresh(rearm: true);
@@ -730,7 +807,7 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
         ),
         if (xiaomiFamily) ...[
           divider,
-          status(Icons.restart_alt_rounded, 'Autostart (Xiaomi)', 'Turn on for OTDA',
+          status(Icons.restart_alt_rounded, 'Autostart (Xiaomi)', 'Turn on for Odot',
               onTap: SystemBridge.openAutostart),
         ],
         divider,
@@ -1013,7 +1090,7 @@ class _WidgetCardState extends State<_WidgetCard> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Text(
-            'Applies to every OTDA widget on this phone. Changes show on the home screen right away.',
+            'Applies to every Odot widget on this phone. Changes show on the home screen right away.',
             style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
@@ -1130,14 +1207,14 @@ class _AppLockCardState extends State<_AppLockCard> {
           }
           return;
         }
-        final result = await AppLock.instance.authenticate(reason: 'Turn on OTDA app lock');
+        final result = await AppLock.instance.authenticate(reason: 'Turn on Odot app lock');
         if (!result.ok) {
           if (mounted) setState(() => _error = result.error);
           return;
         }
         await widget.state.setAppLockEnabled(true, lock: false);
       } else {
-        final result = await AppLock.instance.authenticate(reason: 'Turn off OTDA app lock');
+        final result = await AppLock.instance.authenticate(reason: 'Turn off Odot app lock');
         if (!result.ok) {
           if (mounted) setState(() => _error = result.error);
           return;
@@ -1171,7 +1248,7 @@ class _AppLockCardState extends State<_AppLockCard> {
               subtitle: Text(
                 enabled
                     ? 'On — asks after 30 seconds away, or on a fresh start.'
-                    : 'Off — OTDA opens without an authentication prompt.',
+                    : 'Off — Odot opens without an authentication prompt.',
               ),
               value: enabled,
               onChanged: _busy ? null : _toggle,

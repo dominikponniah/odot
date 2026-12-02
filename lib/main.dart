@@ -122,7 +122,7 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
         return AnimatedBuilder(
           animation: AppLock.instance,
           builder: (context, _) => MaterialApp(
-            title: 'OTDA',
+            title: 'Odot',
             debugShowCheckedModeBanner: false,
             themeMode: themes.mode,
             theme: themes.light,

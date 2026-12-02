@@ -43,7 +43,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:text="OTDA"
+                    android:text="Odot"
                     android:textColor="#FFE8ECF2"
                     android:textSize="20sp"
                     android:textStyle="bold" />
@@ -106,7 +106,7 @@
                     android:layout_width="18dp"
                     android:layout_height="18dp"
                     android:layout_gravity="center"
-                    android:contentDescription="Open OTDA"
+                    android:contentDescription="Open Odot"
                     android:src="@drawable/ic_widget_open"
                     android:tint="#FFE8ECF2" />
             </FrameLayout>
@@ -178,7 +178,7 @@
             android:id="@+id/setup_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="OTDA"
+            android:text="Odot"
             android:textColor="#FFE8ECF2"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -188,7 +188,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Open OTDA to set up"
+            android:text="Open Odot to set up"
             android:textColor="#FF94A3B8"
             android:textSize="14sp" />
     </LinearLayout>

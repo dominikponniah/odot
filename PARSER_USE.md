@@ -1,6 +1,6 @@
 # Quick-add parser: what you can type
 
-OTDA's composer is not a command language. It is a **highlighter**.
+Odot's composer is not a command language. It is a **highlighter**.
 
 You type a normal sentence. The parser highlights the parts it understands — dates, times, `p1`, `#project`, `@label`, repeat rules, reminders — removes those parts from the title, and turns them into task fields. Everything it does not highlight stays in the title as text.
 

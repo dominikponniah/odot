@@ -450,7 +450,7 @@ class ReminderService {
 
   // ---- testing ---------------------------------------------------------
 
-  static const _blocked = 'Notifications are blocked for OTDA. Tap "Allow notifications" first.';
+  static const _blocked = 'Notifications are blocked for Odot. Tap "Allow notifications" first.';
 
   /// Posts a notification right now. Proves the permission and the channel.
   Future<String> sendTestNow() async {
@@ -530,7 +530,7 @@ class ReminderService {
 
   /// Everything needed to see why a reminder or the widget misbehaves, as plain text.
   Future<String> debugReport() async {
-    final out = StringBuffer('OTDA reminders debug report\n');
+    final out = StringBuffer('Odot reminders debug report\n');
     Future<void> line(String label, Future<Object?> Function() value) async {
       try {
         out.writeln('$label: ${await value()}');

@@ -498,7 +498,7 @@ class AccountAvatar extends StatelessWidget {
   }
 }
 
-/// The OTDA logo on its own dark tile. The logo is a bare check that runs edge
+/// The Odot logo on its own dark tile. The logo is a bare check that runs edge
 /// to edge of its artwork, so it is inset inside the tile to leave the same
 /// breathing room the launcher icon has.
 class BrandMark extends StatelessWidget {
@@ -526,7 +526,7 @@ class BrandMark extends StatelessWidget {
           'assets/logo.png',
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
-          semanticLabel: 'OTDA logo',
+          semanticLabel: 'Odot logo',
           errorBuilder: (_, _, _) => const SizedBox.shrink(),
         ),
       ),

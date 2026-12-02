@@ -1,5 +1,40 @@
 # Work log
 
+## 2026-12-02 19:00 — Offline mode, local sign-in choices, Odot rename
+
+**Goal:** Make the app usable without an OpenTodo server, let a local account join a server without losing control of its data, allow an account to be removed and kept locally, and rename the app to Odot without changing the package id.
+
+**Decisions:**
+- A local account is a normal `StoredAccount` with `AuthMethod.local`; it uses `otda-local.db` rather than a user-id database. Detaching an online account keeps its existing database file, so local mode is the same replica, not a copy.
+- `SyncEngine.localOnly` skips every exchange and the live socket but leaves the outbox intact. Those queued operations become the first push if the person later signs in and chooses merge.
+- Local sign-in offers **merge** (push outbox, pull server log) and **replace local** (open the server replica). A third “replace server with this device” is shown disabled: deleting a whole remote account is not an atomic API operation and could destroy shared/other-device data. This is recorded as a deliberate limitation.
+- Encryption is disabled while local; app lock and biometrics stay available. This keeps the device lock independent of the server account.
+- Renamed the visible app to **Odot**, including widget/release titles, README/docs and platform labels. Package id `com.dw.otda`, bundle id, `otda://` scheme, storage keys and class names stay unchanged to preserve installs, links and data. The GitHub remote moved to `driftywinds/odot`.
+- Release asset names moved to `odot-*`; existing `otda-*` assets remain available on older releases.
+
+**Workflow:** Reuse the existing replica and sync engine with a local-only flag; add onboarding and settings entry points; add the local sign-in chooser; hide/disable server-only settings; then rename user-facing strings and verify package ids, tests and builds.
+
+**Trajectory:**
+- [x] Offline account, local replica and local engine
+- [x] Onboarding “Use the app offline”
+- [x] Local sign-in merge/replace choice
+- [x] Settings: sign in, use without account, grey encryption, keep app lock
+- [x] Odot rename in app, widget, release, README/docs and remote
+- [x] Analyze and targeted offline tests
+- [x] Full test suite
+- [ ] Push and GitHub build
+
+**Observed:**
+- Global case-insensitive string replacement also touched internal identifiers (`otdaLog`, `OtdaDb`, package ids, notification icon and device prefix); restored those before analysis.
+- The repository rename means old release URLs redirect, but the remote is now `https://github.com/driftywinds/odot.git`.
+- The first full run had one flaky `task_sheet_test` case; it passed alone and the full suite passed on rerun (706 tests, 1 skipped).
+
+**Validation:** `dart analyze lib test` clean; `flutter test --exclude-tags integration` passed 706 tests (1 skipped).
+
+**Release:** not started.
+
+---
+
 ## 2026-12-02 18:15 — Reorder Done today and widget sections
 
 **Goal:** Put Done today last in Inbox and the widget; in the widget put Today above Overdue and keep Pinned first.

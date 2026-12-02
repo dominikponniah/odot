@@ -1,4 +1,4 @@
-# OTDA — confirmed OpenTodo API spec
+# Odot — confirmed OpenTodo API spec
 
 Server: `https://otd.003274.xyz` — **v1.5.0**. **354 `/api/v1` operations**, all present on the live server except the two listed below; **13 other routes**; **50 AI operations excluded by request**.
 

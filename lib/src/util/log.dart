@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 /// `dart:developer` never reached logcat and the framework's own print is filtered
 /// here, which is why two rounds of device testing produced no evidence at all.
 void otdaLog(String message) {
-  debugPrint('OTDA: $message');
+  debugPrint('Odot: $message');
   try {
     final file = File('${Directory.systemTemp.path}/otda-debug.log');
     file.writeAsStringSync(

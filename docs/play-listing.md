@@ -17,12 +17,12 @@ A fast task client for your self-hosted OpenTodo server.
 ## Full description (3988 / 4000 chars)
 
 ```
-OTDA is a fast, offline-first task manager for OpenTodo servers — your tasks, your server, your data.
+Odot is a fast, offline-first task manager for OpenTodo servers — your tasks, your server, your data.
 
 Point it at your OpenTodo instance (v1.5.0 or later) and everything you already have is there: projects, labels, priorities, dates, repeats and notes. Changes from your phone, the web or another device converge on the next sync, even after a week offline.
 
 WRITE TASKS THE WAY YOU THINK
-Type a whole task in one line: "Write report tomorrow 3pm #work @call p2 +45m". OTDA reads the date, the time, the project, the label, the priority and the estimate as you type, shows what it understood, and lets you correct any part with a tap. It understands English, German, French, Italian, Spanish, Portuguese and Dutch, including phrases like "every other Friday", "in 2 weeks", "remind me 30 min before" and "deadline Friday".
+Type a whole task in one line: "Write report tomorrow 3pm #work @call p2 +45m". Odot reads the date, the time, the project, the label, the priority and the estimate as you type, shows what it understood, and lets you correct any part with a tap. It understands English, German, French, Italian, Spanish, Portuguese and Dutch, including phrases like "every other Friday", "in 2 weeks", "remind me 30 min before" and "deadline Friday".
 
 REPEATING TASKS THAT BEHAVE
 Ticking off an occurrence does not end the series: a daily task finished today comes back tomorrow. Skip a single occurrence, or delete only this one, everything from here on, or the entire series — each means something different. Finished occurrences stay in History.
@@ -60,7 +60,7 @@ Password or API token, plus two-factor authentication set up from the app: enrol
 PRIVATE BY DESIGN
 No ads, no analytics, no tracking, no account with us. Your data goes only to the server you configure and we never see it. The app is open source.
 
-OTDA is a client, not a service: you need an OpenTodo server to sync with. Without one it still works offline on a single device.
+Odot is a client, not a service: you need an OpenTodo server to sync with. Without one it still works offline on a single device.
 ```
 
 ## Release notes for this version (468 / 500 chars)

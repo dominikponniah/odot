@@ -33,7 +33,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: AppLockGate(state: state, child: const Text('SECRET TASKS'))),
     );
-    expect(find.text('OTDA is locked'), findsOneWidget);
+    expect(find.text('Odot is locked'), findsOneWidget);
     expect(find.text('SECRET TASKS'), findsNothing);
 
     // Let the one-shot auto-prompt fire. There is no platform auth channel in the

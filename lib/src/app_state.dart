@@ -29,6 +29,15 @@ import 'util/log.dart';
 /// once a full pull has reached the server's head and the outbox is empty.
 enum SyncGate { syncing, ready, failed, locked }
 
+/// How a local-only account joins a server.
+enum LocalLoginChoice {
+  /// Keep this device's tasks and merge them with the server's on first sync.
+  merge,
+
+  /// Discard this device's tasks and use the server copy.
+  replaceLocal,
+}
+
 /// The app's session: who is signed in, to which server, with which credential,
 /// plus the local replica and the sync loop behind it.
 class AppState extends ChangeNotifier {
@@ -45,9 +54,20 @@ class AppState extends ChangeNotifier {
   OtdaDb? _db;
   SyncEngine? _engine;
   Repo? _repo;
+  String? _dbName;
   Timer? _timer;
   bool _restoring = true;
   String? _syncError;
+
+  /// A local-only account: the replica is the app, with no server and no sync.
+  bool get isLocalOnly => _account?.isLocal ?? false;
+
+  /// Set while a local account has authenticated to a server but has not chosen
+  /// whether to merge or replace its data. The Connect screen shows that choice.
+  ApiClient? _pendingClient;
+  SignedIn? _pendingSignedIn;
+  AuthMethod? _pendingMethod;
+  bool get localLoginPending => _pendingSignedIn != null;
 
   /// The first-copy gate, and how far it has got.
   SyncGate _gate = SyncGate.syncing;
@@ -199,7 +219,7 @@ class AppState extends ChangeNotifier {
   ServerInfo? get server => _server;
   Repo? get repo => _repo;
   SyncEngine? get engine => _engine;
-  bool get isSignedIn => _client != null && _account != null;
+  bool get isSignedIn => _account != null;
   bool get isRestoring => _restoring;
   String? get syncError => _syncError;
   DateTime? get lastSync => _lastSync;
@@ -458,11 +478,126 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Starts the app with no server. The local replica is created on first use.
+  Future<void> useOffline() async {
+    await _closeReplica();
+    await E2eeSession.instance.forget();
+    final local = StoredAccount(
+      serverUrl: '',
+      jar: CookieJar(),
+      method: AuthMethod.local,
+      userId: 'local',
+      userName: 'Odot',
+      dbName: 'otda-local.db',
+    );
+    await _store.write(local);
+    _account = local;
+    _client = null;
+    _server = null;
+    _gate = SyncGate.syncing;
+    await _openReplica();
+    notifyListeners();
+  }
+
+  /// Keeps the current replica but stops syncing and forgets the server session.
+  Future<void> detachToLocal() async {
+    final account = _account;
+    final name = _dbName ?? 'otda-local.db';
+    await _closeReplica();
+    final local = StoredAccount(
+      serverUrl: '',
+      jar: CookieJar(),
+      method: AuthMethod.local,
+      userId: 'local',
+      userName: account?.userName.isNotEmpty == true ? account!.userName : 'Odot',
+      dbName: name,
+    );
+    await _store.write(local);
+    await E2eeSession.instance.forget();
+    _account = local;
+    _client = null;
+    _server = null;
+    _gate = SyncGate.syncing;
+    await _openReplica();
+    notifyListeners();
+  }
+
+  Future<void> _closeReplica() async {
+    _timer?.cancel();
+    _timer = null;
+    _engine?.stopLive();
+    await _db?.close();
+    _db = null;
+    _engine = null;
+    _repo = null;
+    _dbName = null;
+    _gate = SyncGate.syncing;
+  }
+
+  /// Called by ConnectScreen after a local account authenticated. Merge keeps the
+  /// local replica and lets the first exchange push the outbox and pull the
+  /// server's log; replaceLocal opens the server's normal account replica.
+  Future<void> completeLocalSignIn(LocalLoginChoice choice) async {
+    final client = _pendingClient;
+    final signed = _pendingSignedIn;
+    final method = _pendingMethod;
+    if (client == null || signed == null || method == null) return;
+    final name = _dbName;
+    if (choice == LocalLoginChoice.merge && _db != null) {
+      await _db!.setMeta('sync.full', '0');
+      await _db!.setMeta('sync.cursor', '0');
+      await _db!.setMeta('sync.generation', '');
+      await _db!.setMeta('sync.backfillSeq', '0');
+    }
+    final account = StoredAccount(
+      serverUrl: client.baseUrl.toString(),
+      jar: client.jar,
+      method: method,
+      token: method == AuthMethod.token ? client.token : null,
+      userId: signed.userId,
+      userEmail: signed.email,
+      userName: signed.name,
+      userRole: signed.role,
+      dbName: choice == LocalLoginChoice.merge ? name : null,
+    );
+    await _closeReplica();
+    await _store.write(account);
+    await _rememberServer(account.serverUrl);
+    _client = client;
+    _account = account;
+    _pendingClient = null;
+    _pendingSignedIn = null;
+    _pendingMethod = null;
+    _server = await _auth.health(client);
+    _encryptionReady = loadEncryption();
+    await _encryptionReady;
+    await _openReplica();
+    unawaited(loadInstanceTheme());
+    unawaited(_loadAvatar());
+    notifyListeners();
+  }
+
+  void cancelLocalSignIn() {
+    _pendingClient?.close();
+    _pendingClient = null;
+    _pendingSignedIn = null;
+    _pendingMethod = null;
+    notifyListeners();
+  }
+
   /// Reloads the stored session, checks it still works, opens the replica.
   Future<void> restore() async {
     try {
       final stored = await _store.read();
       if (stored == null) return;
+      if (stored.isLocal) {
+        _account = stored;
+        _client = null;
+        _server = null;
+        await E2eeSession.instance.forget();
+        await _openReplica();
+        return;
+      }
       final client = ApiClient(
         baseUrl: Uri.parse(stored.serverUrl),
         jar: CookieJar(stored.jar.cookies),
@@ -531,6 +666,14 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _adopt(ApiClient client, SignedIn signed, AuthMethod method) async {
+    if (isLocalOnly) {
+      _pendingClient?.close();
+      _pendingClient = client;
+      _pendingSignedIn = signed;
+      _pendingMethod = method;
+      notifyListeners();
+      return;
+    }
     final account = StoredAccount(
       serverUrl: client.baseUrl.toString(),
       jar: client.jar,
@@ -574,10 +717,12 @@ class AppState extends ChangeNotifier {
   /// Opens this account's replica and starts the sync loop.
   Future<void> _openReplica() async {
     final account = _account;
-    final client = _client;
-    if (account == null || client == null) return;
+    if (account == null) return;
+    final local = account.isLocal;
+    final client = _client ?? (local ? ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar()) : null);
+    if (client == null) return;
     final dbDir = await databaseFactory.getDatabasesPath();
-    final name = account.userId.isEmpty ? 'otda.db' : 'otda-${account.userId}.db';
+    final name = account.dbName ?? (local ? 'otda-local.db' : (account.userId.isEmpty ? 'otda.db' : 'otda-${account.userId}.db'));
     otdaLog('replica: opening $name');
     final db = await OtdaDb.open(path: p.join(dbDir, name));
     otdaLog('replica: open');
@@ -585,10 +730,11 @@ class AppState extends ChangeNotifier {
     // reminder plan, so nothing has to remember to call the refresh itself.
     db.onWrite = _scheduleAfterChange;
     final clock = await HybridClock.load(db);
-    final engine = SyncEngine(db: db, client: client, clock: clock);
+    final engine = SyncEngine(db: db, client: client, clock: clock, localOnly: local);
     await engine.open();
     otdaLog('replica: engine open');
     _db = db;
+    _dbName = name;
     _engine = engine;
     _repo = Repo(db: db, clock: clock, engine: engine);
     engine.changes.listen((_) {
@@ -609,7 +755,11 @@ class AppState extends ChangeNotifier {
     // launch and the sync loop starts immediately.
     if (engine.fullSyncDone) {
       _gate = SyncGate.ready;
-      _startSyncLoop();
+      if (engine.localOnly) {
+        unawaited(afterDataChanged());
+      } else {
+        _startSyncLoop();
+      }
       notifyListeners();
     } else {
       _gate = SyncGate.syncing;
@@ -780,7 +930,7 @@ class AppState extends ChangeNotifier {
   Future<SyncResult?> syncNow() async {
     otdaLog('OTDA/sync: asked (engine=${_engine != null} client=${_client != null})');
     final engine = _engine;
-    if (engine == null) return null;
+    if (engine == null || engine.localOnly) return null;
     // The first copy belongs to the gate; a timer or a wake-up must not race it.
     if (_gate != SyncGate.ready) return null;
     // Encryption does not gate syncing: if the account turns out to be encrypted,

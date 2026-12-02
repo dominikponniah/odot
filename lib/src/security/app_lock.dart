@@ -64,7 +64,7 @@ class AppLock extends ChangeNotifier {
     }
   }
 
-  Future<AppLockResult> authenticate({String reason = 'Unlock OTDA'}) async {
+  Future<AppLockResult> authenticate({String reason = 'Unlock Odot'}) async {
     if (_busy) return const AppLockResult(ok: false, error: 'Authentication is already in progress.');
     if (!await canAuthenticate()) {
       return const AppLockResult(

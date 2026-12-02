@@ -1,5 +1,5 @@
 /// The view rules, ported from `web/src/lib/views.ts` and `inbox.ts` (and their
-/// Go twins), so OTDA lists exactly what the web app lists. The Inbox and
+/// Go twins), so Odot lists exactly what the web app lists. The Inbox and
 /// Anytime/Someday cases are pinned by `test/fixtures/*.vectors.json`.
 library;
 

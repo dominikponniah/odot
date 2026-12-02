@@ -144,7 +144,7 @@ String decryptValue({
   }
 }
 
-/// Writes the v2 format. OTDA still calls [encryptValue] for outgoing edits; this
+/// Writes the v2 format. Odot still calls [encryptValue] for outgoing edits; this
 /// exists so switching writes later does not require designing the envelope again.
 String encryptValueV2({
   required Uint8List key,
@@ -251,7 +251,7 @@ Uint8List decryptFileBytes({
     throw const E2eeError('cannot_decrypt_file', 'the file is too short to be an attachment');
   }
   if (utf8.decode(envelope.sublist(0, 5)) != fileMagic) {
-    throw const E2eeError('cannot_decrypt_file', 'this is not an OTDA attachment; the app may need an update');
+    throw const E2eeError('cannot_decrypt_file', 'this is not an Odot attachment; the app may need an update');
   }
   final header = envelope.sublist(0, _fileHeaderLength);
   final chunkSize = ByteData.sublistView(header).getUint32(5, Endian.big);

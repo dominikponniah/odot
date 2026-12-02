@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// OTDA's look: a calm indigo on soft neutral surfaces, cards outlined by a
+/// Odot's look: a calm indigo on soft neutral surfaces, cards outlined by a
 /// hairline and lifted by a barely-there shadow, generous radii, tight type.
 /// Material 3, light and dark.
 const _seed = Color(0xFF5B5BD6);

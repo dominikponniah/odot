@@ -39,7 +39,7 @@ class SecureBiometricBackend implements BiometricBackend {
       storageNamespace: 'otda_biometric',
       enforceBiometrics: true,
       requireBiometricsPerOperation: true,
-      biometricPromptTitle: 'Unlock OTDA',
+      biometricPromptTitle: 'Unlock Odot',
       biometricPromptSubtitle: 'Use your fingerprint or face to unlock encryption',
     ),
     iOptions: IOSOptions(

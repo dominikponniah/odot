@@ -57,7 +57,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       _busy = true;
       _error = null;
     });
-    final result = await AppLock.instance.authenticate(reason: 'Unlock OTDA to see your tasks');
+    final result = await AppLock.instance.authenticate(reason: 'Unlock Odot to see your tasks');
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -106,7 +106,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'OTDA is locked',
+                    'Odot is locked',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),

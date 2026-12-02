@@ -6,8 +6,8 @@ flowchart LR
   B -->|JSON via home_widget<br/>snapshot_all, snapshot_‹projectId›| P[(HomeWidgetPreferences)]
   S[WidgetSettings<br/>look] --> P
   P --> G[Widget (RemoteViews)<br/>never computes anything]
-  G -->|tap row| Link[otda://task/…]
-  G -->|tick circle| C[CompleteAction → otda://complete]
+  G -->|tap row| Link[Odot://task/…]
+  G -->|tick circle| C[CompleteAction → Odot://complete]
   G -->|+| Q[QuickAddActivity popup]
 ```
 

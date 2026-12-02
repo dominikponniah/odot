@@ -26,7 +26,7 @@ $env:GRADLE_USER_HOME="$PWD\.tmp\gradle"; $env:ANDROID_USER_HOME="$PWD\.tmp\andr
 | UI | `settings_rows_test`, `theme_smoke_test`, `views_test`, `calendar_month_test` |
 
 The integration tests are tagged and expect a server at `http://127.0.0.1:18080`
-with the account `dev@otda.local`. Start one from the release binary:
+with the account `dev@Odot.local`. Start one from the release binary:
 
 ```powershell
 $env:OPENTODO_ADDR='127.0.0.1:18080'; $env:OPENTODO_DATA_DIR="$PWD\.tmp\server\data"

@@ -11,6 +11,9 @@ enum AuthMethod {
 
   /// A pasted API token (`ot_…`). Secondary.
   token,
+
+  /// No server: the replica is the whole app.
+  local,
 }
 
 /// What the app remembers about a signed-in server between launches.
@@ -27,6 +30,7 @@ class StoredAccount {
     this.userEmail = '',
     this.userName = '',
     this.userRole = '',
+    this.dbName,
   });
 
   final String serverUrl;
@@ -38,9 +42,21 @@ class StoredAccount {
   final String userName;
   final String userRole;
 
+  /// The local replica this account uses. Normally null (the user-id name), but
+  /// an offline account can be detached to a fixed local file.
+  final String? dbName;
+
+  bool get isLocal => method == AuthMethod.local;
+
   String get displayName => userName.isNotEmpty ? userName : userEmail;
 
-  StoredAccount copyWith({String? userId, String? userEmail, String? userName, String? userRole}) =>
+  StoredAccount copyWith({
+    String? userId,
+    String? userEmail,
+    String? userName,
+    String? userRole,
+    String? dbName,
+  }) =>
       StoredAccount(
         serverUrl: serverUrl,
         jar: jar,
@@ -50,6 +66,7 @@ class StoredAccount {
         userEmail: userEmail ?? this.userEmail,
         userName: userName ?? this.userName,
         userRole: userRole ?? this.userRole,
+        dbName: dbName ?? this.dbName,
       );
 }
 
@@ -65,9 +82,13 @@ class SessionStore {
     if (raw == null || raw.isEmpty) return null;
     try {
       final map = jsonDecode(raw) as Map<String, dynamic>;
-      final method = map['method'] == 'token' ? AuthMethod.token : AuthMethod.session;
+      final method = switch (map['method']) {
+        'token' => AuthMethod.token,
+        'local' => AuthMethod.local,
+        _ => AuthMethod.session,
+      };
       return StoredAccount(
-        serverUrl: map['serverUrl'] as String,
+        serverUrl: map['serverUrl'] as String? ?? '',
         jar: CookieJar.fromJson(map['cookies'] as String?),
         method: method,
         token: map['token'] as String?,
@@ -75,6 +96,7 @@ class SessionStore {
         userEmail: map['userEmail'] as String? ?? '',
         userName: map['userName'] as String? ?? '',
         userRole: map['userRole'] as String? ?? '',
+        dbName: map['dbName'] as String?,
       );
     } on FormatException {
       return null; // an unreadable record is the same as signed out
@@ -92,6 +114,7 @@ class SessionStore {
           'userEmail': account.userEmail,
           'userName': account.userName,
           'userRole': account.userRole,
+          'dbName': account.dbName,
         }),
       );
 

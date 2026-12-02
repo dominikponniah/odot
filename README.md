@@ -1,16 +1,18 @@
 <p align="center">
-  <img src="assets/app-icon.png" alt="OTDA" width="120">
+  <img src="assets/app-icon.png" alt="Odot" width="120">
 </p>
 
-# OTDA
+# Odot
 
-**O**pen**T**o**D**o for **A**ndroid — a Flutter client for
+**Odot** — a Flutter client for
 [OpenTodo](https://github.com/OpenTodoApp/OpenTodo) servers.
 
 Offline-first, with the same data model as the server so every device converges.
+It can also run with **no server at all**: choose *Use the app offline* on the
+welcome screen and sign in later when you want to sync.
 
 <p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/driftywinds/OTDA">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/driftywinds/odot">
     <img src="https://raw.githubusercontent.com/driftywinds/driftywinds/refs/heads/main/Images/custom_badge_obtainium.png"
       alt="Get it on Obtainium" height="75">
   </a>
@@ -22,7 +24,7 @@ Offline-first, with the same data model as the server so every device converges.
 
 <p align="center">
   <img src="assets/readme/hero.png"
-    alt="OTDA on two Android phones: Inbox with pinned tasks and a Today list, beside the task drawer"
+    alt="Odot on two Android phones: Inbox with pinned tasks and a Today list, beside the task drawer"
     width="100%">
 </p>
 
@@ -55,7 +57,7 @@ Offline-first, with the same data model as the server so every device converges.
 
 <p align="center">
   <img src="assets/parser.gif"
-    alt="OTDA's quick-add sheet highlighting the date, time, priority, project and estimate while a task is typed"
+    alt="Odot's quick-add sheet highlighting the date, time, priority, project and estimate while a task is typed"
     width="560">
 </p>
 
@@ -135,7 +137,7 @@ the preview and highlighting work offline. [How the parser works](docs/quick-add
 <p align="center">
   <a href="assets/readme/widget.webp">
     <img src="assets/readme/widget.webp"
-      alt="OTDA home-screen widget with Pinned, Today, Overdue, Tomorrow and Done today sections"
+      alt="Odot home-screen widget with Pinned, Today, Overdue, Tomorrow and Done today sections"
       width="300">
   </a>
 </p>
@@ -168,10 +170,11 @@ The product overview stays here. The engineering notes live in the docs:
 - **Android:** install from Google Play, or add the GitHub repo to Obtainium.
 - **iOS:** build from source with Flutter; the Android-only pieces are the widget,
   quick-add popup and exact-alarm reminders.
-- **Server:** OpenTodo **v1.5.0 or later**; OTDA currently targets **v1.13.3**.
+- **Server (optional):** OpenTodo **v1.5.0 or later** for sync; Odot currently
+  targets **v1.13.3**. Without a server, the local replica is the whole app.
 
 ## Privacy
 
-OTDA collects nothing: no analytics, no ads, no crash reporting, and no server of
+Odot collects nothing: no analytics, no ads, no crash reporting, and no server of
 ours. Your tasks stay on your device and go only to the OpenTodo server you sign
 in to. The full policy is [PRIVACY.md](PRIVACY.md).

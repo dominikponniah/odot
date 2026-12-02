@@ -1,12 +1,12 @@
-# OTDA Privacy Policy
+# Odot Privacy Policy
 
-**App:** OTDA - **O**pen**T**o**D**o for **A**ndroid (`com.dw.otda`)
+**App:** Odot - **O**pen**T**o**D**o for **A**ndroid (`com.dw.otda`)
 **Effective date:** 19 November 2026
 **Last updated:** 19 November 2026
 
 ## The short version
 
-OTDA does not collect your data. There is no account with us, no analytics, no
+Odot does not collect your data. There is no account with us, no analytics, no
 advertising, no crash reporting and no tracking of any kind. The app stores your
 tasks on your phone and sends them only to the OpenTodo server **you** choose —
 usually your own. We never receive them.
@@ -92,4 +92,4 @@ history of this file is public.
 Questions about this policy: **hi@drifty.win**
 
 Source code and this document:
-<https://github.com/driftywinds/OTDA>
+<https://github.com/driftywinds/odot>

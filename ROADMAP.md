@@ -1,6 +1,6 @@
-# OTDA roadmap
+# Odot roadmap
 
-OTDA is a **companion app** for OpenTodo: tasks, on a phone, well. It is not a full
+Odot is a **companion app** for OpenTodo: tasks, on a phone, well. It is not a full
 client, so this roadmap contains only the gaps we decided are worth closing. Anything
 not listed here is deliberately out of scope for now.
 
@@ -346,7 +346,7 @@ Platform failure is caught and the passphrase remains the fallback.
 **Status: done (read path); writes remain v1.**
 
 **Why** OpenTodo 1.12 introduced `enc:v2:`, which binds a ciphertext to the
-timestamp of the operation that carries it. OTDA understands only `enc:v1:`, so a
+timestamp of the operation that carries it. Odot understands only `enc:v1:`, so a
 v2 value written through REST, MCP or `ot` currently shows as `[Cannot decrypt]`.
 The upstream apps still write v1, which gives us time; this becomes urgent when
 they switch writes to v2.
@@ -453,7 +453,7 @@ app's own OpenTodo-like palette, because built-in documents are not in that resp
 ## Milestone 5 — 1.13 view parity
 
 The server can now group by deadline and sync quick-filter choices. These are
-additive view features; OTDA ignores the new fields today and keeps rendering its
+additive view features; Odot ignores the new fields today and keeps rendering its
 existing sections.
 
 ### 5.1 Group by deadline
@@ -463,8 +463,8 @@ lands when those surfaces exist.
 
 **Why** OpenTodo 1.13 lets Inbox, Today, projects, labels and saved views group by
 a task's **deadline** (Earlier, Today, Tomorrow, each later date, No deadline).
-OTDA has no deadline grouping; a view saved upstream with `group_by = deadline`
-falls back to OTDA's normal sections.
+Odot has no deadline grouping; a view saved upstream with `group_by = deadline`
+falls back to Odot's normal sections.
 
 **Scope**
 - Add a deadline grouping mode to the in-memory list builder.
@@ -484,7 +484,7 @@ choice is a view preference, so do not stamp task fields.
 custom-query step is still open.**
 
 **Why** OpenTodo 1.13's Filter button opens a compact panel of quick filters, with
-a custom query and a synced order. OTDA has no quick-filter surface, even though
+a custom query and a synced order. Odot has no quick-filter surface, even though
 the ordered preference arrives through sync.
 
 **Scope**

@@ -1,6 +1,6 @@
 # E2EE `enc:v2:` envelope
 
-Read compatibility for OpenTodo's timestamp-bound ciphertext. **OTDA still writes
+Read compatibility for OpenTodo's timestamp-bound ciphertext. **Odot still writes
 `enc:v1:`**; this document is the switch-over reference for the release that
 changes writes.
 
@@ -33,12 +33,12 @@ exists and is tested but is **not called by production code**.
 ## Why read-only first
 
 OpenTodo 1.12+ says its apps still write v1; a later release switches them to v2
-and rewrites existing values. If OTDA switches writes first, older OpenTodo
+and rewrites existing values. If Odot switches writes first, older OpenTodo
 clients that only read v1 could show `[Cannot decrypt]`. The safe order is:
 
 1. Read v1 + v2 (this change).
 2. Wait for OpenTodo's write switch.
-3. Switch OTDA's `seal` path to `encryptValueV2`.
+3. Switch Odot's `seal` path to `encryptValueV2`.
 4. Re-encrypt existing values only when upstream does, or as an explicit migration.
 
 ## Switching writes later

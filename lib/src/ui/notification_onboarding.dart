@@ -94,8 +94,8 @@ class _NotificationOnboardingState extends State<_NotificationOnboarding> with W
               ),
               const SizedBox(height: 8),
               Text(
-                'Android can delay or silence OTDA reminders when the app is battery-optimised or exact alarms are '
-                'blocked. These are system settings; OTDA cannot change them for you.',
+                'Android can delay or silence Odot reminders when the app is battery-optimised or exact alarms are '
+                'blocked. These are system settings; Odot cannot change them for you.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),

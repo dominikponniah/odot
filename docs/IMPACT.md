@@ -1,4 +1,4 @@
-# OpenTodo impact on OTDA
+# OpenTodo impact on Odot
 
 One running compatibility record, kept up to date after each OpenTodo release.
 **Do not create a new `opentodo-x.y-impact.md`; add a new entry here.**
@@ -7,14 +7,14 @@ Last checked: **2 December 2026** against OpenTodo **v1.13.3**.
 
 ## Current status
 
-- **OTDA target:** OpenTodo **v1.13.3** (`/api/v1`).
+- **Odot target:** OpenTodo **v1.13.3** (`/api/v1`).
 - **Supported servers:** OpenTodo **v1.5.0 through v1.13.x**.
-- **OTDA build:** current release works without a compatibility change.
+- **Odot build:** current release works without a compatibility change.
 - **Server migrations:** OpenTodo's `0077` and `0078` are additive and handled by
-  the server on start; OTDA has no migration to run.
+  the server on start; Odot has no migration to run.
 
 The OpenTodo 1.x promise still holds: routes, task fields and error codes are
-added, not removed or changed. OTDA keeps its field-level local replica and
+added, not removed or changed. Odot keeps its field-level local replica and
 tolerates fields it does not display.
 
 ## Version history
@@ -33,7 +33,7 @@ published.
   option, habit cards, Loop explanations, time-entry Statistics, Locations map,
   Inbox widget and richer native widget rows.
 
-**Effect on OTDA:** drop-in. `no_next_action` is preserved but unused. No app
+**Effect on Odot:** drop-in. `no_next_action` is preserved but unused. No app
 change required. Grouping by deadline, quick filters and the Loop view remain
 feature gaps. See [Roadmap](../ROADMAP.md).
 
@@ -51,7 +51,7 @@ Mostly fixes:
 - API groundwork for iPhone push under `/api/v1/push/apple`;
 - migration `0077` adds the iPhone push registration table; it only adds.
 
-**Effect on OTDA:** no compatibility change. OTDA's notification action already
+**Effect on Odot:** no compatibility change. Odot's notification action already
 keys completion by the reminder's day, so the upstream wrong-occurrence fix does
 not require a matching change. The new `enc:v2:` format is the exception — see
 below.
@@ -62,8 +62,8 @@ The phone web UI was redesigned, the old phone screens and their switch were
 removed, and **Habits** became complete: week board, past-day check-ins, tiny
 versions, skip days, targets/amounts, day notes, streaks and a year heatmap.
 
-**Effect on OTDA:** no API change; phone UI is upstream web UI and does not
-affect OTDA. Habits remains a native OTDA feature gap. v1.10.2 and v1.10.3 were
+**Effect on Odot:** no API change; phone UI is upstream web UI and does not
+affect Odot. Habits remains a native Odot feature gap. v1.10.2 and v1.10.3 were
 web-only touch fixes.
 
 ### 1.10.x — 26–27 November 2026
@@ -72,22 +72,22 @@ Phone layouts for calendars, boards, timeline, Inbox processing, Updates,
 Habits, Notes, Routines and Statistics; touch-readable tooltips; timeline
 buttons. 1.10.0 was never published; 1.10.1 carried it.
 
-**Effect on OTDA:** no API change; no app change. Server-served phone screens do
-not affect OTDA's Flutter UI.
+**Effect on Odot:** no API change; no app change. Server-served phone screens do
+not affect Odot's Flutter UI.
 
 ### 1.8 / 1.9 — 26 November 2026
 
 1.8 was prepared but never published; its changes shipped in 1.9.0.
 
-- 1.8's dashed-range quick-add rule was ported to OTDA.
+- 1.8's dashed-range quick-add rule was ported to Odot.
 - 1.9 added `complete_subtasks = keep`, assignment-aware views,
   `today_assignees`, workspace feature switches, series occurrence records and
   the series-date guard.
-- OTDA implemented the 1.9 client behaviours: kept subtasks, assignment filtering,
+- Odot implemented the 1.9 client behaviours: kept subtasks, assignment filtering,
   workspace Calendar/Reviews switches and refusing to move a series onto a
   recorded date.
 
-**Effect on OTDA:** no API break; client work was implemented in OTDA v1.4.7.
+**Effect on Odot:** no API break; client work was implemented in Odot v1.4.7.
 Remaining 1.9-era polish: assignee rows, an **Assigned to me** view, workspace
 feature administration and workspace custom-field UI.
 
@@ -95,22 +95,22 @@ feature administration and workspace custom-field UI.
 
 OpenAPI description, health-check and first-run changes, admin token scopes and
 MCP guidance, and assignment/status push subscriptions. There were no changes to
-the task, project, sync or encryption shapes OTDA uses.
+the task, project, sync or encryption shapes Odot uses.
 
-**Effect on OTDA:** no migration, no code change; unknown additive fields stay
+**Effect on Odot:** no migration, no code change; unknown additive fields stay
 opaque in the replica.
 
 ## Compatibility notes
 
-### API surface OTDA relies on
+### API surface Odot relies on
 
-The v1.5-era `/api/v1` routes OTDA calls remain present through v1.13.3. Unknown
+The v1.5-era `/api/v1` routes Odot calls remain present through v1.13.3. Unknown
 fields are preserved in `Task.raw`, `Project.raw` and the other decoded maps, so
 an upstream-only field does not require a client migration.
 
 ### Encryption: `enc:v1:` and `enc:v2:`
 
-OTDA currently writes **`enc:v1:`** and reads both v1 and **`enc:v2:`**. OpenTodo
+Odot currently writes **`enc:v1:`** and reads both v1 and **`enc:v2:`**. OpenTodo
 1.12 introduced the v2 format, which binds a ciphertext to its operation
 timestamp:
 
@@ -119,13 +119,13 @@ enc:v2: + b64url(stamp(8) || nonce(12) || AES-256-GCM(...) || tag(16))
 AAD = "opentodo/e2ee/v2\0" + entity + "\0" + entityId + "\0" + field + "\0" + stamp
 ```
 
-The current OpenTodo apps still write v1, so there is no immediate break. OTDA's
+The current OpenTodo apps still write v1, so there is no immediate break. Odot's
 v2 read path verifies the stamp against the operation timestamp; writes stay v1
 until OpenTodo switches. See [the v2 envelope guide](e2ee-v2.md).
 
 ### Notification completion
 
-OTDA's reminder action stores the occurrence day in the notification payload and
+Odot's reminder action stores the occurrence day in the notification payload and
 calls `completeOccurrence(task, day)` after checking that the day's record is
 still open. It does not need the upstream 1.12 notification fix.
 
@@ -139,7 +139,7 @@ These are product gaps, not compatibility breaks:
   time-entry UI or Statistics view.
 - **Locations map** — no map surface.
 - **Loop / next-action view** — no Loop home or Next view.
-- **Upstream Inbox widget and iPhone push** — OTDA has its own widget and no
+- **Upstream Inbox widget and iPhone push** — Odot has its own widget and no
   iPhone push relay.
 - **Custom quick-filter queries** — duration filters and their synced order are
   implemented; the upstream query step is not.
@@ -149,7 +149,7 @@ These are product gaps, not compatibility breaks:
 When OpenTodo releases again:
 
 1. Add a dated section at the top of **this file**.
-2. State the API diff, migrations, and whether OTDA needs a compatibility change.
+2. State the API diff, migrations, and whether Odot needs a compatibility change.
 3. Update the target in this file and in `README.md`.
 4. Update the feature-gap list and `ROADMAP.md` if the release changes a gap.
 5. Delete no history; superseded details stay in this file.

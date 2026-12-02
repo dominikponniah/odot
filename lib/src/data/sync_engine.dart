@@ -66,11 +66,20 @@ class SyncResult {
 /// The offline engine: push what is queued, pull everything after the cursor,
 /// apply it under the same last-writer-wins rule the server uses.
 class SyncEngine {
-  SyncEngine({required this.db, required this.client, required this.clock});
+  SyncEngine({
+    required this.db,
+    required this.client,
+    required this.clock,
+    this.localOnly = false,
+  });
 
   final OtdaDb db;
   final ApiClient client;
   final HybridClock clock;
+
+  /// An offline account has no server: the outbox is still the durable change
+  /// log, but no exchange or live socket is attempted.
+  final bool localOnly;
 
   static const _features = ['clock_skew', 'latest_docs', 'backfill_ack'];
   static const _maxPages = 20;
@@ -115,7 +124,7 @@ class SyncEngine {
     _cursor = await db.metaInt('sync.cursor');
     _generation = await db.meta('sync.generation');
     _backfillSeq = await db.metaInt('sync.backfillSeq');
-    _fullSyncDone = await db.metaInt('sync.full') == 1;
+    _fullSyncDone = localOnly || await db.metaInt('sync.full') == 1;
     _deviceId = await _loadDeviceId();
   }
 
@@ -139,6 +148,9 @@ class SyncEngine {
   /// called after every page; a first copy of a 10,000-task account is about
   /// 105,000 operations, so 106 pages, and the gate needs to say how far it is.
   Future<SyncResult> exchange({bool fullSync = false, void Function(SyncProgress)? onProgress}) async {
+    if (localOnly) {
+      return const SyncResult(applied: 0, pulled: 0, rejected: 0, pending: 0, pages: 0);
+    }
     if (_deviceId.isEmpty) {
       _deviceId = await _loadDeviceId();
     }
@@ -402,6 +414,7 @@ class SyncEngine {
   /// cursor, so a wake-up costs one exchange; a lost event is harmless because
   /// polling continues.
   Future<void> startLive() async {
+    if (localOnly) return;
     if (_liveSubscription != null) return;
     _liveStopped = false;
     if (_deviceId.isEmpty) _deviceId = await _loadDeviceId();

@@ -108,6 +108,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
         } else {
           // Let the platform's password manager offer to save the credential.
           TextInput.finishAutofillContext();
+          await _afterLocalSignIn();
         }
       });
 
@@ -116,11 +117,73 @@ class _ConnectScreenState extends State<ConnectScreen> {
         await widget.state.finishMfa(client, _challenge!.challenge,
             code: _code.text.trim(), remember: _remember);
         TextInput.finishAutofillContext();
+        await _afterLocalSignIn();
       });
 
   Future<void> _signInToken() => _run(() async {
         final client = widget.state.newClient(_origin!);
-        await widget.state.signInWithToken(client, _token.text);
+        await widget.state.signInWithToken(client, _token.text.trim());
+        TextInput.finishAutofillContext();
+        await _afterLocalSignIn();
+      });
+
+  /// A local-only account has authenticated, but its replica must not sync
+  /// until the person decides which side wins.
+  Future<void> _afterLocalSignIn() async {
+    if (!widget.state.localLoginPending || !mounted) return;
+    final choice = await showDialog<LocalLoginChoice>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('This device has local tasks'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Choose what should happen before the first sync.'),
+            const SizedBox(height: 12),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.merge_rounded),
+              title: const Text('Merge this device with the server'),
+              subtitle: const Text('Keep both; the field-level clock resolves duplicates.'),
+              onTap: () => Navigator.of(context).pop(LocalLoginChoice.merge),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.cloud_download_rounded),
+              title: const Text('Use the server’s data'),
+              subtitle: const Text('Discard the local tasks and open the server copy.'),
+              onTap: () => Navigator.of(context).pop(LocalLoginChoice.replaceLocal),
+            ),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              enabled: false,
+              leading: Icon(Icons.cloud_upload_rounded),
+              title: Text('Replace the server with this device'),
+              subtitle: Text('Not available yet: safely deleting a whole server account is not an atomic API operation.'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              widget.state.cancelLocalSignIn();
+              Navigator.of(context).pop();
+            },
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) {
+      widget.state.cancelLocalSignIn();
+      return;
+    }
+    await widget.state.completeLocalSignIn(choice);
+    if (mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
+  }
+
+  Future<void> _useOffline() => _run(() async {
+        await widget.state.useOffline();
       });
 
   @override
@@ -193,6 +256,22 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 14),
+                    if (!widget.state.isLocalOnly)
+                      Column(
+                        children: [
+                          TextButton.icon(
+                            onPressed: _busy ? null : _useOffline,
+                            icon: const Icon(Icons.cloud_off_rounded, size: 18),
+                            label: const Text('Use the app offline'),
+                          ),
+                          Text(
+                            'No server needed. Everything stays on this device; you can sign in later and choose what to do with the data.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ),

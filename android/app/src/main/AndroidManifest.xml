@@ -18,7 +18,7 @@
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:label="OTDA"
+        android:label="Odot"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round">
@@ -137,7 +137,7 @@
         <receiver
             android:name=".widget.TasksWidgetReceiver"
             android:exported="false"
-            android:label="OTDA">
+            android:label="Odot">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
                 <action android:name="android.intent.action.DATE_CHANGED"/>

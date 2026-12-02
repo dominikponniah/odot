@@ -1,4 +1,4 @@
-# OTDA vs the server: parity report
+# Odot vs the server: parity report
 
 Measured against code, not documentation.
 

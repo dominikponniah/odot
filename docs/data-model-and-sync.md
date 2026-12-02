@@ -51,5 +51,5 @@ sequenceDiagram
   `occurrences.dart` expands a rule into dated occurrences for the calendar,
   Upcoming and the reminder planner.
 - **View rules** (`views.dart`) are ported from the web app and pinned by the
-  `inbox` / `views` vectors, so OTDA lists exactly what the web app lists.
+  `inbox` / `views` vectors, so Odot lists exactly what the web app lists.
 
