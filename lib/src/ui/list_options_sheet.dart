@@ -1,0 +1,232 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/list_options.dart';
+
+/// The compact view-options surface shared by Inbox, Today, Upcoming and the
+/// project/Anytime/Someday lists: grouping, duration quick filters and the
+/// account's "show tasks assigned to others" choice.
+class ListOptionsSheet extends StatefulWidget {
+  const ListOptionsSheet({
+    super.key,
+    required this.groupByDeadline,
+    required this.canGroupByDeadline,
+    required this.activeFilter,
+    required this.layout,
+    required this.rawLayout,
+    required this.showAssignedToOthers,
+    required this.showAssignment,
+    required this.onGroup,
+    required this.onFilter,
+    required this.onLayout,
+    required this.onAssignment,
+  });
+
+  final bool groupByDeadline;
+  final bool canGroupByDeadline;
+  final QuickFilterKind? activeFilter;
+  final List<QuickFilterEntry> layout;
+  final String rawLayout;
+  final bool showAssignedToOthers;
+  final bool showAssignment;
+  final Future<void> Function(bool) onGroup;
+  final Future<void> Function(QuickFilterKind?) onFilter;
+  final Future<void> Function(List<QuickFilterEntry>, String) onLayout;
+  final Future<void> Function(bool) onAssignment;
+
+  @override
+  State<ListOptionsSheet> createState() => _ListOptionsSheetState();
+}
+
+class _ListOptionsSheetState extends State<ListOptionsSheet> {
+  late bool _group = widget.groupByDeadline;
+  late QuickFilterKind? _filter = widget.activeFilter;
+  late List<QuickFilterEntry> _layout = widget.layout;
+  late String _raw = widget.rawLayout;
+
+  Future<void> _editLayout() async {
+    final result = await showDialog<List<QuickFilterEntry>>(
+      context: context,
+      builder: (_) => _QuickFilterEditor(entries: _layout),
+    );
+    if (result == null) return;
+    final raw = encodeQuickFilters(result, _raw);
+    await widget.onLayout(result, raw);
+    if (!mounted) return;
+    setState(() {
+      _layout = result;
+      _raw = raw;
+      if (_filter != null && !result.any((e) => e.kind == _filter && e.shown)) {
+        _filter = null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final shown = [for (final entry in _layout) if (entry.shown) entry.kind];
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
+            Text('View options', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            if (widget.canGroupByDeadline) ...[
+              const SizedBox(height: 18),
+              Text('Group by', style: theme.textTheme.labelLarge),
+              const SizedBox(height: 8),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Date')),
+                  ButtonSegment(value: true, label: Text('Deadline')),
+                ],
+                selected: {_group},
+                onSelectionChanged: (value) async {
+                  final next = value.first;
+                  setState(() => _group = next);
+                  await widget.onGroup(next);
+                },
+              ),
+            ],
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Text('Quick filter', style: theme.textTheme.labelLarge),
+                const Spacer(),
+                TextButton(
+                  onPressed: _editLayout,
+                  child: const Text('Edit'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ChoiceChip(
+                  label: const Text('All'),
+                  selected: _filter == null,
+                  onSelected: (_) async {
+                    setState(() => _filter = null);
+                    await widget.onFilter(null);
+                  },
+                ),
+                for (final kind in shown)
+                  ChoiceChip(
+                    label: Text(kind.label),
+                    selected: _filter == kind,
+                    onSelected: (_) async {
+                      setState(() => _filter = kind);
+                      await widget.onFilter(kind);
+                    },
+                  ),
+              ],
+            ),
+            if (_filter != null) ...[
+              const SizedBox(height: 4),
+              Text(_filter!.description, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+            ],
+            if (widget.showAssignment) ...[
+              const Divider(height: 24),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: widget.showAssignedToOthers,
+                title: const Text('Show tasks assigned to others'),
+                subtitle: const Text('Personal views only'),
+                onChanged: (value) async {
+                  await widget.onAssignment(value);
+                },
+              ),
+            ],
+            const SizedBox(height: 6),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickFilterEditor extends StatefulWidget {
+  const _QuickFilterEditor({required this.entries});
+
+  final List<QuickFilterEntry> entries;
+
+  @override
+  State<_QuickFilterEditor> createState() => _QuickFilterEditorState();
+}
+
+class _QuickFilterEditorState extends State<_QuickFilterEditor> {
+  late final List<QuickFilterEntry> _entries = [...widget.entries];
+
+  void _move(int index, int delta) {
+    final to = index + delta;
+    if (to < 0 || to >= _entries.length) return;
+    setState(() {
+      final item = _entries.removeAt(index);
+      _entries.insert(to, item);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Quick filters'),
+      contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      content: SizedBox(
+        width: 420,
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: _entries.length,
+          itemBuilder: (context, index) {
+            final entry = _entries[index];
+            return ListTile(
+              dense: true,
+              leading: Checkbox(
+                value: entry.shown,
+                onChanged: (value) => setState(() {
+                  _entries[index] = QuickFilterEntry(entry.kind, shown: value ?? true);
+                }),
+              ),
+              title: Text(entry.kind.label),
+              subtitle: Text(entry.kind.description),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'Move up',
+                    onPressed: index == 0 ? null : () => _move(index, -1),
+                    icon: const Icon(Icons.keyboard_arrow_up_rounded),
+                  ),
+                  IconButton(
+                    tooltip: 'Move down',
+                    onPressed: index == _entries.length - 1 ? null : () => _move(index, 1),
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(_entries), child: const Text('Save')),
+      ],
+    );
+  }
+}

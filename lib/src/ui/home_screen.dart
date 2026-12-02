@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show SystemNavigator;
 
 import '../app_state.dart';
 import '../api/api_exception.dart';
+import '../data/list_options.dart';
 import '../data/models.dart';
 import '../data/views.dart';
 import '../e2ee/session.dart';
@@ -26,6 +27,7 @@ import '../reminders/service.dart';
 import '../data/recurrence.dart';
 import '../data/stats.dart';
 import 'format.dart';
+import 'list_options_sheet.dart';
 import '../util/log.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -71,6 +73,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Device-local pinned task ids. Pinned rows are rendered in their own section
   /// above every other section; they are not a synced task field.
   Set<String> _pinned = const {};
+
+  /// Device-local presentation choices. The quick-filter *layout* is synced;
+  /// which filter is active and the grouping choice are not.
+  bool _groupByDeadline = false;
+  QuickFilterKind? _quickFilter;
+  String _quickFilterRaw = '';
+  List<QuickFilterEntry> _quickFilterLayout = quickFilterLayout('');
 
   String _calendarDay = '';
 
@@ -259,6 +268,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final memberships = await repo.memberships();
     final prefs = await repo.userPrefs();
     var pinned = await repo.pinnedTaskIds();
+    final groupByDeadline = await repo.db.meta('ui.group_deadline') == '1';
+    final quickFilter = quickFilterFromId(await repo.db.meta('ui.quick_filter'));
+    final quickRaw = prefs['quick_filters']?.toString() ?? '';
     final collapsedRaw = await repo.db.meta('ui.collapsed');
     if (!mounted) return;
     // A task completed on another device must lose its local pin too.
@@ -302,6 +314,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _workspaces = workspaces;
       _showAssignedToOthers = prefs['today_assignees']?.toString() == 'all';
       _pinned = pinned;
+      _groupByDeadline = groupByDeadline;
+      _quickFilter = quickFilter;
+      _quickFilterRaw = quickRaw;
+      _quickFilterLayout = quickFilterLayout(quickRaw);
       _sharedProjects = {
         for (final membership in memberships)
           if (membership.isShared) membership.projectId,
@@ -832,6 +848,60 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _load();
   }
 
+  bool get _canGroupByDeadline =>
+      _view == TaskView.inbox || _view == TaskView.today || _view == TaskView.project;
+
+  bool get _canViewOptions =>
+      _view == TaskView.inbox ||
+      _view == TaskView.today ||
+      _view == TaskView.upcoming ||
+      _view == TaskView.anytime ||
+      _view == TaskView.someday ||
+      _view == TaskView.project;
+
+  bool get _hasViewOptions =>
+      _showAssignedToOthers || _groupByDeadline || _quickFilter != null;
+
+  Future<void> _showListOptions() async {
+    final repo = widget.state.repo;
+    if (repo == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: false,
+      builder: (_) => ListOptionsSheet(
+        groupByDeadline: _groupByDeadline,
+        canGroupByDeadline: _canGroupByDeadline,
+        activeFilter: _quickFilter,
+        layout: _quickFilterLayout,
+        rawLayout: _quickFilterRaw,
+        showAssignedToOthers: _showAssignedToOthers,
+        showAssignment: _isPersonalView,
+        onGroup: (value) async {
+          await repo.db.setMeta('ui.group_deadline', value ? '1' : '0');
+          if (mounted) setState(() => _groupByDeadline = value);
+        },
+        onFilter: (value) async {
+          await repo.db.setMeta('ui.quick_filter', value?.id ?? '');
+          if (mounted) setState(() => _quickFilter = value);
+        },
+        onLayout: (entries, raw) async {
+          await repo.setUserPref('quick_filters', raw);
+          if (!mounted) return;
+          setState(() {
+            _quickFilterRaw = raw;
+            _quickFilterLayout = entries;
+            if (_quickFilter != null && !entries.any((e) => e.kind == _quickFilter && e.shown)) {
+              _quickFilter = null;
+            }
+          });
+          if (_quickFilter == null) await repo.db.setMeta('ui.quick_filter', '');
+        },
+        onAssignment: _setShowAssignedToOthers,
+      ),
+    );
+  }
+
   void _go(TaskView view, {String? projectId}) {
     final target = view == TaskView.calendar && !_calendarEnabled ? TaskView.today : view;
     setState(() {
@@ -901,6 +971,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final prefix = <Object>[
       if (pinned.isNotEmpty) ...['Pinned', ..._nest(pinned)],
     ];
+    if (_groupByDeadline &&
+        (_view == TaskView.inbox || _view == TaskView.today || _view == TaskView.project)) {
+      return [...prefix, ..._deadlineEntries(rest, today)];
+    }
     if (_view == TaskView.inbox) {
       final done = rest
           .where((t) => t.isCompleted && _finishedToday(t, today))
@@ -989,6 +1063,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return [...prefix, ..._nest(rest)];
   }
 
+  /// Deadline grouping for Inbox, Today and a project: open tasks split by
+  /// deadline, with completed-today rows first. The group order is Earlier,
+  /// Today, Tomorrow, later dates and No deadline.
+  List<Object> _deadlineEntries(List<Task> tasks, String today) {
+    final done = tasks.where((t) => t.isCompleted && _finishedToday(t, today)).toList()
+      ..sort((a, b) => (b.completedAt ?? 0).compareTo(a.completedAt ?? 0));
+    final groups = <String, List<Task>>{};
+    for (final task in tasks) {
+      if (task.isCompleted) continue;
+      groups.putIfAbsent(deadlineBucket(task, today), () => []).add(task);
+    }
+    final labels = groups.keys.toList()..sort((a, b) => compareDeadlineBuckets(a, b, today));
+    for (final list in groups.values) {
+      list.sort((a, b) {
+        final byDeadline = (a.deadline ?? '9999').compareTo(b.deadline ?? '9999');
+        if (byDeadline != 0) return byDeadline;
+        final byTime = (a.dueTime ?? '99:99').compareTo(b.dueTime ?? '99:99');
+        return byTime != 0 ? byTime : _position(a).compareTo(_position(b));
+      });
+    }
+    return [
+      if (done.isNotEmpty) ...['Done today', ..._nest(done)],
+      for (final label in labels) ...[
+        label == 'Earlier' || label == 'Today' || label == 'Tomorrow' || label == 'No deadline'
+            ? label
+            : friendlyDate(label, today),
+        ..._nest(groups[label]!),
+      ],
+    ];
+  }
+
   /// Depth-first rows for one group: roots keep the list's order, children go
   /// under their parent by position, folded parents hide their subtree.
   /// The parent's title for a subtask drawn as a top-level row, which happens when
@@ -1047,7 +1152,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final tasks = _visible;
+    final visible = _visible;
+    final tasks = _quickFilter == null
+        ? visible
+        : visible.where((task) => _quickFilter!.matches(task)).toList();
     final entries = _entries(tasks);
 
     return PopScope(
@@ -1123,24 +1231,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     ),
               actions: [
-                if (_isPersonalView)
+                if (_canViewOptions)
                   SizedBox(
                     width: 48,
                     height: 48,
-                    child: PopupMenuButton<bool>(
+                    child: IconButton(
                       tooltip: 'View options',
+                      onPressed: _showListOptions,
                       icon: Icon(
-                        _showAssignedToOthers ? Icons.filter_alt : Icons.filter_alt_outlined,
-                        color: _showAssignedToOthers ? scheme.primary : null,
+                        _hasViewOptions ? Icons.filter_alt : Icons.filter_alt_outlined,
+                        color: _hasViewOptions ? scheme.primary : null,
                       ),
-                      onSelected: (_) => _setShowAssignedToOthers(!_showAssignedToOthers),
-                      itemBuilder: (_) => [
-                        CheckedPopupMenuItem<bool>(
-                          value: true,
-                          checked: _showAssignedToOthers,
-                          child: const Text('Show tasks assigned to others'),
-                        ),
-                      ],
                     ),
                   ),
                 // The actions sit in equal 48px boxes so the icons are evenly

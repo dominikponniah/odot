@@ -1,0 +1,120 @@
+import 'models.dart';
+
+/// One duration quick filter, matching OpenTodo's ids and predicates.
+enum QuickFilterKind { quick, under30, over60, unestimated }
+
+extension QuickFilterKindInfo on QuickFilterKind {
+  String get id => name;
+
+  String get label => switch (this) {
+        QuickFilterKind.quick => 'Quick wins',
+        QuickFilterKind.under30 => 'Under 30 min',
+        QuickFilterKind.over60 => 'Over 1 h',
+        QuickFilterKind.unestimated => 'Unestimated',
+      };
+
+  String get description => switch (this) {
+        QuickFilterKind.quick => 'Estimated at 15 minutes or less',
+        QuickFilterKind.under30 => 'Estimated at less than 30 minutes',
+        QuickFilterKind.over60 => 'Estimated at more than one hour',
+        QuickFilterKind.unestimated => 'No estimate yet',
+      };
+
+  bool matches(Task task) {
+    final minutes = task.estimateMinutes;
+    return switch (this) {
+      QuickFilterKind.quick => minutes != null && minutes <= 15,
+      QuickFilterKind.under30 => minutes != null && minutes < 30,
+      QuickFilterKind.over60 => minutes != null && minutes > 60,
+      QuickFilterKind.unestimated => minutes == null,
+    };
+  }
+}
+
+const quickFilterDefaults = [
+  QuickFilterKind.quick,
+  QuickFilterKind.under30,
+  QuickFilterKind.over60,
+  QuickFilterKind.unestimated,
+];
+
+class QuickFilterEntry {
+  const QuickFilterEntry(this.kind, {this.shown = true});
+
+  final QuickFilterKind kind;
+  final bool shown;
+}
+
+QuickFilterKind? quickFilterFromId(String? id) {
+  for (final kind in QuickFilterKind.values) {
+    if (kind.id == id) return kind;
+  }
+  return null;
+}
+
+/// OpenTodo stores the layout as one comma-separated string: ids in order, a
+/// hidden one prefixed with `-`. Missing ids append shown; unknown ids are
+/// ignored here and preserved by [encodeQuickFilters].
+List<QuickFilterEntry> quickFilterLayout(String? raw) {
+  final seen = <QuickFilterKind>{};
+  final out = <QuickFilterEntry>[];
+  for (final token in (raw ?? '').split(',').map((s) => s.trim()).where((s) => s.isNotEmpty)) {
+    final hidden = token.startsWith('-');
+    final id = hidden ? token.substring(1) : token;
+    final kind = quickFilterFromId(id);
+    if (kind == null || !seen.add(kind)) continue;
+    out.add(QuickFilterEntry(kind, shown: !hidden));
+  }
+  for (final kind in quickFilterDefaults) {
+    if (seen.add(kind)) out.add(QuickFilterEntry(kind));
+  }
+  return out;
+}
+
+String encodeQuickFilters(List<QuickFilterEntry> entries, String? originalRaw) {
+  final known = <String>{for (final kind in QuickFilterKind.values) kind.id};
+  final unknown = <String>[];
+  for (final token in (originalRaw ?? '').split(',').map((s) => s.trim()).where((s) => s.isNotEmpty)) {
+    final id = token.startsWith('-') ? token.substring(1) : token;
+    if (!known.contains(id)) unknown.add(token);
+  }
+  final encoded = [
+    for (final entry in entries) entry.shown ? entry.kind.id : '-${entry.kind.id}',
+    ...unknown,
+  ];
+  return encoded.join(',');
+}
+
+/// The label for a task's deadline bucket. Dates after tomorrow return their
+/// ISO date; the UI formats those for display.
+String deadlineBucket(Task task, String today) {
+  final deadline = task.deadline;
+  if (deadline == null || deadline.isEmpty) return 'No deadline';
+  if (deadline.compareTo(today) < 0) return 'Earlier';
+  if (deadline == today) return 'Today';
+  final tomorrow = DateTime.tryParse(today)?.add(const Duration(days: 1));
+  final tomorrowKey = tomorrow == null
+      ? ''
+      : '${tomorrow.year.toString().padLeft(4, '0')}-'
+          '${tomorrow.month.toString().padLeft(2, '0')}-'
+          '${tomorrow.day.toString().padLeft(2, '0')}';
+  if (deadline == tomorrowKey) return 'Tomorrow';
+  return deadline;
+}
+
+/// Order for [deadlineBucket] labels: Earlier, today, tomorrow, later dates,
+/// then undated tasks.
+int compareDeadlineBuckets(String a, String b, String today) {
+  int rank(String label) {
+    if (label == 'Earlier') return 0;
+    if (label == 'Today') return 1;
+    if (label == 'Tomorrow') return 2;
+    if (label == 'No deadline') return 4;
+    return 3;
+  }
+
+  final byRank = rank(a).compareTo(rank(b));
+  if (byRank != 0) return byRank;
+  if (rank(a) == 3) return a.compareTo(b);
+  return 0;
+}
