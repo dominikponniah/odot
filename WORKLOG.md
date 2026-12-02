@@ -51,6 +51,15 @@ then build through GitHub rather than locally.
   any commit; no user content lost.
 
 **Validation:** `dart analyze lib test` clean; `flutter test --exclude-tags integration`
-passed 704 tests (1 skipped).
+passed 704 tests (1 skipped). GitHub CI run `46875144369` succeeded; release
+workflow `46876152166` succeeded.
 
-**Release:** not started.
+**Release:** commits `5a3f4f0` (views), `30b69e9` (E2EE v2), `6ae8e3f` (docs/skill).
+Pushed to `main`/`master`; tag `v1.5.9` published at
+https://github.com/driftywinds/OTDA/releases/tag/v1.5.9 with universal, per-ABI
+APKs and the AAB.
+
+**Result:** Deadline grouping and duration quick filters are usable; the custom
+quick-filter query step remains open. `enc:v2` is read-safe and documented, but
+writes deliberately stay v1. The full Open Loops/Next milestone is in the roadmap,
+not implemented.
