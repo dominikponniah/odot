@@ -13,7 +13,9 @@ Status values: **todo** · **doing** · **done**.
 (workspaces, project sharing, invitations, public links) and Milestone 4 (export,
 statistics, activity, theming) are done, except that note pages await the notes
 feature. Milestone 3 (enable/disable, resumable rewrite, file encryption and
-biometric unlock) is done. The device relay is outside this roadmap.
+biometric unlock) is done. Milestone 5 (1.13 grouping and quick filters) is open.
+Inside Milestone 3, `enc:v2:` read support (3.5) remains open. The device relay is
+outside this roadmap.
 
 ---
 
@@ -337,6 +339,30 @@ copy exists, and the offer appears after a passphrase unlock. Sign-out now calls
 `E2eeSession.forget`, which deletes the copy; disabling encryption does the same.
 Platform failure is caught and the passphrase remains the fallback.
 
+### 3.5 Read `enc:v2:` ciphertexts
+
+**Status: todo.**
+
+**Why** OpenTodo 1.12 introduced `enc:v2:`, which binds a ciphertext to the
+timestamp of the operation that carries it. OTDA understands only `enc:v1:`, so a
+v2 value written through REST, MCP or `ot` currently shows as `[Cannot decrypt]`.
+The upstream apps still write v1, which gives us time; this becomes urgent when
+they switch writes to v2.
+
+**Scope**
+- Accept both `enc:v1:` and `enc:v2:` in the E2EE decoder.
+- For v2, read the 8-byte big-endian stamp and verify it equals the operation
+  timestamp, then build the v2 AAD:
+  `"opentodo/e2ee/v2\0" + entity + "\0" + entityId + "\0" + field + "\0" + stamp`.
+- Thread the operation timestamp into the decrypt path; a v2 value whose stamp
+  does not match is refused as `[Cannot decrypt]`, never accepted as newer.
+- Keep **writing v1** until OpenTodo switches its own apps; do not rewrite existing
+  values yet.
+- Cover the shared v1/v2 vectors and a mismatched-stamp case.
+
+**Notes** this is a read-compatibility change, not a format migration. Do not
+combine it with re-encrypting existing values; that is a later upstream switch.
+
 ---
 
 ## Milestone 4 — Read, export, theme
@@ -422,6 +448,60 @@ app's own OpenTodo-like palette, because built-in documents are not in that resp
 
 ---
 
+## Milestone 5 — 1.13 view parity
+
+The server can now group by deadline and sync quick-filter choices. These are
+additive view features; OTDA ignores the new fields today and keeps rendering its
+existing sections.
+
+### 5.1 Group by deadline
+
+**Status: todo.**
+
+**Why** OpenTodo 1.13 lets Inbox, Today, projects, labels and saved views group by
+a task's **deadline** (Earlier, Today, Tomorrow, each later date, No deadline).
+OTDA has no deadline grouping; a view saved upstream with `group_by = deadline`
+falls back to OTDA's normal sections.
+
+**Scope**
+- Add a deadline grouping mode to the in-memory list builder.
+- Use `Task.deadline`, not `due`; a task with no deadline goes in **No deadline**.
+- Order groups as Earlier, Today, Tomorrow, later dates ascending, No deadline.
+- Respect each view's sort, subtask nesting and folded groups.
+- Apply it to Inbox, Today, project and label lists, and to saved-view math.
+- Add tests with deadlines before/today/tomorrow/later/none and with a repeating
+  occurrence.
+
+**Notes** this changes presentation only. No server write is needed; the grouping
+choice is a view preference, so do not stamp task fields.
+
+### 5.2 Quick filters
+
+**Status: todo.**
+
+**Why** OpenTodo 1.13's Filter button opens a compact panel of quick filters, with
+a custom query and a synced order. OTDA has no quick-filter surface, even though
+the ordered preference arrives through sync.
+
+**Scope**
+- Read the synced quick-filter definitions and order from the user preference the
+  upstream client writes; pin the field name from `web/src/lib/ops.ts` before
+  coding.
+- Show the filter button beside the list controls and the choices in a compact
+  panel, not a dialog.
+- Apply a chosen filter locally to the replica; combine it with the existing view
+  rules and labels.
+- A **Custom…** query uses the same filter grammar as the upstream app; unknown
+  grammar leaves the list unchanged and says so.
+- **Edit quick filters…** reorders and toggles the choices, writes the preference
+  as one synced change, and keeps a missing/unknown value as the default list.
+- Add tests for order, persistence, unknown values, and an empty result.
+
+**Notes** quick filters must work offline and must not be stored as a task field.
+The order is a user preference, not a view's sort.
+
+---
+
 ## Suggested order
 
 1. Trash → task metadata → subtasks (all local, no new routes, immediate value).
@@ -431,6 +511,8 @@ app's own OpenTodo-like palette, because built-in documents are not in that resp
    previous one's screens).
 5. E2EE enable/disable and migration, then file encryption, then biometric unlock
    (the riskiest work, and the only part that can lose data if it is wrong).
+6. `enc:v2:` read support before OpenTodo switches its apps from writing v1.
+7. Deadline grouping and quick filters after the existing view rules are stable.
 
 ## Assumptions to check before starting
 

@@ -47,7 +47,7 @@ Offline-first, with the same data model as the server so every device converges.
 
 - Package / bundle id: `com.dw.otda`
 - Target server: OpenTodo **v1.13.3** (`/api/v1`), backward-compatible with
-  **v1.5.0 and later**; see [the 1.13 impact note](docs/opentodo-1.13-impact.md)
+  **v1.5.0 and later**; see [the impact history](docs/IMPACT.md)
 - Platforms: Android, iOS (the home-screen widget, the quick-add popup and the
   exact-alarm reminders are Android only)
 
@@ -160,7 +160,7 @@ The product overview stays here. The engineering notes live in the docs:
 | [Testing](docs/testing.md) | Local commands, test groups and the integration server. |
 | [Releasing](docs/releasing.md) | CI, the release workflow and the signing secrets. |
 | [API spec](docs/api-spec.md) | Regenerating spec/API.md and the filtered OpenAPI file. |
-| [OpenTodo 1.13 compatibility](docs/opentodo-1.13-impact.md) | What changed upstream and what it means for OTDA. |
+| [OpenTodo impact history](docs/IMPACT.md) | Every upstream release, compatibility status and remaining gaps. |
 
 ## Install
 
