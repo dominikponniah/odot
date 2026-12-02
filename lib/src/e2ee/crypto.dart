@@ -7,14 +7,18 @@ import 'package:pointycastle/export.dart';
 /// The end-to-end encryption primitives, matching the server's spec and the shared
 /// vectors (`web/src/lib/e2ee.vectors.json`):
 ///
-///   value    = "enc:v1:" + b64url(nonce(12) || AES-256-GCM(utf8(plaintext)) || tag(16))
-///   aad      = utf8(entity + "\0" + entityId + "\0" + field)
+///   v1 value = "enc:v1:" + b64url(nonce(12) || AES-256-GCM(utf8(plaintext)) || tag(16))
+///   v1 aad   = utf8(entity + "\0" + entityId + "\0" + field)
+///   v2 value = "enc:v2:" + b64url(stamp(8) || nonce(12) || AES-256-GCM(...) || tag(16))
+///   v2 aad   = utf8("opentodo/e2ee/v2\0" + entity + "\0" + entityId + "\0" + field + "\0") || stamp
 ///   wrapped  = b64url(AES-KW-256(accountKey)) under a PBKDF2 or HKDF key
 const prefixV1 = 'enc:v1:';
+const prefixV2 = 'enc:v2:';
 const pbkdf2Iterations = 600000;
 const acceptedIterationsMin = 600000;
 const acceptedIterationsMax = 10000000;
 const recoveryInfo = 'opentodo/e2ee/recovery-kek/v1';
+const _maxV2Stamp = 0x1FFFFFFFFFFFFF; // 2^53 - 1, the JavaScript-safe limit
 
 const _base32Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -37,6 +41,17 @@ Uint8List randomBytes(int count) {
 
 Uint8List aadFor(String entity, String entityId, String field) =>
     Uint8List.fromList(utf8.encode('$entity\u0000$entityId\u0000$field'));
+
+Uint8List _stampBytes(int stamp) {
+  final bytes = ByteData(8)..setUint64(0, stamp, Endian.big);
+  return bytes.buffer.asUint8List();
+}
+
+Uint8List _aadForV2(String entity, String entityId, String field, Uint8List stamp) =>
+    Uint8List.fromList([
+      ...utf8.encode('opentodo/e2ee/v2\u0000$entity\u0000$entityId\u0000$field\u0000'),
+      ...stamp,
+    ]);
 
 Uint8List _gcm({required bool encrypt, required Uint8List key, required Uint8List nonce, required List<int> data, required Uint8List aad}) {
   final cipher = GCMBlockCipher(AESEngine())
@@ -78,7 +93,34 @@ String decryptValue({
   required String entityId,
   required String field,
   required String value,
+  int? ts,
 }) {
+  if (value.startsWith(prefixV2)) {
+    if (ts == null || ts <= 0 || ts > _maxV2Stamp) {
+      throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
+    }
+    final raw = unb64url(value.substring(prefixV2.length));
+    if (raw.length < 8 + 12 + 16) throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
+    final stampBytes = Uint8List.sublistView(raw, 0, 8);
+    final stamp = ByteData.sublistView(stampBytes).getUint64(0, Endian.big);
+    if (stamp <= 0 || stamp > _maxV2Stamp || stamp != ts) {
+      throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
+    }
+    final nonce = Uint8List.sublistView(raw, 8, 20);
+    final sealed = Uint8List.sublistView(raw, 20);
+    try {
+      final plain = _gcm(
+        encrypt: false,
+        key: key,
+        nonce: nonce,
+        data: sealed,
+        aad: _aadForV2(entity, entityId, field, stampBytes),
+      );
+      return utf8.decode(plain);
+    } on Object {
+      throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
+    }
+  }
   if (!value.startsWith(prefixV1)) {
     throw const E2eeError('not_encrypted', 'this value is not a ciphertext');
   }
@@ -100,6 +142,32 @@ String decryptValue({
     // what tells them apart from a valid ciphertext.
     throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
   }
+}
+
+/// Writes the v2 format. OTDA still calls [encryptValue] for outgoing edits; this
+/// exists so switching writes later does not require designing the envelope again.
+String encryptValueV2({
+  required Uint8List key,
+  required int ts,
+  required String entity,
+  required String entityId,
+  required String field,
+  required String plaintext,
+  Uint8List? nonce,
+}) {
+  if (ts <= 0 || ts > _maxV2Stamp) {
+    throw const E2eeError('invalid_stamp', 'the operation timestamp is out of range');
+  }
+  final n = nonce ?? randomBytes(12);
+  final stamp = _stampBytes(ts);
+  final sealed = _gcm(
+    encrypt: true,
+    key: key,
+    nonce: n,
+    data: utf8.encode(plaintext),
+    aad: _aadForV2(entity, entityId, field, stamp),
+  );
+  return '$prefixV2${b64url(Uint8List.fromList([...stamp, ...n, ...sealed]))}';
 }
 
 bool isEnvelope(Object? value) => value is String && value.startsWith('enc:');

@@ -304,11 +304,11 @@ class E2eeSession {
   /// Decrypts an incoming value. A value that fails its binding becomes
   /// "[Cannot decrypt]" and the operation is still applied, so the device
   /// converges instead of looping.
-  Object? open(String entity, String entityId, String field, Object? value) {
+  Object? open(String entity, String entityId, String field, Object? value, {int? ts}) {
     final key = _accountKey;
     if (key == null || value is! String || !isEnvelope(value)) return value;
     try {
-      return decryptValue(key: key, entity: entity, entityId: entityId, field: field, value: value);
+      return decryptValue(key: key, entity: entity, entityId: entityId, field: field, value: value, ts: ts);
     } on E2eeError {
       return '[Cannot decrypt]';
     }
@@ -344,7 +344,14 @@ class E2eeSession {
       if (value is! String || !isEnvelope(value)) continue;
       total++;
       try {
-        final plain = decryptValue(key: key, entity: entity, entityId: entityId, field: field, value: value);
+        final plain = decryptValue(
+          key: key,
+          entity: entity,
+          entityId: entityId,
+          field: field,
+          value: value,
+          ts: (row['ts'] as num?)?.toInt(),
+        );
         await db.setLocalValue(entity, entityId, field, plain);
         opened++;
       } on E2eeError {
@@ -366,7 +373,13 @@ class E2eeSession {
 
   Map<String, dynamic> openOp(Map<String, dynamic> op) {
     if (!enabled) return op;
-    final value = open(op['entity'].toString(), op['entityId'].toString(), op['field'].toString(), op['value']);
+    final value = open(
+      op['entity'].toString(),
+      op['entityId'].toString(),
+      op['field'].toString(),
+      op['value'],
+      ts: (op['ts'] as num?)?.toInt(),
+    );
     if (identical(value, op['value'])) return op;
     return {...op, 'value': value};
   }

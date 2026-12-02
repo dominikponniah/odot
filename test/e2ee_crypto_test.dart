@@ -52,6 +52,84 @@ void main() {
     }
   });
 
+  test('v2 content vectors: timestamp-bound values decrypt and encrypt byte for byte', () {
+    const cases = [
+      (
+        key: '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
+        nonce: '505152535455565758595a5b',
+        stamp: 1,
+        entity: 'task',
+        entityId: 't1',
+        field: 'title',
+        plaintext: 'Dentist',
+        value: 'enc:v2:AAAAAAAAAAFQUVJTVFVWV1hZWlvWQlgAjSPN8whbK2EYCCxE-T_OwyJZYA',
+      ),
+      (
+        key: '000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
+        nonce: '606162636465666768696a6b',
+        stamp: 1764000000000,
+        entity: 'task',
+        entityId: '6b9f2c1e-3d4a-4f8b-9c2d-1e3f4a5b6c7d',
+        field: 'description',
+        plaintext: 'Ask about the crown — café, 🦷',
+        value: 'enc:v2:AAABmraX6ABgYWJjZGVmZ2hpamurqPB12iLsGgg2jUMXraIxSQLnqWbkpvnAwOav1d7X-C0_j68e8X_xgxLD86Qg3c5O2w8',
+      ),
+    ];
+    for (final c in cases) {
+      final key = hex(c.key);
+      expect(
+        encryptValueV2(
+          key: key,
+          ts: c.stamp,
+          entity: c.entity,
+          entityId: c.entityId,
+          field: c.field,
+          plaintext: c.plaintext,
+          nonce: hex(c.nonce),
+        ),
+        c.value,
+      );
+      expect(
+        decryptValue(
+          key: key,
+          entity: c.entity,
+          entityId: c.entityId,
+          field: c.field,
+          value: c.value,
+          ts: c.stamp,
+        ),
+        c.plaintext,
+      );
+    }
+  });
+
+  test('v2 refuses a replayed or missing stamp', () {
+    final key = Uint8List(32);
+    final value = encryptValueV2(
+      key: key,
+      ts: 1764000000000,
+      entity: 'task',
+      entityId: 't1',
+      field: 'title',
+      plaintext: 'Dentist',
+    );
+    expect(
+      () => decryptValue(
+        key: key,
+        entity: 'task',
+        entityId: 't1',
+        field: 'title',
+        value: value,
+        ts: 1764000000001,
+      ),
+      throwsA(isA<E2eeError>().having((e) => e.code, 'code', 'cannot_decrypt')),
+    );
+    expect(
+      () => decryptValue(key: key, entity: 'task', entityId: 't1', field: 'title', value: value),
+      throwsA(isA<E2eeError>().having((e) => e.code, 'code', 'cannot_decrypt')),
+    );
+  });
+
   test('a value moved to another field fails, as the binding requires', () {
     final key = Uint8List(32);
     final value = encryptValue(
