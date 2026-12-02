@@ -498,9 +498,8 @@ class AccountAvatar extends StatelessWidget {
   }
 }
 
-/// The Odot logo on its own dark tile. The logo is a bare check that runs edge
-/// to edge of its artwork, so it is inset inside the tile to leave the same
-/// breathing room the launcher icon has.
+/// The Odot launcher mark, used wherever the app identifies itself in the UI.
+/// It is the same white tile as the launcher icon rather than the old bare check.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 64});
 
@@ -508,28 +507,14 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Image.asset(
+      'assets/app-icon.png',
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
-        borderRadius: BorderRadius.circular(size * 0.22),
-        border: Border.all(color: const Color(0x1FFFFFFF)),
-        boxShadow: const [
-          BoxShadow(color: Color(0x330F172A), blurRadius: 16, offset: Offset(0, 6)),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: EdgeInsets.all(size * 0.2),
-        child: Image.asset(
-          'assets/logo.png',
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.high,
-          semanticLabel: 'Odot logo',
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-        ),
-      ),
+      fit: BoxFit.contain,
+      filterQuality: FilterQuality.high,
+      semanticLabel: 'Odot logo',
+      errorBuilder: (_, _, _) => const SizedBox.shrink(),
     );
   }
 }

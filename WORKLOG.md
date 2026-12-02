@@ -1,5 +1,20 @@
 # Work log
 
+## 2026-12-02 20:10 — Use the white launcher mark in-app
+
+**Goal:** Replace the remaining dark in-app logo shown on onboarding, About and the other brand marks.
+
+**Decisions:**
+- `BrandMark` now renders `assets/app-icon.png` directly instead of drawing a dark tile around the bare check. That makes onboarding, About, MFA and sync-gate marks match the launcher exactly.
+- `assets/logo.png` is replaced with the same white icon so no stale dark asset remains, even though `BrandMark` no longer reads it.
+- Fingerprint prompt was already correct and was not touched.
+
+**Validation:** `dart analyze lib test` clean.
+
+**Release:** next tag `v1.6.1`.
+
+---
+
 ## 2026-12-02 19:35 — Widget title, offline sync chrome, white icon
 
 **Goal:** Remove the last OTDA widget title, hide refresh/sync affordances for local accounts, and apply the new white app icon everywhere; start the v1.6.x line.
