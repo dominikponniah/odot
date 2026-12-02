@@ -22,7 +22,7 @@ void main() {
       for (final row in snapshot['rows'] as List)
         if ((row as Map)['t'] == 'section') row['label'],
     ];
-    expect(labels, ['Overdue', 'Today', 'Tomorrow', 'This week', 'Later']);
+    expect(labels, ['Today', 'Overdue', 'Tomorrow', 'This week', 'Later']);
   });
 
   test('an overdue row is flagged and a done one is not shown as open', () {
@@ -86,7 +86,7 @@ void main() {
     expect(rows.firstWhere((r) => r['t'] == 'section')['label'], 'Today');
   });
 
-  test('today’s done tasks come first, above Today, including a series occurrence', () {
+  test('today’s done tasks come last, after Today, including a series occurrence', () {
     final doneAt = DateTime(2026, 11, 19, 10, 30).millisecondsSinceEpoch;
     final snapshot = buildWidgetSnapshot([
       task('open', {'title': 'Still open', 'due': {'date': today}}),
@@ -102,12 +102,12 @@ void main() {
 
     final rows = (snapshot['rows'] as List).cast<Map>();
     final labels = [for (final row in rows) if (row['t'] == 'section') row['label']];
-    expect(labels, ['Done today', 'Today']);
+    expect(labels, ['Today', 'Done today']);
     final tasks = [for (final row in rows) if (row['t'] == 'task') row];
-    expect(tasks.map((row) => row['title']), ['Post e paper', 'Finished', 'Still open']);
-    expect(tasks[0]['done'], isTrue);
+    expect(tasks.map((row) => row['title']), ['Still open', 'Post e paper', 'Finished']);
+    expect(tasks[0]['done'], isFalse);
     expect(tasks[1]['done'], isTrue);
-    expect(tasks[2]['done'], isFalse);
+    expect(tasks[2]['done'], isTrue);
   });
 
   test('a done task is not also listed under its old Overdue section', () {
@@ -134,10 +134,11 @@ void main() {
     expect(row['right'], '20 Nov 09:30');
   });
 
-  test('pinned tasks come before Done today', () {
+  test('pinned tasks stay first while Today comes before Done today', () {
     final doneAt = DateTime(2026, 11, 19, 10, 30).millisecondsSinceEpoch;
     final snapshot = buildWidgetSnapshot([
-      task('pinned', {'title': 'Pinned first', 'due': {'date': '2026-12-03'}}),
+      task('pinned', {'title': 'Pinned first', 'due': {'date': today}}),
+      task('open', {'title': 'Still open', 'due': {'date': today}}),
       task('done', {'title': 'Finished', 'due': {'date': today}, 'completed_at': doneAt}),
     ], const [], today: today, pinned: {'pinned'});
 
@@ -145,12 +146,12 @@ void main() {
       for (final row in snapshot['rows'] as List)
         if ((row as Map)['t'] == 'section') row['label'],
     ];
-    expect(labels, ['Pinned', 'Done today']);
+    expect(labels, ['Pinned', 'Today', 'Done today']);
     final titles = [
       for (final row in snapshot['rows'] as List)
         if ((row as Map)['t'] == 'task') row['title'],
     ];
-    expect(titles, ['Pinned first', 'Finished']);
+    expect(titles, ['Pinned first', 'Still open', 'Finished']);
   });
 
   test('the list is capped and the remainder is counted', () {

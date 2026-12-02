@@ -135,7 +135,7 @@ the preview and highlighting work offline. [How the parser works](docs/quick-add
 <p align="center">
   <a href="assets/readme/widget.webp">
     <img src="assets/readme/widget.webp"
-      alt="OTDA home-screen widget with Pinned, Done today, Overdue, Today and Tomorrow sections"
+      alt="OTDA home-screen widget with Pinned, Today, Overdue, Tomorrow and Done today sections"
       width="300">
   </a>
 </p>

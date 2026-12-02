@@ -1019,11 +1019,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       };
       return [
         ...prefix,
-        if (done.isNotEmpty) ...['Done today', ..._nest(done)],
         if (todayTasks.isNotEmpty) ...['Today', ..._nest(todayTasks)],
         if (upcoming.isNotEmpty) ...['Upcoming', ..._nest([for (final entry in upcoming) entry.$2])],
         if (anytime.isNotEmpty) ...['Anytime', ..._nest(anytime)],
         if (someday.isNotEmpty) ...['Someday', ..._nest(someday)],
+        if (done.isNotEmpty) ...['Done today', ..._nest(done)],
       ];
     }
     if (_view == TaskView.today) {
@@ -1084,13 +1084,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       });
     }
     return [
-      if (done.isNotEmpty) ...['Done today', ..._nest(done)],
       for (final label in labels) ...[
         label == 'Earlier' || label == 'Today' || label == 'Tomorrow' || label == 'No deadline'
             ? label
             : friendlyDate(label, today),
         ..._nest(groups[label]!),
       ],
+      if (done.isNotEmpty) ...['Done today', ..._nest(done)],
     ];
   }
 

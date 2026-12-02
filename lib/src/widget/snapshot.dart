@@ -52,7 +52,16 @@ class _Candidate {
   final Task task;
 }
 
-const _sectionOrder = ['Pinned', 'Done today', 'Overdue', 'Today', 'Tomorrow', 'This week', 'Later', 'Anytime'];
+const _sectionOrder = [
+  'Pinned',
+  'Today',
+  'Overdue',
+  'Tomorrow',
+  'This week',
+  'Later',
+  'Anytime',
+  'Done today',
+];
 
 List<_Candidate> _candidates(List<Task> tasks, String today, {Set<String> pinned = const {}}) {
   final rows = <_Candidate>[];

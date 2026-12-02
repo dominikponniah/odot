@@ -12,7 +12,7 @@ flowchart LR
 ```
 
 - **Dart decides, Kotlin draws.** `buildWidgetSnapshot` produces the whole list
-  (Overdue / Today / Tomorrow / This week / Later, rows sorted by day and time,
+  (Pinned / Today / Overdue / Tomorrow / This week / Later / Anytime / Done today, rows sorted by day and time,
   a `more` count). The widget code only renders it. Snapshots are written for
   "all" and for each project that has a widget (`active_projects`).
 - **No snapshot yet?** The widget asks Dart for one (throttled to once a minute)

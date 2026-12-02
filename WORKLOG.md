@@ -1,5 +1,30 @@
 # Work log
 
+## 2026-12-02 18:15 — Reorder Done today and widget sections
+
+**Goal:** Put Done today last in Inbox and the widget; in the widget put Today above Overdue and keep Pinned first.
+
+**Decisions:**
+- Widget order is now Pinned, Today, Overdue, Tomorrow, This week, Later, Anytime, Done today.
+- Inbox order is Pinned, Today, Upcoming, Anytime, Someday, Done today.
+- Deadline grouping also puts Done today last; the previous helper had it first.
+- Updated the native `SECTION_ORDER` as well as the Dart snapshot builder, because the widget's pending-tap overlay uses it.
+
+**Workflow:** Change both section orders, update the ordering tests/docs, run analyze and the full suite, then push and build through GitHub.
+
+**Trajectory:**
+- [x] Reorder widget sections and native overlay order
+- [x] Reorder Inbox sections, including deadline grouping
+- [x] Update tests and widget docs
+- [x] Analyze and run the full test suite
+- [ ] Push and run GitHub build
+
+**Validation:** `dart analyze lib test` clean; `flutter test --exclude-tags integration` passed 704 tests (1 skipped).
+
+**Release:** pending.
+
+---
+
 ## 2026-12-02 17:05 — OpenTodo 1.13 parity slice and v2 encryption plumbing
 
 **Goal:** Add complete Loop/next-action scope to the roadmap, implement deadline
