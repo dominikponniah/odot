@@ -1,5 +1,21 @@
 # Work log
 
+## 2026-12-03 12:35 — Real release notes and a reusable skill
+
+**Goal:** Replace v1.6.3’s bare Full Changelog body with notes that describe the widget changes, and make that part of every release.
+
+**Decisions:**
+- Release notes describe user-visible additions/changes/fixes since the previous tag; internal refactors, CI-only changes and tests are omitted unless they affect installation or behaviour.
+- The GitHub API PATCH by release id is used because PATCH on `/releases/tags/<tag>` returns 404 even though GET works.
+- Added the project skill `.dsh/skills/release-notes/SKILL.md`; it triggers after every `v*` Release workflow, collects commits plus WORKLOG context, updates the body, verifies assets and records the result.
+- v1.6.3 notes now cover priority-coloured rings/dots, the darker widget surface and the refresh/package-id caveats. Older releases are left as historical.
+
+**Validation:** v1.6.3 body read back from the API; title and assets unchanged.
+
+**Release:** notes updated on [v1.6.3](https://github.com/driftywinds/odot/releases/tag/v1.6.3); docs/skill only, no new build.
+
+---
+
 ## 2026-12-03 09:15 — Widget priority rings and darker surface
 
 **Goal:** Make the widget’s completion circles priority-aware like the app and darken the widget background.
