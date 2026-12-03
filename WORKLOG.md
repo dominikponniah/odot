@@ -12,7 +12,7 @@
 
 **Validation:** `flutter test test/widget_snapshot_test.dart` passed; local `flutter build apk --debug` passed (Kotlin/RemoteViews compile).
 
-**Release:** next tag `v1.6.3`.
+**Release:** [Odot v1.6.3](https://github.com/driftywinds/odot/releases/tag/v1.6.3); CI `47029979756`, release `47029986638`.
 
 ---
 
