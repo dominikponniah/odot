@@ -159,6 +159,7 @@ The product overview stays here. The engineering notes live in the docs:
 | [Reminders](docs/reminders.md) | The pure planner, Android alarms and snooze handling. |
 | [The home-screen widget](docs/home-screen-widget.md) | Snapshot building, native rendering, tap actions and widget look settings. |
 | [Settings](docs/settings.md) | Account preferences versus device-only settings, and the server tab. |
+| [Play Store testing](docs/play-listing.md#closed-testing-access) | Joining the open tester group and installing the Play build. |
 | [Sign-in](docs/sign-in.md) | Sessions, API tokens and the platform keystore. |
 | [Testing](docs/testing.md) | Local commands, test groups and the integration server. |
 | [Releasing](docs/releasing.md) | CI, the release workflow and the signing secrets. |
@@ -167,7 +168,13 @@ The product overview stays here. The engineering notes live in the docs:
 
 ## Install
 
-- **Android:** install from Google Play, or add the GitHub repo to Obtainium.
+- **Android — Google Play closed test:**
+  1. Join the open tester group: [otda-testers@googlegroups.com](https://groups.google.com/g/otda-testers).
+  2. Open [play.google.com/apps/testing/com.dw.otda](https://play.google.com/apps/testing/com.dw.otda),
+     tap **Become a tester**, and download Odot from the link shown after signing up.
+     Use the same Google account for the group and Play.
+- **Android — Obtainium:** add the [GitHub repo](https://github.com/driftywinds/odot) to
+  [Obtainium](https://github.com/ImranR98/Obtainium) for direct APK updates.
 - **iOS:** build from source with Flutter; the Android-only pieces are the widget,
   quick-add popup and exact-alarm reminders.
 - **Server (optional):** OpenTodo **v1.5.0 or later** for sync; Odot currently

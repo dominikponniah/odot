@@ -1,5 +1,20 @@
 # Work log
 
+## 2026-12-03 08:15 — Play closed-test install instructions
+
+**Goal:** Tell Play Store testers exactly how to join the test and install Odot.
+
+**Decisions:**
+- README’s Install section now leads with the two-step Google Group → Play testing flow, using the same Google account, and keeps Obtainium/source as alternatives.
+- The durable copy lives in `docs/play-listing.md` under **Closed testing access**; `docs/releasing.md` links to it for maintainers handing out access.
+- Both the group email and the public group URL are given; the package id stays `com.dw.otda`.
+
+**Validation:** docs link check by inspection.
+
+**Release:** docs only, no build.
+
+---
+
 ## 2026-12-02 20:25 — Publish APKs before the AAB
 
 **Goal:** Make each release’s APKs downloadable as soon as the APK build finishes, then add the AAB to the same prerelease after it builds.
