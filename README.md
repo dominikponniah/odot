@@ -23,6 +23,17 @@ welcome screen and sign in later when you want to sync.
 </p>
 
 <p align="center">
+  <a href="https://github.com/driftywinds/odot/releases">
+    <img src="https://img.shields.io/github/downloads/driftywinds/odot/total?style=for-the-badge&cacheSeconds=3600"
+      alt="Total downloads">
+  </a>
+  <a href="https://github.com/driftywinds/odot/releases/latest">
+    <img src="https://img.shields.io/github/downloads/driftywinds/odot/latest/total?style=for-the-badge&cacheSeconds=3600"
+      alt="Latest release downloads">
+  </a>
+</p>
+
+<p align="center">
   <img src="assets/readme/hero.png"
     alt="Odot on two Android phones: Inbox with pinned tasks and a Today list, beside the task drawer"
     width="100%">

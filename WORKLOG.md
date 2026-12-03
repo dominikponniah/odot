@@ -1,5 +1,17 @@
 # Work log
 
+## 2026-12-03 08:25 — README download badges
+
+**Goal:** Show GitHub download counts beneath the Obtainium and Google Play buttons.
+
+**Decisions:** Use the same shields.io badge URLs as scrobr, pointed at `driftywinds/odot` and its releases pages; keep the existing install badges unchanged.
+
+**Validation:** inspected README markup.
+
+**Release:** docs only.
+
+---
+
 ## 2026-12-03 08:15 — Play closed-test install instructions
 
 **Goal:** Tell Play Store testers exactly how to join the test and install Odot.
