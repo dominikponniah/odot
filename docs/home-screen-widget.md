@@ -23,6 +23,11 @@ flowchart LR
 - **Project per widget.** The picker (`TasksWidgetConfigActivity`, plain Views)
   works with the Flutter engine dead; it reads `projects_index` from the same
   preferences.
+- **Priority colour.** Each task row carries its `priority` (4 when unset); the
+  native ring uses the same fixed hues as the app — P1 red, P2 amber, P3 blue, P4
+  the theme's secondary grey. The completed dot uses the same colour.
+- **Dark surface.** The dark and system-night widget use `#171717`, darker than
+  the old `#242424`; light stays white.
 
 ### Widget look (Settings → Home screen widget)
 

@@ -11,6 +11,7 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.core.content.ContextCompat
 import com.dw.otda.R
 
 /** Feeds the widget's scrolling list. The rows come straight from the stored snapshot. */
@@ -84,6 +85,19 @@ private class TasksFactory(private val context: Context, private val appWidgetId
 
         views.setViewVisibility(R.id.check_open, if (task.done) View.GONE else View.VISIBLE)
         views.setViewVisibility(R.id.check_done, if (task.done) View.VISIBLE else View.GONE)
+        // Same fixed hues as priorityColor() in the app: P1 red, P2 amber, P3 blue, P4
+        // the theme's secondary grey. The done dot follows the same colour.
+        val priorityColor = ContextCompat.getColor(
+            context,
+            when (task.priority) {
+                1 -> R.color.widget_priority_p1
+                2 -> R.color.widget_priority_p2
+                3 -> R.color.widget_priority_p3
+                else -> R.color.widget_priority_p4
+            },
+        )
+        views.setInt(R.id.check_open, "setColorFilter", priorityColor)
+        views.setInt(R.id.check_done_dot, "setColorFilter", priorityColor)
         views.setContentDescription(
             R.id.check_area,
             if (task.done) "Completed ${task.title}, tap to undo" else "Complete ${task.title}",

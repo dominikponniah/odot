@@ -1,5 +1,21 @@
 # Work log
 
+## 2026-12-03 09:15 — Widget priority rings and darker surface
+
+**Goal:** Make the widget’s completion circles priority-aware like the app and darken the widget background.
+
+**Decisions:**
+- The snapshot now carries `priority` (default 4) per task; `WidgetRow.Task` parses it and the native row tints both the open ring and the completed dot from the same fixed palette as `priorityColor()`: P1 `#E5484D`, P2 `#F08A24`, P3 `#3E8BE0`, P4 the theme’s secondary grey.
+- Added theme-aware `widget_priority_*` colors and an id on the done dot so `RemoteViews.setInt(..., "setColorFilter", ...)` can recolour it.
+- Dark and system-night surfaces moved from `#242424` to `#171717`; light stays white and the background-opacity setting still applies.
+- Snapshot test pins priority propagation.
+
+**Validation:** `flutter test test/widget_snapshot_test.dart` passed; local `flutter build apk --debug` passed (Kotlin/RemoteViews compile).
+
+**Release:** next tag `v1.6.3`.
+
+---
+
 ## 2026-12-03 08:25 — README download badges
 
 **Goal:** Show GitHub download counts beneath the Obtainium and Google Play buttons.

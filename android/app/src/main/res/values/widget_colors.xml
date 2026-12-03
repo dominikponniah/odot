@@ -5,4 +5,9 @@
     <color name="widget_tile">#FF34D399</color>
     <color name="widget_on_surface">#FF0F172A</color>
     <color name="widget_secondary">#FF64748B</color>
+    <!-- Completion rings: the same fixed hues as the app's priorityColor(). -->
+    <color name="widget_priority_p1">#FFE5484D</color>
+    <color name="widget_priority_p2">#FFF08A24</color>
+    <color name="widget_priority_p3">#FF3E8BE0</color>
+    <color name="widget_priority_p4">#FF64748B</color>
 </resources>

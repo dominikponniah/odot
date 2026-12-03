@@ -164,6 +164,7 @@ Map<String, Object?> _assemble(
       'day': day,
       'title': task.title.isEmpty ? 'Task' : task.title,
       'right': _right(day, today, task.dueTime),
+      'priority': task.priority,
       'overdue': label == 'Overdue',
       'done': task.isCompleted,
       'sid': ?sid,

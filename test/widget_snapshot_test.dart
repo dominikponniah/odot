@@ -25,6 +25,19 @@ void main() {
     expect(labels, ['Today', 'Overdue', 'Tomorrow', 'This week', 'Later']);
   });
 
+  test('task rows carry the priority the widget colours the ring from', () {
+    final snapshot = buildWidgetSnapshot([
+      task('p1', {'title': 'Urgent', 'priority': 1, 'due': {'date': today}}),
+      task('p2', {'title': 'Soon', 'priority': 2, 'due': {'date': today}}),
+      task('none', {'title': 'Normal', 'due': {'date': today}}),
+    ], const [], today: today);
+    final tasks = [
+      for (final row in snapshot['rows'] as List)
+        if ((row as Map)['t'] == 'task') row,
+    ];
+    expect(tasks.map((row) => row['priority']), [1, 2, 4]);
+  });
+
   test('an overdue row is flagged and a done one is not shown as open', () {
     final snapshot = buildWidgetSnapshot([
       task('a', {'title': 'Late', 'due': {'date': '2026-11-18'}}),

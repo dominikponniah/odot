@@ -11,7 +11,7 @@
         android:contentDescription="@null"
         android:scaleType="fitXY"
         android:src="@drawable/widget_card_shape"
-        android:tint="#FF242424" />
+        android:tint="#FF171717" />
 
     <LinearLayout
         android:id="@+id/content"

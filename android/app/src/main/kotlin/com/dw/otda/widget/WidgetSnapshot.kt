@@ -131,6 +131,7 @@ internal class Snapshot(val name: String, val rows: List<WidgetRow>, val more: I
                         day = item.opt("day")?.toString()?.takeIf { it.isNotBlank() && it != "null" },
                         done = item.optBoolean("done", false),
                         overdue = item.optBoolean("overdue", false),
+                        priority = item.optInt("priority", 4).coerceIn(1, 4),
                         sid = item.optString("sid").takeIf { it.isNotBlank() && it != "null" },
                         occ = item.optString("occ").takeIf { it.isNotBlank() && it != "null" },
                     ),
@@ -150,6 +151,8 @@ internal sealed interface WidgetRow {
         val day: String?,
         val done: Boolean,
         val overdue: Boolean,
+        /** 1..4, the same field the app colours its completion ring from. */
+        val priority: Int = 4,
         /** Series id of a repeating task (set on the series row and on its occurrence records). */
         val sid: String? = null,
         /** The occurrence date this row stands for. */

@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_surface">#FF242424</color>
+    <color name="widget_surface">#FF171717</color>
     <color name="widget_on_surface">#FFE8ECF2</color>
     <color name="widget_secondary">#FF94A3B8</color>
+    <color name="widget_priority_p1">#FFE5484D</color>
+    <color name="widget_priority_p2">#FFF08A24</color>
+    <color name="widget_priority_p3">#FF3E8BE0</color>
+    <color name="widget_priority_p4">#FF94A3B8</color>
 </resources>

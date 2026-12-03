@@ -33,6 +33,7 @@
             android:visibility="gone">
 
             <ImageView
+                android:id="@+id/check_done_dot"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:contentDescription="@null"
