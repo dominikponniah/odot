@@ -10,9 +10,9 @@
 - Added the project skill `.dsh/skills/release-notes/SKILL.md`; it triggers after every `v*` Release workflow, collects commits plus WORKLOG context, updates the body, verifies assets and records the result.
 - v1.6.3 notes now cover priority-coloured rings/dots, the darker widget surface and the refresh/package-id caveats. Older releases are left as historical.
 
-**Validation:** v1.6.3 body read back from the API; title and assets unchanged.
+**Validation:** v1.6.3 body read back from the API; title and assets unchanged. Filled the previous ten releases (`v1.5.6`–`v1.6.2`) from their commits and work-log entries and verified each body through the API.
 
-**Release:** notes updated on [v1.6.3](https://github.com/driftywinds/odot/releases/tag/v1.6.3); docs/skill only, no new build.
+**Release:** notes updated on [v1.6.3](https://github.com/driftywinds/odot/releases/tag/v1.6.3) and the previous ten releases; docs/skill only, no new build.
 
 ---
 
