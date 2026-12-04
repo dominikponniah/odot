@@ -30,12 +30,22 @@ class HybridClock {
   int get last => _last;
 
   /// The next stamp: `max(now + offset, last + 1)`.
-  Future<int> next() async {
-    final now = DateTime.now().millisecondsSinceEpoch + _offset;
-    final ts = now > _last + 1 ? now : _last + 1;
-    _last = ts;
-    await _db.setMetaInt('clock.last', _last);
-    return ts;
+  ///
+  /// Serialized and persisted before `_last` advances, so two concurrent writes
+  /// cannot hand out the same stamp and a kill cannot leave the in-memory clock
+  /// ahead of the stored one.
+  Future<void> _serial = Future<void>.value();
+
+  Future<int> next() {
+    final run = _serial.then((_) async {
+      final now = DateTime.now().millisecondsSinceEpoch + _offset;
+      final ts = now > _last + 1 ? now : _last + 1;
+      await _db.setMetaInt('clock.last', ts);
+      _last = ts;
+      return ts;
+    });
+    _serial = run.then((_) {}, onError: (_) {});
+    return run;
   }
 
   /// Moves the clock past a value received from the server, unless it is more

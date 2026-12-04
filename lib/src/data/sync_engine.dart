@@ -190,7 +190,7 @@ class SyncEngine {
     var rejected = 0;
     var pages = 0;
     var more = true;
-    final sent = <String>[];
+    final sent = <String>{};
     var startCursor = _cursor;
     final scope = E2eeSession.instance.enabled ? await E2eeScope.load(db) : null;
     // The head is a cheap push-only exchange (no pull). Its cursor is the last
@@ -208,7 +208,7 @@ class SyncEngine {
         final ops = <Map<String, dynamic>>[];
         final batchIds = <String>[];
         for (final row in queued) {
-          if (sent.contains(row['id'])) continue; // already pushed, not yet acknowledged
+          if (!sent.add(row['id'] as String)) continue; // already pushed, not yet acknowledged
           final requestEntity = row['entity'] as String;
           final requestId = row['entity_id'] as String;
           final personal = scope == null || await scope.personal(requestEntity, requestId);
@@ -434,9 +434,7 @@ class SyncEngine {
   /// the server ends up with exactly the state this device has.
   Future<void> _reseed() async {
     final rows = await db.rawAllFields();
-    for (final row in rows) {
-      await db.queueExistingField(row);
-    }
+    await db.queueExistingFields(rows);
     _cursor = 0;
     await db.setMetaInt('sync.cursor', 0);
     // The restored server's log is a new history, so the copy is not complete

@@ -1,5 +1,24 @@
 # Work log
 
+## 2026-12-04 14:40 — Section D: performance
+
+**Goal:** Implement audit items 31–37, then ship v1.7.3 through GitHub.
+
+**Decisions/implementation:**
+- **Theme rebuild:** cache `AppThemes` behind an appearance signature; sync/pending notifications no longer rebuild both ThemeData trees.
+- **Entity cache:** `OtdaDb.entities` caches decoded maps by entity and invalidates on every field write/apply/purge. `maxTs` gets a `fields_ts` index (DB v3).
+- **Reseed cost:** one batched `queueExistingFields` transaction replaces one insert per field.
+- **Clock:** `next()` is serialized and persists `clock.last` before advancing memory, so concurrent ticks are distinct and survive a kill.
+- **Home load:** eight independent reads start together; removed the per-record debug loop.
+- **Polling:** one-shot 30s timer with exponential backoff to 5 minutes; background pauses polling/live and resume restarts both.
+- **Outbox:** `sent` is a `Set<String>` (O(1) skip), not a list scan.
+
+**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**; new `audit_d_test.dart` covers cache invalidation and concurrent clock persistence.
+
+**Release:** Section D commit/tag `v1.7.3`; pending GitHub build.
+
+---
+
 ## 2026-12-04 14:05 — Section C: E2EE cost and transport hardening
 
 **Goal:** Implement audit items 28–30 (C1 skipped), and rename the deep-link scheme to `odot://`.

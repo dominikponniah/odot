@@ -66,6 +66,8 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
   /// A short app switch does not immediately demand authentication. Encryption
   /// is not locked here: this clock only drives the separate app lock.
   DateTime? _leftAt;
+  String _themeSignature = '';
+  AppThemes? _themes;
 
   @override
   void initState() {
@@ -83,11 +85,17 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      _state.setForeground(false);
       _leftAt ??= DateTime.now();
       return;
     }
+    if (state == AppLifecycleState.detached) {
+      _state.setForeground(false);
+      return;
+    }
     if (state == AppLifecycleState.resumed) {
+      _state.setForeground(true);
       final left = _leftAt;
       _leftAt = null;
       if (left != null && DateTime.now().difference(left) > _state.appLockDelay) {
@@ -109,10 +117,25 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
       key: const ValueKey('otda-state'),
       animation: _state,
       builder: (context, _) {
-        // These read the live state. Computing them outside the builder made the
-        // accent (and density) stick at whatever they were when OtdaApp first
-        // built: the AnimatedBuilder rebuilt, but its closure kept the old theme.
-        final themes = buildAppThemes(_state);
+        // AppState notifies for sync progress, pending counts and gate changes
+        // too. Rebuilding the two ThemeData objects for all of those was the
+        // expensive part of a MaterialApp rebuild; only the appearance inputs
+        // belong in this signature.
+        final signature = [
+          _state.themeChoice,
+          _state.darkStyle,
+          _state.accentHex,
+          _state.useAllo,
+          _state.density,
+          _state.textScale,
+          _state.instanceLightSeeds,
+          _state.instanceDarkSeeds,
+        ].join('|');
+        if (_themes == null || signature != _themeSignature) {
+          _themeSignature = signature;
+          _themes = buildAppThemes(_state);
+        }
+        final themes = _themes!;
         final signedIn = _state.mfaEnrolmentRequired
             ? MfaEnrolmentScreen(state: _state)
             : _state.isReady

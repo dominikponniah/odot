@@ -270,16 +270,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final repo = widget.state.repo;
     if (repo == null) return;
     final today = _today;
-    final tasks = await repo.tasks();
-    final projects = await repo.projects();
-    final workspaces = await repo.workspaces();
-    final memberships = await repo.memberships();
-    final prefs = await repo.userPrefs();
-    var pinned = await repo.pinnedTaskIds();
-    final groupByDeadline = await repo.db.meta('ui.group_deadline') == '1';
-    final quickFilter = quickFilterFromId(await repo.db.meta('ui.quick_filter'));
+    // Start the independent reads together; serially awaiting eight queries was
+    // the visible delay after every tick on a large account.
+    final tasksFuture = repo.tasks();
+    final projectsFuture = repo.projects();
+    final workspacesFuture = repo.workspaces();
+    final membershipsFuture = repo.memberships();
+    final prefsFuture = repo.userPrefs();
+    final pinnedFuture = repo.pinnedTaskIds();
+    final groupFuture = repo.db.meta('ui.group_deadline');
+    final filterFuture = repo.db.meta('ui.quick_filter');
+    final collapsedFuture = repo.db.meta('ui.collapsed');
+    final tasks = await tasksFuture;
+    final projects = await projectsFuture;
+    final workspaces = await workspacesFuture;
+    final memberships = await membershipsFuture;
+    final prefs = await prefsFuture;
+    var pinned = await pinnedFuture;
+    final groupByDeadline = await groupFuture == '1';
+    final quickFilter = quickFilterFromId(await filterFuture);
     final quickRaw = prefs['quick_filters']?.toString() ?? '';
-    final collapsedRaw = await repo.db.meta('ui.collapsed');
+    final collapsedRaw = await collapsedFuture;
     if (!mounted) return;
     // A task completed on another device must lose its local pin too.
     final livePinned = {
@@ -296,10 +307,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     otdaLog('list: ${tasks.length} task(s), '
         'finishedToday=${tasks.where((t) => _finishedToday(t, todayNow)).length}, '
         'records=${tasks.where((t) => t.raw['series_id'] != null).length}');
-    for (final t in tasks.where((t) => t.raw['series_id'] != null)) {
-      otdaLog('list: record ${t.id} series=${t.raw['series_id']} '
-          'occ=${t.raw['occurrence_date']} due=${t.dueDate} done=${t.isCompleted} del=${t.isDeleted}');
-    }
     final byParent = <String, List<Task>>{};
     for (final task in tasks) {
       final parent = task.parentId;

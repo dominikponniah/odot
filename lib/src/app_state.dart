@@ -57,6 +57,8 @@ class AppState extends ChangeNotifier {
   Repo? _repo;
   String? _dbName;
   Timer? _timer;
+  bool _foreground = true;
+  int _pollSeconds = 30;
   bool _restoring = true;
   String? _syncError;
   bool _sessionExpired = false;
@@ -826,10 +828,36 @@ class AppState extends ChangeNotifier {
     final engine = _engine;
     if (engine == null) return;
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) => _syncQuietly());
+    _scheduleNextSync();
     unawaited(engine.startLive());
     unawaited(afterDataChanged());
     otdaLog('replica: sync loop started');
+  }
+
+  void _scheduleNextSync() {
+    _timer?.cancel();
+    if (!_foreground || _engine == null || _engine!.localOnly) return;
+    _timer = Timer(Duration(seconds: _pollSeconds), () async {
+      await _syncQuietly();
+      _scheduleNextSync();
+    });
+  }
+
+  /// Foreground polling is 30s and backs off to 5 minutes after failures. A
+  /// background app keeps its live stream for instant changes but stops polling.
+  void setForeground(bool value) {
+    if (_foreground == value) return;
+    _foreground = value;
+    if (value) {
+      _pollSeconds = 30;
+      _engine?.startLive();
+      _scheduleNextSync();
+      unawaited(_syncQuietly());
+    } else {
+      _timer?.cancel();
+      _timer = null;
+      _engine?.stopLive();
+    }
   }
 
   /// The first copy: pull the whole log, with progress, before anything is shown.
@@ -1054,8 +1082,14 @@ class AppState extends ChangeNotifier {
 
   Future<void> _syncQuietly() async {
     try {
-      await syncNow();
+      final result = await syncNow();
+      if (result == null || _syncError != null) {
+        _pollSeconds = (_pollSeconds * 2).clamp(30, 300);
+      } else {
+        _pollSeconds = 30;
+      }
     } catch (_) {
+      _pollSeconds = (_pollSeconds * 2).clamp(30, 300);
       // the status line already carries the error
     }
   }

@@ -19,13 +19,15 @@ class OtdaDb {
     final db = await databaseFactory.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onCreate: (db, _) async {
           await _createV1(db);
           await _upgradeV2(db);
+          await _upgradeV3(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
           if (oldVersion < 2) await _upgradeV2(db);
+          if (oldVersion < 3) await _upgradeV3(db);
         },
       ),
     );
@@ -84,6 +86,12 @@ class OtdaDb {
       )''');
   }
 
+  static Future<void> _upgradeV3(Database db) async {
+    // `maxTs` is a full scan without this; the outbox cursor queries already use
+    // outbox_ts. The entity cache removes the per-read JSON decode.
+    await db.execute('CREATE INDEX IF NOT EXISTS fields_ts ON fields(ts)');
+  }
+
   Future<void> close() => _db.close();
 
   // ---- meta -------------------------------------------------------------
@@ -131,6 +139,7 @@ class OtdaDb {
       {'entity': entity, 'entity_id': entityId, 'field': field, 'value': valueJson, 'ts': ts, 'device': device},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+    _invalidateEntities();
     return true;
   }
 
@@ -223,6 +232,7 @@ class OtdaDb {
       }
       await batch.commit(noResult: true);
     });
+    if (written > 0) _invalidateEntities();
     return written;
   }
 
@@ -306,16 +316,35 @@ class OtdaDb {
   // ---- read -------------------------------------------------------------
 
   /// Every live (not tombstoned) entity of one type, as decoded field maps.
+  /// Decoded entity groups, rebuilt only when a field row changes. Home and the
+  /// widget read the same task list several times per refresh; decoding every
+  /// JSON field on every read dominated a large account.
+  final Map<String, List<Map<String, Object?>>> _entityCache = <String, List<Map<String, Object?>>>{};
+  int _entityRevision = 0;
+  int _cacheRevision = -1;
+
   Future<List<Map<String, Object?>>> entities(String entity, {bool includeDeleted = false}) async {
-    final rows = await _db.query('fields', where: 'entity = ?', whereArgs: [entity]);
-    final byId = <String, Map<String, Object?>>{};
-    for (final row in rows) {
-      final id = row['entity_id'] as String;
-      final map = byId.putIfAbsent(id, () => <String, Object?>{'id': id});
-      map[row['field'] as String] = _decode(row['value'] as String);
+    if (_cacheRevision != _entityRevision) {
+      _entityCache.clear();
+      _cacheRevision = _entityRevision;
     }
-    if (includeDeleted) return byId.values.toList();
-    return byId.values.where((e) => e['deleted_at'] == null).toList();
+    final all = _entityCache.putIfAbsent(entity, () => <Map<String, Object?>>[]);
+    if (all.isEmpty) {
+      final rows = await _db.query('fields', where: 'entity = ?', whereArgs: [entity]);
+      final byId = <String, Map<String, Object?>>{};
+      for (final row in rows) {
+        final id = row['entity_id'] as String;
+        final map = byId.putIfAbsent(id, () => <String, Object?>{'id': id});
+        map[row['field'] as String] = _decode(row['value'] as String);
+      }
+      all.addAll(byId.values);
+    }
+    if (includeDeleted) return List<Map<String, Object?>>.unmodifiable(all);
+    return List<Map<String, Object?>>.unmodifiable(all.where((e) => e['deleted_at'] == null));
+  }
+
+  void _invalidateEntities() {
+    _entityRevision++;
   }
 
   Future<Map<String, Object?>?> entity(String entity, String id) async {
@@ -376,6 +405,7 @@ class OtdaDb {
         });
       }
     });
+    _invalidateEntities();
     onWrite?.call();
   }
 
@@ -405,6 +435,7 @@ class OtdaDb {
       where: 'entity = ? AND entity_id = ? AND field = ?',
       whereArgs: [entity, entityId, field],
     );
+    _invalidateEntities();
   }
 
   Future<List<Map<String, Object?>>> pendingOps({int limit = 1000}) =>
@@ -418,6 +449,26 @@ class OtdaDb {
 
   /// Every stored field, for the re-seed after a server restore.
   Future<List<Map<String, Object?>>> rawAllFields() => _db.query('fields');
+
+  /// Re-emits the whole replica after a server restore. One transaction and one
+  /// insert batch instead of two round trips per field.
+  Future<void> queueExistingFields(Iterable<Map<String, Object?>> rows) async {
+    await _db.transaction((txn) async {
+      final batch = txn.batch();
+      for (final row in rows) {
+        batch.insert('outbox', {
+          'id': _uuid(),
+          'entity': row['entity'],
+          'entity_id': row['entity_id'],
+          'field': row['field'],
+          'value': row['value'],
+          'ts': row['ts'],
+          'device': row['device'],
+        });
+      }
+      await batch.commit(noResult: true);
+    });
+  }
 
   /// Queues an already-applied field again, keeping its stored clock.
   Future<void> queueExistingField(Map<String, Object?> row) async {
@@ -452,6 +503,7 @@ class OtdaDb {
       await txn.delete('fields', where: 'entity = ? AND entity_id = ?', whereArgs: [entity, id]);
       await txn.delete('outbox', where: 'entity = ? AND entity_id = ?', whereArgs: [entity, id]);
     });
+    _invalidateEntities();
   }
 
   static String _uuid() => const Uuid().v4();
