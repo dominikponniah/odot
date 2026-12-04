@@ -50,11 +50,18 @@ android {
 
     buildTypes {
         release {
+            val tagRelease = System.getenv("GITHUB_ACTIONS") == "true" &&
+                (System.getenv("GITHUB_REF_TYPE") == "tag" || System.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch")
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
             } else {
-                // Keeps `flutter build apk --release` working locally. CI with
-                // the keystore secret produces a properly signed APK instead.
+                if (tagRelease) {
+                    throw GradleException(
+                        "Refusing to publish an unsigned release: ANDROID_KEYSTORE_BASE64/key.properties is missing.",
+                    )
+                }
+                // Local release builds may use the debug key; a tag/manual release
+                // in CI must never silently ship a different signer.
                 signingConfigs.getByName("debug")
             }
         }

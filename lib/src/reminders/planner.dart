@@ -46,8 +46,8 @@ List<PlannedReminder> planReminders(
   Iterable<Task> tasks, {
   required DateTime now,
   required tz.Location zone,
-  Duration window = const Duration(days: 3),
-  int maxCount = 48,
+  Duration window = const Duration(days: 14),
+  int maxCount = 400,
   String defaultTime = defaultReminderTime,
   Map<String, String> projectNames = const {},
   Map<String, tz.TZDateTime> snoozedUntil = const {},

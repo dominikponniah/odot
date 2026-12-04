@@ -60,11 +60,25 @@ keeps it in memory while it is shown.
 | --- | --- |
 | Internet | To reach the OpenTodo server you configure. |
 | Notifications | To show task reminders you created. |
-| Exact alarms | To fire a reminder at the time you set instead of minutes later. Without it the app falls back to approximate alarms and says so in Settings. |
-| Run at startup | To re-arm your reminders after the phone restarts. |
+| Alarm scheduling | Reminders use Android's alarm-clock mode so phone battery managers do not defer them. Odot does not request the restricted exact-alarm permission; if alarm-clock mode is unavailable it falls back to an approximate alarm and Settings says so. |
+| Run at startup | To re-arm your reminders after the phone restarts and once a day thereafter. |
 | Vibrate | To make a reminder noticeable. |
 
 None of these are used for anything else, and none of them send data anywhere.
+
+## Local data and app protection
+
+Odot keeps a SQLite replica on the device, and the home-screen widget keeps a
+snapshot of the current list in its own app-private storage. **End-to-end
+encryption protects fields in transit and on the server; it does not encrypt the
+local SQLite file or the widget snapshot.** App lock protects the interface, not
+the files at rest. Android backup is disabled, but someone with root access, a
+debuggable build, or a device backup extracted from a compromised phone can read
+the local data.
+
+If that matters for your threat model, use a device passcode and full-disk
+encryption, keep the app lock on, and remove widgets that show sensitive titles.
+Odot does not claim that E2EE makes a locked phone's local database unreadable.
 
 ## Children
 

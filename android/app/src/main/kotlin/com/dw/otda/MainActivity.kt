@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.WindowManager
+import com.dw.otda.reminders.ReminderRearmScheduler
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -24,6 +26,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        ReminderRearmScheduler.schedule(this)
         initialLink = linkFrom(intent)
         val methods = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methods.setMethodCallHandler { call, result ->
@@ -49,6 +52,15 @@ class MainActivity : FlutterFragmentActivity() {
                 )
                 "openAutostart" -> result.success(start(autostart()) || start(appDetails()))
                 "openAppSettings" -> result.success(start(appDetails()))
+                "setSecureScreen" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    if (enabled) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    result.success(true)
+                }
                 else -> result.notImplemented()
             }
         }

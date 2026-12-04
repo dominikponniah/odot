@@ -5,15 +5,18 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Reminders. Without POST_NOTIFICATIONS Android 13+ never shows the permission
          dialog and every notification is dropped silently. RECEIVE_BOOT_COMPLETED lets
-         the plugin re-arm alarms after a reboot, SCHEDULE_EXACT_ALARM lets a reminder
-         fire on the minute (the person grants it in Settings on Android 12+). -->
+         the app rebuild its reminder plan after a reboot; reminders use alarm-clock
+         mode rather than the restricted exact-alarm permission. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- flutter_secure_storage's Keystore-backed biometric key needs this; without
          it the biometric prompt cannot start and enrollment silently falls back. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Reminders use alarm-clock mode by default, which needs no exact-alarm
+         grant. SCHEDULE_EXACT_ALARM was removed because Google Play treats it as
+         a restricted permission and the fallback path already handles devices
+         where alarm-clock mode is unavailable. -->
     <application
         android:allowBackup="false"
         android:fullBackupContent="false"
@@ -132,6 +135,19 @@
         <receiver
             android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver"
             android:exported="false"/>
+        <!-- Once-a-day maintenance pass: keeps the 14-day reminder window rolling
+             when the app has not been opened. Inexact AlarmManager, no special
+             permission; the receiver wakes the existing background isolate. -->
+        <receiver
+            android:name=".reminders.ReminderRearmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+                <action android:name="android.intent.action.TIME_SET"/>
+            </intent-filter>
+        </receiver>
         <!-- Home-screen widget: plain RemoteViews with a scrolling list, drawn from the snapshot the app
              stores. The receiver draws it, the service feeds the list, the activity takes row taps. -->
         <receiver

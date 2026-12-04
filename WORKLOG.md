@@ -1,5 +1,25 @@
 # Work log
 
+## 2026-12-04 13:20 — Section B: reminders, widget and Android
+
+**Goal:** Implement audit items 16–26, then ship v1.7.1 through GitHub.
+
+**Decisions/implementation:**
+- **Reminder reach:** 14-day window, 400 Android / 60 iOS cap. Added `ReminderRearmReceiver` + `ReminderRearmScheduler`: a daily inexact AlarmManager pass plus BOOT/TIMEZONE/package-replaced triggers wakes the Dart background isolate through `otda://refresh`.
+- **Scheduling cost:** `DebugLog` buffers lines and flushes once; armed lines are verbose-only; plan signatures skip unchanged notifications; settings are read once per re-arm; shade cleanup walks active notifications by payload instead of hashing every task/day.
+- **Time zone:** fallback to UTC is now visible as a Settings warning and `lastError`.
+- **Exact alarms:** removed the restricted `SCHEDULE_EXACT_ALARM` permission; alarm-clock mode remains the default and the existing exact/inexact fallback covers the rest.
+- **Widget:** tap commits run off the main thread, `markRefreshing` uses `apply`, style reads use typed prefs instead of copying `prefs.all`.
+- **Privacy/app lock:** documented local plaintext and widget snapshot limits; added FLAG_SECURE via the Android channel, selectable lock delay (immediate/30s/1m/5m), and hide-in-recents setting.
+- **Release safety:** tag/workflow-dispatch builds now fail if the keystore is missing instead of falling back to debug signing.
+- **Receiver safety:** `otda://` host/path validation; completion broadcasts are ignored while app lock is enabled.
+
+**Validation:** `dart analyze lib test` clean; full suite **713 passed, 1 skipped** before cleanup. Local build artifacts removed on request; build verification is via GitHub.
+
+**Release:** Section B commit/tag `v1.7.1`; pending GitHub build.
+
+---
+
 ## 2026-12-04 12:40 — Audit remediation train (Sections A–G)
 
 **Goal:** Fix all 59 items in `Odot_review_2026-12.md` except C1 (v2 E2EE writes), one tagged release per section, starting at v1.7.0.

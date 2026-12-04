@@ -58,17 +58,25 @@ internal fun requestSnapshot(context: Context, prefs: SharedPreferences) {
 // ---- the look --------------------------------------------------------------------------------
 
 private fun readInt(prefs: SharedPreferences, key: String, fallback: Int): Int =
-    when (val v = prefs.all[key]) {
-        is Number -> v.toInt()
-        is String -> v.toIntOrNull() ?: fallback
-        else -> fallback
+    try {
+        prefs.getInt(key, fallback)
+    } catch (_: ClassCastException) {
+        (prefs.getString(key, null)?.toIntOrNull()) ?: fallback
     }
 
 private fun readBool(prefs: SharedPreferences, key: String, fallback: Boolean): Boolean =
-    (prefs.all[key] as? Boolean) ?: fallback
+    try {
+        prefs.getBoolean(key, fallback)
+    } catch (_: ClassCastException) {
+        fallback
+    }
 
 private fun readChoice(prefs: SharedPreferences, key: String, allowed: Set<String>, fallback: String): String =
-    (prefs.all[key] as? String)?.takeIf { it in allowed } ?: fallback
+    try {
+        prefs.getString(key, null)?.takeIf { it in allowed } ?: fallback
+    } catch (_: ClassCastException) {
+        fallback
+    }
 
 /**
  * How the widget looks, from the Settings screen's "Home screen widget" section. The keys and
@@ -133,17 +141,28 @@ internal const val REFRESH_TIMEOUT_MS = 8_000L
 
 /** Raises the "refreshing" flag so the next redraw shows the refreshing state. */
 internal fun markRefreshing(context: Context) {
+    // apply() updates the in-memory value at once and writes the disk copy without
+    // blocking the main thread; this flag is cosmetic, unlike a queued tap.
     widgetPrefs(context).edit()
         .putBoolean("refreshing", true)
         .putLong("refreshingSince", System.currentTimeMillis())
-        .commit()
+        .apply()
 }
 
 /** True while a refresh is in flight; a flag older than the timeout is treated as stuck and ignored. */
 internal fun isRefreshing(context: Context): Boolean {
     val prefs = widgetPrefs(context)
-    if (prefs.all["refreshing"] != true) return false
-    val since = (prefs.all["refreshingSince"] as? Number)?.toLong() ?: 0L
+    val refreshing = try {
+        prefs.getBoolean("refreshing", false)
+    } catch (_: ClassCastException) {
+        false
+    }
+    if (!refreshing) return false
+    val since = try {
+        prefs.getLong("refreshingSince", 0L)
+    } catch (_: ClassCastException) {
+        0L
+    }
     return System.currentTimeMillis() - since < REFRESH_TIMEOUT_MS
 }
 
@@ -216,11 +235,18 @@ internal fun enqueuePendingOp(
  * because the app's first snapshot push did that full update; later taps waited for the next push.
  */
 internal fun toggleTask(context: Context, taskId: String, day: String?, sid: String?, occ: String?, done: Boolean) {
-    enqueuePendingOp(context, taskId, day, sid, occ, done)
-    updateWidgets(context)
-    val uri = Uri.parse("otda://complete").buildUpon().appendQueryParameter("id", taskId).apply {
-        if (!day.isNullOrBlank()) appendQueryParameter("day", day)
-        if (!done) appendQueryParameter("done", "0")
-    }.build()
-    sendToDart(context, uri)
+    // commit() is durable but must not run on the main thread: a slow flash can
+    // otherwise ANR the widget tap. Queue on a worker, then redraw on the main
+    // thread once the tap is on disk.
+    Thread {
+        enqueuePendingOp(context, taskId, day, sid, occ, done)
+        val uri = Uri.parse("otda://complete").buildUpon().appendQueryParameter("id", taskId).apply {
+            if (!day.isNullOrBlank()) appendQueryParameter("day", day)
+            if (!done) appendQueryParameter("done", "0")
+        }.build()
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            updateWidgets(context)
+            sendToDart(context, uri)
+        }
+    }, "otda-widget-tap").start()
 }

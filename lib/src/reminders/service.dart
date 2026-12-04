@@ -69,6 +69,8 @@ class ReminderService {
   List<PlannedReminder> lastPlan = const [];
   DateTime? lastRearmAt;
   String? lastError;
+  bool timeZoneFallback = false;
+  final Map<int, String> _scheduledSignature = <int, String>{};
 
   /// A task to open (from a widget row or a notification tap).
   final pendingTask = ValueNotifier<String?>(null);
@@ -127,8 +129,11 @@ class ReminderService {
       final dynamic raw = await FlutterTimezone.getLocalTimezone();
       final name = raw is String ? raw : raw.identifier as String;
       tz.setLocalLocation(tz.getLocation(name));
+      timeZoneFallback = false;
     } on Object {
       // UTC is a safe fallback: the plan still fires, only the zone name is wrong.
+      // Keep the flag so Settings can warn instead of silently firing hours off.
+      timeZoneFallback = true;
     }
   }
 
@@ -216,6 +221,7 @@ class ReminderService {
   Future<void> setAlarmClockMode(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_alarmClockPref, value);
+    _scheduledSignature.clear();
   }
 
   // ---- permissions -----------------------------------------------------
@@ -293,7 +299,11 @@ class ReminderService {
         await DebugLog.add('rearm: skipped, notifications not initialised ($lastError)', source: _source);
         return;
       }
-      final enabled = await remindersEnabled();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final enabled = prefs.getBool(_enabledPref) ?? true;
+      final defaultTime = prefs.getString(_timePref) ?? defaultReminderTime;
+      final alarmClock = prefs.getBool(_alarmClockPref) ?? true;
       await _clearFinishedFromShade(tasks);
       final pending = await _plugin.pendingNotificationRequests();
       await DebugLog.add(
@@ -303,6 +313,7 @@ class ReminderService {
         for (final request in pending) {
           if (request.id != _testNowId && request.id != _testLaterId) await _plugin.cancel(id: request.id);
         }
+        _scheduledSignature.clear();
         lastPlan = const [];
         lastRearmAt = DateTime.now();
         lastError = null;
@@ -312,7 +323,9 @@ class ReminderService {
         tasks,
         now: DateTime.now(),
         zone: tz.local,
-        defaultTime: await reminderTime(),
+        defaultTime: defaultTime,
+        window: const Duration(days: 14),
+        maxCount: Platform.isIOS ? 60 : 400,
         projectNames: projectNames,
         snoozedUntil: {
           for (final entry in snoozes.entries) entry.key: tz.TZDateTime.from(entry.value, tz.local),
@@ -322,15 +335,31 @@ class ReminderService {
       final wanted = {for (final reminder in plan) reminder.id};
       for (final request in pending) {
         if (request.id == _testNowId || request.id == _testLaterId) continue;
-        if (!wanted.contains(request.id)) await _plugin.cancel(id: request.id);
+        if (!wanted.contains(request.id)) {
+          await _plugin.cancel(id: request.id);
+          _scheduledSignature.remove(request.id);
+        }
       }
       final exact = await exactAlarmsAllowed();
       await DebugLog.add('rearm: plan has ${plan.length} reminder(s), exact=$exact', source: _source);
       String? firstFailure;
       for (final reminder in plan) {
+        final signature = '${reminder.title}\u0000${reminder.body}\u0000${reminder.at.millisecondsSinceEpoch}';
+        if (_scheduledSignature[reminder.id] == signature) continue;
         try {
-          await _schedule(reminder.id, reminder.title, reminder.body, reminder.at, reminder.payload, exact);
-          await DebugLog.add('armed #${reminder.id} "${reminder.title}" at ${reminder.at}', source: _source);
+          await _schedule(
+            reminder.id,
+            reminder.title,
+            reminder.body,
+            reminder.at,
+            reminder.payload,
+            exact,
+            alarmClock: alarmClock,
+          );
+          _scheduledSignature[reminder.id] = signature;
+          await DebugLog.addVerbose(
+              'armed #${reminder.id} "${reminder.title}" at ${reminder.at}',
+              source: _source);
         } on Object catch (e) {
           firstFailure ??= '$e';
           await DebugLog.add('arm FAILED #${reminder.id} "${reminder.title}": $e', source: _source);
@@ -338,7 +367,7 @@ class ReminderService {
       }
       lastPlan = plan;
       lastRearmAt = DateTime.now();
-      lastError = firstFailure;
+      lastError = firstFailure ?? (timeZoneFallback ? 'Time zone unknown; reminders may be off.' : null);
       final after = await _plugin.pendingNotificationRequests();
       await DebugLog.add('rearm: done, ${after.length} pending in the OS', source: _source);
     } on Object catch (e) {
@@ -350,7 +379,7 @@ class ReminderService {
   }
 
   Future<void> _schedule(int id, String title, String body, tz.TZDateTime at, String payload, bool exact,
-      {bool autoCancel = false}) async {
+      {bool autoCancel = false, bool? alarmClock}) async {
     Future<void> go(AndroidScheduleMode mode) => _plugin.zonedSchedule(
           id: id,
           title: title,
@@ -361,7 +390,7 @@ class ReminderService {
           payload: payload,
         );
     final modes = <AndroidScheduleMode>[
-      if (await alarmClockMode()) AndroidScheduleMode.alarmClock,
+      if (alarmClock ?? await alarmClockMode()) AndroidScheduleMode.alarmClock,
       if (exact) AndroidScheduleMode.exactAllowWhileIdle,
       AndroidScheduleMode.inexactAllowWhileIdle,
     ];
@@ -421,32 +450,24 @@ class ReminderService {
   /// one-way hashes of task and day, so the live ones are matched against the recent days of every task.
   Future<void> _clearFinishedFromShade(List<Task> tasks) async {
     try {
-      final shown = {
-        for (final n in await _plugin.getActiveNotifications())
-          if (n.id != null && n.id != _testNowId && n.id != _testLaterId) n.id!,
-      };
-      if (shown.isEmpty) return;
-      final now = DateTime.now();
-      final days = [
-        for (var back = -3; back <= 14; back++)
-          _isoDay(DateTime(now.year, now.month, now.day - back)),
-      ];
-      for (final task in tasks) {
-        for (final day in days) {
-          final id = reminderId(task.id, day);
-          if (shown.contains(id) && !reminderStillOpen(tasks, task, day)) {
-            await _plugin.cancel(id: id);
-            shown.remove(id);
-          }
+      final active = await _plugin.getActiveNotifications();
+      final byId = {for (final task in tasks) task.id: task};
+      for (final notification in active) {
+        final id = notification.id;
+        if (id == null || id == _testNowId || id == _testLaterId) continue;
+        final payload = notification.payload ?? '';
+        final split = payload.lastIndexOf('|');
+        if (split <= 0) continue;
+        final task = byId[payload.substring(0, split)];
+        final day = payload.substring(split + 1);
+        if (task != null && !reminderStillOpen(tasks, task, day)) {
+          await _plugin.cancel(id: id);
         }
       }
     } on Object catch (e) {
       await DebugLog.add('shade cleanup failed: $e', source: _source);
     }
   }
-
-  static String _isoDay(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
-      '${_two(d.month)}-${_two(d.day)}';
 
   // ---- testing ---------------------------------------------------------
 
@@ -975,11 +996,13 @@ Future<void> pushWidgets(List<Task> tasks, List<Project> projects,
 /// Routes a link from the widget or a notification. Called with the launching
 /// link at start-up and with every later tap while the app is running.
 Future<void> handleWidgetUri(Uri? uri) async {
-  if (uri == null) return;
+  if (uri == null || uri.scheme != 'otda') return;
   await DebugLog.add('link: $uri', source: ReminderService._source);
   switch (uri.host) {
     case 'task':
-      if (uri.pathSegments.isNotEmpty) ReminderService.instance.pendingTask.value = uri.pathSegments.first;
+      if (uri.pathSegments.length == 1 && uri.pathSegments.first.isNotEmpty) {
+        ReminderService.instance.pendingTask.value = uri.pathSegments.first;
+      }
     case 'new':
       ReminderService.instance.pendingNewTask.value = NewTaskRequest(uri.queryParameters['project']);
     case 'complete':
@@ -992,12 +1015,22 @@ Future<void> handleWidgetUri(Uri? uri) async {
 }
 
 /// A widget button arrives as a deep link, run in a background isolate when the
-/// app is not open.
+/// app is not open. This receiver is exported for the home_widget plugin, so
+/// validate the URI rather than trusting any app that can broadcast to it.
 @pragma('vm:entry-point')
 Future<void> onWidgetAction(Uri? uri) async {
-  if (uri == null) return;
+  if (uri == null || uri.scheme != 'otda') return;
+  if (uri.host != 'complete' && uri.host != 'refresh') return;
+  if (uri.pathSegments.isNotEmpty) return;
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
+  // A broadcast can arrive with the app locked. Never apply a completion from
+  // the exported widget receiver while the interface is protected; refresh is
+  // read-only and remains safe.
+  if (uri.host == 'complete') {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool('ui.app_lock') == true) return;
+  }
   ReminderService.markBackground();
   await DebugLog.add('widget action: $uri', source: 'bg');
   final Repo repo;

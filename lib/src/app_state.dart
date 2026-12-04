@@ -23,6 +23,7 @@ import 'e2ee/session.dart';
 import 'reminders/service.dart';
 import 'security/app_lock.dart';
 import 'data/sync_engine.dart';
+import 'system_bridge.dart';
 import 'util/log.dart';
 
 /// What the first copy of the account is doing. The home screen is only shown
@@ -110,6 +111,8 @@ class AppState extends ChangeNotifier {
   static const _textScalePref = 'ui.text_scale';
   static const _weekStatsPref = 'ui.week_stats';
   static const appLockPref = 'ui.app_lock';
+  static const appLockDelayPref = 'ui.app_lock_delay';
+  static const hideRecentsPref = 'ui.hide_recents';
 
   /// The instance theme's seeds, kept so the widget popup (which has no network
   /// and no session) can wear the same palette as the app.
@@ -137,6 +140,8 @@ class AppState extends ChangeNotifier {
   /// The app-lock preference is device-local and off by default. The actual
   /// locked/unlocked state lives in [AppLock], not in the account.
   bool _appLockEnabled = false;
+  int _appLockDelay = 30;
+  bool _hideRecents = false;
 
   /// The accent the person picked, `#rrggbb`, or null to follow the instance.
   String? _accentHex;
@@ -160,6 +165,8 @@ class AppState extends ChangeNotifier {
   double get textScale => _textScale;
   bool get showWeekStats => _showWeekStats;
   bool get appLockEnabled => _appLockEnabled;
+  Duration get appLockDelay => Duration(seconds: _appLockDelay);
+  bool get hideRecents => _hideRecents;
   String? get accentHex => _accentHex;
   Map<String, dynamic>? get instanceLightSeeds => _instanceLightSeeds;
   Map<String, dynamic>? get instanceDarkSeeds => _instanceDarkSeeds;
@@ -321,7 +328,10 @@ class AppState extends ChangeNotifier {
       _rowDetails = prefs.getString(_rowDetailsPref) ?? 'all';
       _showWeekStats = prefs.getBool(_weekStatsPref) ?? false;
       _appLockEnabled = prefs.getBool(appLockPref) ?? false;
+      _appLockDelay = (prefs.getInt(appLockDelayPref) ?? 30).clamp(0, 300);
+      _hideRecents = prefs.getBool(hideRecentsPref) ?? false;
       AppLock.instance.setEnabled(_appLockEnabled);
+      unawaited(SystemBridge.setSecureScreen(_hideRecents));
       final accent = prefs.getString(_accentPref) ?? '';
       _accentHex = accent.isEmpty ? null : accent;
       _readInstanceSeeds(prefs.getString(_instanceSeedsPref));
@@ -433,6 +443,31 @@ class AppState extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(appLockPref, value);
+    } on Object {
+      // the choice stays in memory for this run
+    }
+  }
+
+  /// Seconds the app may stay in the background before asking again. 0 locks on
+  /// every pause; 30/60/300 are the selectable graces.
+  Future<void> setAppLockDelay(int seconds) async {
+    _appLockDelay = seconds.clamp(0, 300);
+    notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(appLockDelayPref, _appLockDelay);
+    } on Object {
+      // the choice stays in memory for this run
+    }
+  }
+
+  Future<void> setHideRecents(bool value) async {
+    _hideRecents = value;
+    notifyListeners();
+    await SystemBridge.setSecureScreen(value);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(hideRecentsPref, value);
     } on Object {
       // the choice stays in memory for this run
     }

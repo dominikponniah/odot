@@ -59,6 +59,15 @@ class SystemBridge {
   static Future<bool> openAutostart() => _call('openAutostart');
   static Future<bool> openAppSettings() => _call('openAppSettings');
 
+  /// Adds or removes FLAG_SECURE, so the task switcher thumbnail hides content.
+  static Future<void> setSecureScreen(bool enabled) async {
+    try {
+      await _channel.invokeMethod<bool>('setSecureScreen', {'enabled': enabled});
+    } on Object {
+      // iOS/desktop/tests have no such flag
+    }
+  }
+
   // ---- the widget's quick-add popup (QuickAddActivity) --------------------
 
   static const _quick = MethodChannel('com.dw.otda/quickadd');

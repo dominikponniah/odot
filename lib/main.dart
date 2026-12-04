@@ -66,7 +66,6 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
   /// A short app switch does not immediately demand authentication. Encryption
   /// is not locked here: this clock only drives the separate app lock.
   DateTime? _leftAt;
-  static const _appLockGrace = Duration(seconds: 30);
 
   @override
   void initState() {
@@ -91,7 +90,7 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       final left = _leftAt;
       _leftAt = null;
-      if (left != null && DateTime.now().difference(left) > _appLockGrace) {
+      if (left != null && DateTime.now().difference(left) > _state.appLockDelay) {
         AppLock.instance.lockNow();
       }
     }

@@ -886,6 +886,15 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
               ),
             ),
         ],
+        if (service.timeZoneFallback) ...[
+          divider,
+          status(
+            Icons.public_off_rounded,
+            'Time zone unknown',
+            'Reminders may fire hours off until the device time zone is available.',
+            good: false,
+          ),
+        ],
         if (service.lastError != null) ...[
           divider,
           status(Icons.error_outline_rounded, 'Last error', service.lastError!, good: false),
@@ -1261,19 +1270,39 @@ class _AppLockCardState extends State<_AppLockCard> {
               title: Text('App lock', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
               subtitle: Text(
                 enabled
-                    ? 'On — asks after 30 seconds away, or on a fresh start.'
+                    ? 'On — asks after ${widget.state.appLockDelay.inSeconds == 0 ? 'leaving' : '${widget.state.appLockDelay.inSeconds}s'} away, or on a fresh start.'
                     : 'Off — Odot opens without an authentication prompt.',
               ),
               value: enabled,
               onChanged: _busy ? null : _toggle,
             ),
-            if (enabled)
+            if (enabled) ...[
+              SettingsChoiceRow(
+                label: 'Lock after',
+                value: '${widget.state.appLockDelay.inSeconds}',
+                options: const {
+                  '0': 'Immediately',
+                  '30': '30 seconds',
+                  '60': '1 minute',
+                  '300': '5 minutes',
+                },
+                onChanged: (value) => widget.state.setAppLockDelay(int.parse(value)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Hide content in recents'),
+                subtitle: const Text('Uses FLAG_SECURE for the task-switcher thumbnail'),
+                value: widget.state.hideRecents,
+                onChanged: widget.state.setHideRecents,
+              ),
               SettingsAction(
                 icon: Icons.lock_rounded,
                 title: 'Lock now',
                 subtitle: 'Require authentication again',
                 onTap: _busy ? null : AppLock.instance.lockNow,
               ),
+            ],
             Text(
               'This locks the app interface. End-to-end encryption stays unlocked in the background so sync and reminders keep working.',
               style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
