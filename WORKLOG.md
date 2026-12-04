@@ -1,5 +1,23 @@
 # Work log
 
+## 2026-12-04 17:20 — Dependabot queue resolved
+
+Merged all nine open Dependabot pull requests into the default `master` branch
+and fast-forwarded `main` to the same commit.
+
+- Pub: `flutter_local_notifications` 23.0.3 → 23.0.4, `material_ui` 1.11.1 →
+  1.12.0, `file_picker` 13.4.0 → 13.4.1, `cupertino_icons` 1.0.9 → 2.0.0.
+- Actions: `subosito/flutter-action` 2.23.0, `actions/cache` 6.1.0,
+  `actions/upload-artifact` 7.0.2, `softprops/action-gh-release` 3.0.5,
+  `actions/setup-java` 6.3.0.
+- All PR checks passed before merge; final `main` CI `47325526116` passed.
+- Local verification: analyzer clean; full suite **719 passed, 1 skipped** on a
+  clean rerun (one isolated task-sheet test flaked once in parallel, then passed
+  both alone and in the full rerun).
+- Local build/test artifacts cleaned afterwards.
+
+---
+
 ## 2026-12-04 16:25 — Section G: tests, CI, metadata and release hygiene
 
 **Goal:** Implement audit items 54–59, then ship v1.7.6 through GitHub.
