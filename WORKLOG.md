@@ -14,9 +14,9 @@
 - **Lock:** FLAG_SECURE/lock delay from Section B, plus an Android app shortcut that opens `odot://lock` and locks immediately.
 - **Home details:** `super.initState()` is first; the sync chip shows the locked state.
 
-**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**. Generated l10n files and `l10n.yaml` are committed.
+**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**. Generated l10n files and `l10n.yaml` are committed. First build exposed literal shortcut labels and regenerated l10n deprecation infos; fixed with string resources and an l10n header. CI `47308546266` and release `47308555310` then succeeded.
 
-**Release:** Section E commit/tag `v1.7.4`; pending GitHub build.
+**Release:** [Odot v1.7.4](https://github.com/driftywinds/odot/releases/tag/v1.7.4); notes updated through the release-notes skill.
 
 ---
 
