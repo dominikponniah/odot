@@ -3,21 +3,42 @@
 One running compatibility record, kept up to date after each OpenTodo release.
 **Do not create a new `opentodo-x.y-impact.md`; add a new entry here.**
 
-Last checked: **4 December 2026** against OpenTodo **v1.14.0**.
+Last checked: **4 December 2026** against OpenTodo **v1.15.0**.
 
 ## Current status
 
-- **Odot target:** OpenTodo **v1.14.0** (`/api/v1`).
-- **Supported servers:** OpenTodo **v1.5.0 through v1.14.x**.
+- **Odot target:** OpenTodo **v1.15.0** (`/api/v1`).
+- **Supported servers:** OpenTodo **v1.5.0 through v1.15.x**.
 - **Odot build:** current release works without a compatibility change.
 - **Server migrations:** OpenTodo's `0077` and `0078` are additive and handled by
-  the server on start; 1.14 adds no migration. Odot has no migration to run.
+  the server on start; 1.15 adds no migration. Odot has no migration to run.
 
 The OpenTodo 1.x promise still holds: routes, task fields and error codes are
 added, not removed or changed. Odot keeps its field-level local replica and
 tolerates fields it does not display.
 
 ## Version history
+
+### 1.15.0 — 4 December 2026
+
+A quieter navigation and task-page pass: Loop home, Daily check and Calendar Year
+are gone, Next/Waiting/Someday/Assigned live in Anytime and built-in views, and
+menus/rows/headers share one system.
+
+- Server: **no migration and no new setting**.
+- API: **no delta at all** — the v1.14.0 and v1.15.0 `openapi.json` files have the
+  same 311 paths, the same operations and the same schemas. Only `info.version`
+  changes.
+- UI: navigation, menus, task-page sections and keyboard shortcuts changed; old
+  links open the equivalent new place.
+- Data: stored tasks, projects, sections, labels, views, focus and pins are
+  unchanged.
+
+**Effect on Odot:** none required. Odot talks to `/api/v1`, not to the web UI, and
+its 1.14-compatible routes and field names are byte-for-byte the same in 1.15.
+The changed web navigation and shortcuts remain server/web-only; Odot's own
+Today, Upcoming, Inbox and project views continue to work. No release is needed
+for this upstream version.
 
 ### 1.14.0 — 4 December 2026
 
@@ -123,7 +144,7 @@ opaque in the replica.
 
 ### API surface Odot relies on
 
-The v1.5-era `/api/v1` routes Odot calls remain present through v1.14.0. Unknown
+The v1.5-era `/api/v1` routes Odot calls remain present through v1.15.0. Unknown
 fields are preserved in `Task.raw`, `Project.raw` and the other decoded maps, so
 an upstream-only field does not require a client migration.
 

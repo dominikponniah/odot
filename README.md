@@ -59,7 +59,7 @@ welcome screen and sign in later when you want to sync.
   and the device relay.
 
 - Package / bundle id: `com.dw.otda`
-- Target server: OpenTodo **v1.14.0** (`/api/v1`), backward-compatible with
+- Target server: OpenTodo **v1.15.0** (`/api/v1`), backward-compatible with
   **v1.5.0 and later**; see [the impact history](docs/IMPACT.md)
 - Platforms: Android, iOS (the home-screen widget, the quick-add popup and the
   exact-alarm reminders are Android only)
@@ -189,10 +189,19 @@ The product overview stays here. The engineering notes live in the docs:
 - **iOS:** build from source with Flutter; the Android-only pieces are the widget,
   quick-add popup and exact-alarm reminders.
 - **Server (optional):** OpenTodo **v1.5.0 or later** for sync; Odot currently
-  targets **v1.14.0**. Without a server, the local replica is the whole app.
+  targets **v1.15.0**. Without a server, the local replica is the whole app.
 
 ## Privacy
 
 Odot collects nothing: no analytics, no ads, no crash reporting, and no server of
 ours. Your tasks stay on your device and go only to the OpenTodo server you sign
 in to. The full policy is [PRIVACY.md](PRIVACY.md).
+
+## License
+
+Odot is free software under the **GNU Affero General Public License, version 3 or
+later** (`AGPL-3.0-or-later`). See [LICENSE](LICENSE) for the full text.
+
+Because Odot is AGPL-licensed, if you modify it and let other people use that
+modified version over a network, you must offer them the corresponding source
+under the same license.
