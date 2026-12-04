@@ -15,7 +15,7 @@ class LocalBackup {
 
   static const maxBytes = 64 * 1024 * 1024;
 
-  Future<File> create(OtdaDb db) async {
+  Future<File> create(OdotDb db) async {
     final fields = await db.rawAllFields();
     final attachments = <Map<String, String>>[];
     final dir = await _attachmentsDir();
@@ -44,7 +44,7 @@ class LocalBackup {
     return file;
   }
 
-  Future<int> restore(OtdaDb db, Uint8List bytes) async {
+  Future<int> restore(OdotDb db, Uint8List bytes) async {
     if (bytes.length > maxBytes) throw const FormatException('That backup is too large.');
     final decoded = jsonDecode(utf8.decode(bytes));
     if (decoded is! Map || decoded['format'] != 'odot-local-backup') {

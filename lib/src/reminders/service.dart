@@ -107,11 +107,11 @@ class ReminderService {
           onDidReceiveBackgroundNotificationResponse: onReminderAction,
         );
     try {
-      await initWith('ic_stat_otda');
+      await initWith('ic_stat_odot');
     } on PlatformException catch (e) {
       // The status-bar icon was stripped from the build. Fall back to the launcher icon so
       // reminders still work (Android draws it as a plain square) instead of failing outright.
-      await DebugLog.add('init: icon ic_stat_otda rejected: ${e.code}; using launcher icon', source: _source);
+      await DebugLog.add('init: icon ic_stat_odot rejected: ${e.code}; using launcher icon', source: _source);
       await initWith('@mipmap/ic_launcher');
     }
     await _createChannels();
@@ -762,7 +762,7 @@ Future<Repo> openHeadlessRepo() async {
       .toList()
     ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
   if (files.isEmpty) throw StateError('no replica on this device');
-  final db = await OtdaDb.open(path: p.normalize(files.first.path));
+  final db = await OdotDb.open(path: p.normalize(files.first.path));
   final clock = await HybridClock.load(db);
   final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
   final engine = SyncEngine(db: db, client: client, clock: clock);

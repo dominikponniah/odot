@@ -36,7 +36,7 @@ void main() {
     final outcome = await const AuthService().login(client, email: email, password: password);
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
 
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();

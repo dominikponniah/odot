@@ -14,7 +14,7 @@ void main() {
   });
 
   test('keep leaves open children under a completed parent and hides them from lists', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
     final engine = SyncEngine(db: db, client: client, clock: clock);

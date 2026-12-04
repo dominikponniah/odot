@@ -49,7 +49,7 @@ void main() {
     expect(view['ownerId'], me['id']);
 
     // A project created in the workspace carries its id over the op log.
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: owner, clock: clock);
     await engine.open();

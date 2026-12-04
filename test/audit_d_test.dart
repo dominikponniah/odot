@@ -10,7 +10,7 @@ void main() {
   });
 
   test('entity cache is invalidated by a field write', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     await db.putField('task', 't1', 'title', 'First', 10, 'a');
     var rows = await db.entities('task');
     expect(rows.single['title'], 'First');
@@ -23,7 +23,7 @@ void main() {
   });
 
   test('concurrent clock ticks are distinct and persisted', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final ticks = await Future.wait([clock.next(), clock.next(), clock.next()]);
     expect(ticks.toSet().length, 3);

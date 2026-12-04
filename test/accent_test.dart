@@ -9,10 +9,10 @@ void main() {
 
   testWidgets('changing the accent rebuilds the app theme', (tester) async {
     SharedPreferences.setMockInitialValues({});
-    await tester.pumpWidget(const OtdaApp());
+    await tester.pumpWidget(const OdotApp());
     await tester.pump();
 
-    final builder = tester.widget<AnimatedBuilder>(find.byKey(const ValueKey('otda-state')));
+    final builder = tester.widget<AnimatedBuilder>(find.byKey(const ValueKey('odot-state')));
     final state = builder.animation as AppState;
     final before = tester.widget<MaterialApp>(find.byType(MaterialApp)).darkTheme!.colorScheme.primary;
 

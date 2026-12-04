@@ -43,7 +43,7 @@ void main() {
   });
 
   test('a project created in a workspace writes workspace_id in the same batch', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(
       db: db,

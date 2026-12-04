@@ -1,0 +1,109 @@
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'prefs.dart';
+
+/// Device-only appearance choices. Split out of AppState so a sync progress
+/// notification no longer implies a theme rebuild or vice versa.
+class AppearanceController extends ChangeNotifier {
+  static const fontPref = 'ui.font';
+  static const themePref = 'ui.theme';
+  static const accentPref = 'ui.accent';
+  static const darkPref = 'ui.dark';
+  static const densityPref = 'ui.density';
+  static const rowDetailsPref = 'ui.row_details';
+  static const textScalePref = 'ui.text_scale';
+  static const weekStatsPref = 'ui.week_stats';
+
+  String _themeChoice = 'dark';
+  String _darkStyle = 'amoled';
+  String _density = 'comfortable';
+  String _rowDetails = 'all';
+  double _textScale = 1;
+  bool _showWeekStats = false;
+  bool _useAllo = true;
+  String? _accentHex;
+
+  String get themeChoice => _themeChoice;
+  ThemeMode get themeMode => switch (_themeChoice) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+  String get darkStyle => _darkStyle;
+  bool get amoled => _darkStyle == 'amoled';
+  String get density => _density;
+  bool get compact => _density == 'compact';
+  String get rowDetails => _rowDetails;
+  double get textScale => _textScale;
+  bool get showWeekStats => _showWeekStats;
+  bool get useAllo => _useAllo;
+  String? get accentHex => _accentHex;
+
+  Future<void> load(SharedPreferences prefs) async {
+    _useAllo = (prefs.getString(fontPref) ?? 'allo') == 'allo';
+    _themeChoice = prefs.getString(themePref) ?? 'dark';
+    if (_themeChoice == 'amoled') {
+      _themeChoice = 'dark';
+      _darkStyle = 'amoled';
+    } else {
+      _darkStyle = prefs.getString(darkPref) ?? 'amoled';
+    }
+    _density = prefs.getString(densityPref) ?? 'comfortable';
+    _textScale = (prefs.getDouble(textScalePref) ?? 1).clamp(0.8, 1.4).toDouble();
+    _rowDetails = prefs.getString(rowDetailsPref) ?? 'all';
+    _showWeekStats = prefs.getBool(weekStatsPref) ?? false;
+    final accent = prefs.getString(accentPref) ?? '';
+    _accentHex = accent.isEmpty ? null : accent;
+    notifyListeners();
+  }
+
+  Future<void> setThemeChoice(String value) async {
+    _themeChoice = value;
+    notifyListeners();
+    await StringPref(themePref).write(value);
+  }
+
+  Future<void> setDarkStyle(String value) async {
+    _darkStyle = value;
+    notifyListeners();
+    await StringPref(darkPref).write(value);
+  }
+
+  Future<void> setAccent(String? hex) async {
+    _accentHex = hex;
+    notifyListeners();
+    await StringPref(accentPref).write(hex ?? '');
+  }
+
+  Future<void> setDensity(String value) async {
+    _density = value;
+    notifyListeners();
+    await StringPref(densityPref).write(value);
+  }
+
+  Future<void> setRowDetails(String value) async {
+    _rowDetails = value;
+    notifyListeners();
+    await StringPref(rowDetailsPref).write(value);
+  }
+
+  Future<void> setTextScale(double value) async {
+    _textScale = value.clamp(0.8, 1.4).toDouble();
+    notifyListeners();
+    await DoublePref(textScalePref).write(_textScale);
+  }
+
+  Future<void> setShowWeekStats(bool value) async {
+    _showWeekStats = value;
+    notifyListeners();
+    await BoolPref(weekStatsPref).write(value);
+  }
+
+  Future<void> setUseAllo(bool value) async {
+    _useAllo = value;
+    notifyListeners();
+    await StringPref(fontPref).write(value ? 'allo' : 'system');
+  }
+}

@@ -4,4 +4,4 @@
      fail with "invalid_icon", and every scheduled reminder with it. -->
 <resources
     xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_stat_otda,@mipmap/ic_launcher,@mipmap/ic_launcher_round" />
+    tools:keep="@drawable/ic_stat_odot,@mipmap/ic_launcher,@mipmap/ic_launcher_round" />

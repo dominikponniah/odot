@@ -13,15 +13,15 @@ const _darkCard = Color(0xFF1A1A20);
 /// A palette read from the server's instance theme: the four seeds the web
 /// theme format exposes. The app uses these when the person has not picked an
 /// accent of their own.
-class OtdaPalette {
-  const OtdaPalette({required this.accent, required this.page, required this.card, required this.text});
+class OdotPalette {
+  const OdotPalette({required this.accent, required this.page, required this.card, required this.text});
 
   final Color accent;
   final Color page;
   final Color card;
   final Color text;
 
-  static OtdaPalette fromSeeds(Map<String, dynamic> seeds) {
+  static OdotPalette fromSeeds(Map<String, dynamic> seeds) {
     Color? color(String key) {
       final value = seeds[key]?.toString() ?? '';
       if (!value.startsWith('#') || (value.length != 7 && value.length != 9)) return null;
@@ -30,7 +30,7 @@ class OtdaPalette {
       return Color(value.length == 9 ? parsed : 0xFF000000 | parsed);
     }
 
-    return OtdaPalette(
+    return OdotPalette(
       accent: color('accent') ?? _seed,
       page: color('canvas') ?? _lightPage,
       card: color('surface') ?? _lightCard,
@@ -40,7 +40,7 @@ class OtdaPalette {
 }
 
 /// Surface tokens the stock [ColorScheme] has no good slot for.
-extension OtdaColors on ColorScheme {
+extension OdotColors on ColorScheme {
   bool get _isDark => brightness == Brightness.dark;
 
   /// The page behind everything. AMOLED is signalled by a pure-black surface, so
@@ -114,7 +114,7 @@ ThemeData buildTheme(
   String? fontFamily,
   bool amoled = false,
   Color? seed,
-  OtdaPalette? palette,
+  OdotPalette? palette,
   VisualDensity? density,
 }) {
   final dark = brightness == Brightness.dark;

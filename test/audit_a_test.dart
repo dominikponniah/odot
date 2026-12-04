@@ -19,7 +19,7 @@ void main() {
   });
 
   test('applyOps quarantines a malformed row and keeps the good ones', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final written = await db.applyOps([
       {'id': 'good', 'entity': 'task', 'entityId': 't1', 'field': 'title', 'value': 'Good', 'ts': 4, 'device': 'a'},
       {'id': 'bad', 'entity': 'task', 'entityId': 7, 'field': 'title', 'value': 'Bad', 'ts': 4, 'device': 'a'},
@@ -33,7 +33,7 @@ void main() {
   });
 
   test('clock ignores a far-future observation', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     clock.observe(DateTime.now().millisecondsSinceEpoch + const Duration(days: 3).inMilliseconds);
     expect(clock.sawFuture, isTrue);
@@ -73,7 +73,7 @@ void main() {
   });
 
   test('a generation change forces a re-read before claiming completeness', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     await db.setMeta('sync.generation', 'g1');
     await db.setMetaInt('sync.cursor', 10);
     await db.setMetaInt('sync.full', 1);
@@ -136,7 +136,7 @@ void main() {
         );
       }),
     );
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();

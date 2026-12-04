@@ -14,7 +14,7 @@ void main() {
   });
 
   test('pins are local to the replica and clear when a task is completed', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
     final engine = SyncEngine(db: db, client: client, clock: clock);

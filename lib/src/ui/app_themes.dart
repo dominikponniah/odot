@@ -44,10 +44,10 @@ Color? _color(String? hex) {
   return value == null ? null : Color(0xFF000000 | value);
 }
 
-OtdaPalette? _palette(Map<String, dynamic>? seeds, Color? accent) {
+OdotPalette? _palette(Map<String, dynamic>? seeds, Color? accent) {
   if (seeds == null) return null;
-  final base = OtdaPalette.fromSeeds(seeds);
+  final base = OdotPalette.fromSeeds(seeds);
   return accent == null
       ? base
-      : OtdaPalette(accent: accent, page: base.page, card: base.card, text: base.text);
+      : OdotPalette(accent: accent, page: base.page, card: base.card, text: base.text);
 }

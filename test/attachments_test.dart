@@ -24,7 +24,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  late OtdaDb db;
+  late OdotDb db;
   late Repo repo;
   late Directory dir;
   final key = Uint8List.fromList(List<int>.generate(32, (i) => i));
@@ -35,7 +35,7 @@ void main() {
   setUp(() async {
     E2eeSession.persistToKeystore = false;
     E2eeSession.instance.resetForTest();
-    db = await OtdaDb.open(path: inMemoryDatabasePath);
+    db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final client = ApiClient(
       baseUrl: Uri.parse('https://test.invalid'),

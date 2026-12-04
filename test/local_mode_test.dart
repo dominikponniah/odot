@@ -27,7 +27,7 @@ void main() {
   });
 
   test('a local engine never exchanges', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(
       db: db,

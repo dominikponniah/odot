@@ -50,7 +50,7 @@ class AttachmentService {
   final Future<Directory> Function()? directoryOverride;
   final E2eeSession session;
 
-  OtdaDb get db => repo.db;
+  OdotDb get db => repo.db;
 
   /// A file is held in memory for its digest/envelope; refusing oversized files
   /// keeps a low-memory phone from being killed by one attachment.

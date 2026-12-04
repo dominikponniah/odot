@@ -13,11 +13,11 @@ import '../data/db.dart';
 class E2eeScope {
   E2eeScope._(this._db, this._sharedProjects);
 
-  final OtdaDb _db;
+  final OdotDb _db;
   final Set<String> _sharedProjects;
   final Map<String, Map<String, Object?>?> _entities = {};
 
-  static Future<E2eeScope> load(OtdaDb db) async {
+  static Future<E2eeScope> load(OdotDb db) async {
     final shared = <String>{};
     final raw = await db.meta('sync.memberships');
     if (raw != null && raw.isNotEmpty) {

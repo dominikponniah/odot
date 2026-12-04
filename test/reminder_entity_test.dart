@@ -19,7 +19,7 @@ void main() {
   test('the repeat sheet stores a relative reminder as a synced reminder row', () async {
     final path = p.join(Directory.systemTemp.path,
         'otda_reminder_${DateTime.now().microsecondsSinceEpoch}.db');
-    final db = await OtdaDb.open(path: path);
+    final db = await OdotDb.open(path: path);
     final clock = await HybridClock.load(db);
     final repo = Repo(
       db: db,

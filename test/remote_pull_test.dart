@@ -28,7 +28,7 @@ void main() {
     final client = ApiClient(baseUrl: Uri.parse(server), jar: CookieJar());
     await const AuthService().withToken(client, token);
 
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();

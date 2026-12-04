@@ -166,7 +166,7 @@ List<SeriesStreak> seriesStreaks(List<Task> tasks, String today) {
   for (final task in tasks) {
     final series = task.raw['series_id']?.toString();
     if (series == null || series.isEmpty) continue;
-    if (task.isDeleted || !task.isCompleted || task.raw['skipped'] == true) continue;
+    if (task.isDeleted || !task.isCompleted || task.skipped) continue;
     final date = (task.raw['occurrence_date'] ?? task.dueDate)?.toString();
     if (date == null || date.isEmpty) continue;
     records.putIfAbsent(series, () => []).add(task);

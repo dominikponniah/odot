@@ -320,7 +320,7 @@ class E2eeSession {
   ///
   /// Only the local `fields` rows change: no operation is queued, because the
   /// server's copy is already the ciphertext and must stay that way.
-  Future<int> openLocalReplica(OtdaDb db) async {
+  Future<int> openLocalReplica(OdotDb db) async {
     final key = _accountKey;
     if (key == null) return 0;
     var opened = 0;

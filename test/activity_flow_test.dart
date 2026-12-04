@@ -45,7 +45,7 @@ void main() {
       expect(second.events.map((e) => e.id), isNot(contains(first.events.first.id)));
     }
 
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();

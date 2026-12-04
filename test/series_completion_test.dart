@@ -36,9 +36,9 @@ void main() {
   final today = iso(DateTime.now());
   final tomorrow = shift(today, 1);
 
-  Future<(Repo, OtdaDb, HybridClock)> buildRepo() async {
+  Future<(Repo, OdotDb, HybridClock)> buildRepo() async {
     final path = p.join(Directory.systemTemp.path, 'otda_series_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db');
-    final db = await OtdaDb.open(path: path);
+    final db = await OdotDb.open(path: path);
     final clock = await HybridClock.load(db);
     final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
     final engine = SyncEngine(db: db, client: client, clock: clock);
@@ -46,7 +46,7 @@ void main() {
     return (Repo(db: db, clock: clock, engine: engine), db, clock);
   }
 
-  Future<String> addTask(OtdaDb db, HybridClock clock, String id, Map<String, Object?> fields) async {
+  Future<String> addTask(OdotDb db, HybridClock clock, String id, Map<String, Object?> fields) async {
     for (final entry in fields.entries) {
       await db.putField('task', id, entry.key, entry.value, await clock.next(), 'test');
     }

@@ -25,7 +25,7 @@ void main() {
   Future<Repo> buildRepo(WidgetTester tester) async {
     late Repo repo;
     await tester.runAsync(() async {
-      final db = await OtdaDb.open(path: inMemoryDatabasePath);
+      final db = await OdotDb.open(path: inMemoryDatabasePath);
       final clock = await HybridClock.load(db);
       final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
       final engine = SyncEngine(db: db, client: client, clock: clock);

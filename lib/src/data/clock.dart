@@ -6,11 +6,11 @@ import 'db.dart';
 class HybridClock {
   HybridClock._(this._db, this._last, this._offset);
 
-  final OtdaDb _db;
+  final OdotDb _db;
   int _last;
   int _offset;
 
-  static Future<HybridClock> load(OtdaDb db) async {
+  static Future<HybridClock> load(OdotDb db) async {
     final last = await db.metaInt('clock.last');
     final offset = await db.metaInt('clock.offset');
     // A clock poisoned by a far-future observation must not keep stamping every

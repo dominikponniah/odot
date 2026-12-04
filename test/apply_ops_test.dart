@@ -18,7 +18,7 @@ void main() {
       };
 
   test('the page batch keeps the same (ts, device) winner rule as a live write', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
 
     final written = await db.applyOps([
       op('title', 'first', 100, 'a'),
@@ -48,7 +48,7 @@ void main() {
   });
 
   test('a page larger than one SQL parameter chunk reads every entity', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final ops = [
       for (var i = 0; i < 900; i++)
         {

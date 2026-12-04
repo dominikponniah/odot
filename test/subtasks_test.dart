@@ -14,11 +14,11 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  late OtdaDb db;
+  late OdotDb db;
   late Repo repo;
 
   setUp(() async {
-    db = await OtdaDb.open(path: inMemoryDatabasePath);
+    db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(
       db: db,

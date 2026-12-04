@@ -16,6 +16,42 @@ import 'cookie_jar.dart';
 /// Cookie-authenticated writes must carry a JSON body and no `Origin` header;
 /// a native client satisfies both by default, and this class always sets the
 /// content type so the rule holds on every write.
+/// A deliberately unusable transport for a local-only account. It makes an
+/// accidental request fail loudly instead of trying 127.0.0.1 by convention.
+class NoServerClient extends ApiClient {
+  NoServerClient() : super(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
+
+  Never _noServer() => throw const ApiException(0, 'local_only', 'this account has no server');
+
+  @override
+  Future<dynamic> send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, dynamic>? query,
+    String? idempotencyKey,
+    Map<String, String> extraHeaders = const {},
+    Duration? timeout,
+  }) async =>
+      _noServer();
+
+  @override
+  Future<Uint8List> getBytes(String path, {Duration? timeout}) async => _noServer();
+
+  @override
+  Future<dynamic> putBytes(
+    String path,
+    Uint8List bytes, {
+    String contentType = 'application/octet-stream',
+    Duration? timeout,
+  }) async =>
+      _noServer();
+
+  @override
+  Future<http.StreamedResponse> openStream(String path, {Map<String, dynamic>? query}) async =>
+      _noServer();
+}
+
 class ApiClient {
   ApiClient({
     required Uri baseUrl,
@@ -105,23 +141,7 @@ class ApiClient {
       ..followRedirects = false;
     if (payload != null) request.body = jsonEncode(payload);
 
-    final http.Response response;
-    try {
-      final streamed = await _http.send(request).timeout(timeout ?? _timeout);
-      // Headers arriving is not an answer: a stalled body used to hold sync
-      // forever. The same deadline covers both halves of the round trip.
-      response = await http.Response.fromStream(streamed).timeout(timeout ?? _timeout);
-    } on TimeoutException {
-      throw ApiException(0, 'timeout', 'the server did not answer in time');
-    } on http.ClientException catch (e) {
-      throw ApiException(0, 'network', e.message);
-    }
-    jar.absorb(response.headers['set-cookie']);
-
-    if (response.statusCode >= 300 && response.statusCode < 400) {
-      throw ApiException(response.statusCode, 'redirect',
-          'unexpected redirect to ${response.headers['location'] ?? '?'}');
-    }
+    final response = await _execute(request, timeout: timeout);
     if (response.statusCode >= 400) {
       throw ApiException.fromBody(response.statusCode, response.body);
     }
@@ -140,16 +160,7 @@ class ApiClient {
       ..headers.addAll(_headers(json: false))
       ..followRedirects = false;
 
-    final http.Response response;
-    try {
-      final streamed = await _http.send(request).timeout(timeout ?? _timeout);
-      response = await http.Response.fromStream(streamed).timeout(timeout ?? _timeout);
-    } on TimeoutException {
-      throw ApiException(0, 'timeout', 'the server did not answer in time');
-    } on http.ClientException catch (e) {
-      throw ApiException(0, 'network', e.message);
-    }
-    jar.absorb(response.headers['set-cookie']);
+    final response = await _execute(request, timeout: timeout);
     if (response.statusCode >= 400) {
       throw ApiException.fromBody(response.statusCode, response.body);
     }
@@ -167,10 +178,26 @@ class ApiClient {
       ..headers.addAll({..._headers(), 'Content-Type': contentType})
       ..followRedirects = false
       ..bodyBytes = bytes;
+    final response = await _execute(request, timeout: timeout ?? const Duration(minutes: 2));
+    if (response.statusCode >= 400) {
+      throw ApiException.fromBody(response.statusCode, response.body);
+    }
+    if (response.statusCode == 204 || response.body.isEmpty) return null;
+    try {
+      return jsonDecode(response.body);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  /// One timeout/redirect/cookie policy for every request shape.
+  Future<http.Response> _execute(http.Request request, {Duration? timeout}) async {
     final http.Response response;
     try {
-      final streamed = await _http.send(request).timeout(timeout ?? const Duration(minutes: 2));
-      response = await http.Response.fromStream(streamed).timeout(timeout ?? const Duration(minutes: 2));
+      final streamed = await _http.send(request).timeout(timeout ?? _timeout);
+      // Headers arriving is not an answer: a stalled body used to hold sync
+      // forever. The same deadline covers both halves of the round trip.
+      response = await http.Response.fromStream(streamed).timeout(timeout ?? _timeout);
     } on TimeoutException {
       throw ApiException(0, 'timeout', 'the server did not answer in time');
     } on http.ClientException catch (e) {
@@ -181,15 +208,7 @@ class ApiClient {
       throw ApiException(response.statusCode, 'redirect',
           'unexpected redirect to ${response.headers['location'] ?? '?'}');
     }
-    if (response.statusCode >= 400) {
-      throw ApiException.fromBody(response.statusCode, response.body);
-    }
-    if (response.statusCode == 204 || response.body.isEmpty) return null;
-    try {
-      return jsonDecode(response.body);
-    } on FormatException {
-      return null;
-    }
+    return response;
   }
 
   /// Opens a server-sent event stream (the sync wake-up channel).

@@ -20,9 +20,9 @@ import 'src/ui/sync_gate_screen.dart';
 import 'src/ui/app_themes.dart';
 
 void main() {
-  otdaLog('--- app start ---');
+  odotLog('--- app start ---');
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const OtdaApp());
+  runApp(const OdotApp());
 }
 
 /// Entry point of CompleteActivity: the widget's check mark, run invisibly.
@@ -54,14 +54,14 @@ void taskSheetMain() {
   runApp(const TaskSheetApp());
 }
 
-class OtdaApp extends StatefulWidget {
-  const OtdaApp({super.key});
+class OdotApp extends StatefulWidget {
+  const OdotApp({super.key});
 
   @override
-  State<OtdaApp> createState() => _OtdaAppState();
+  State<OdotApp> createState() => _OdotAppState();
 }
 
-class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
+class _OdotAppState extends State<OdotApp> with WidgetsBindingObserver {
   final _state = AppState();
 
   /// A short app switch does not immediately demand authentication. Encryption
@@ -115,7 +115,7 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      key: const ValueKey('otda-state'),
+      key: const ValueKey('odot-state'),
       animation: _state,
       builder: (context, _) {
         // AppState notifies for sync progress, pending counts and gate changes

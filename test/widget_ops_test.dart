@@ -34,23 +34,23 @@ void main() {
   final yesterday = iso(DateTime(now.year, now.month, now.day - 1));
   final tomorrow = iso(DateTime(now.year, now.month, now.day + 1));
 
-  Future<(Repo, OtdaDb, HybridClock)> buildRepo() async {
+  Future<(Repo, OdotDb, HybridClock)> buildRepo() async {
     final path = p.join(Directory.systemTemp.path,
         'otda_widget_ops_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db');
-    final db = await OtdaDb.open(path: path);
+    final db = await OdotDb.open(path: path);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: ApiClient(baseUrl: Uri.parse('http://x'), jar: CookieJar()), clock: clock);
     return (Repo(db: db, clock: clock, engine: engine), db, clock);
   }
 
-  Future<void> add(OtdaDb db, HybridClock clock, String id, Map<String, Object?> fields) async {
+  Future<void> add(OdotDb db, HybridClock clock, String id, Map<String, Object?> fields) async {
     final ts = await clock.next();
     for (final entry in fields.entries) {
       await db.putField('task', id, entry.key, entry.value, ts, 'device');
     }
   }
 
-  Future<void> addDaily(OtdaDb db, HybridClock clock, String due) =>
+  Future<void> addDaily(OdotDb db, HybridClock clock, String due) =>
       add(db, clock, 'S', {'title': 'Post e paper', 'due': {'date': due}, 'recurrence': 'every day'});
 
   Map<String, Object?> tick(String id, String day, {String? sid, String? occ, bool done = true, int at = 1}) =>

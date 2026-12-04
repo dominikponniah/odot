@@ -46,7 +46,7 @@ class E2eeLifecycle {
   final AttachmentService? attachments;
   final E2eeSession session;
 
-  OtdaDb get db => repo.db;
+  OdotDb get db => repo.db;
 
   static const migrationKey = 'e2ee.migration';
 

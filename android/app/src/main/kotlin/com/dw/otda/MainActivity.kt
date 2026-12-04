@@ -122,6 +122,6 @@ class MainActivity : FlutterFragmentActivity() {
         )
 
     companion object {
-        const val CHANNEL = "com.dw.otda/system"
+        const val CHANNEL = "com.dw.odot/system"
     }
 }

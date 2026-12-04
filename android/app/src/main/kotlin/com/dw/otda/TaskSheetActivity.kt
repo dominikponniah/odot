@@ -84,7 +84,7 @@ class TaskSheetActivity : FlutterActivity() {
     }
 
     companion object {
-        const val CHANNEL = "com.dw.otda/tasksheet"
+        const val CHANNEL = "com.dw.odot/tasksheet"
         const val EXTRA_ID = "id"
     }
 }

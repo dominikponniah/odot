@@ -10,8 +10,8 @@ import 'package:flutter/services.dart';
 class SystemBridge {
   SystemBridge._();
 
-  static const _channel = MethodChannel('com.dw.otda/system');
-  static const _complete = MethodChannel('com.dw.otda/complete');
+  static const _channel = MethodChannel('com.dw.odot/system');
+  static const _complete = MethodChannel('com.dw.odot/complete');
   static void Function(Uri uri)? _onLink;
 
   /// Delivers the link that launched the app (if any) and every later one.
@@ -70,7 +70,7 @@ class SystemBridge {
 
   // ---- the widget's quick-add popup (QuickAddActivity) --------------------
 
-  static const _quick = MethodChannel('com.dw.otda/quickadd');
+  static const _quick = MethodChannel('com.dw.odot/quickadd');
 
   /// The project the widget was showing, or null for "all projects".
   static Future<String?> quickAddProject() async {
@@ -121,7 +121,7 @@ class SystemBridge {
 
   // ---- the reminder drawer (ReminderSheetActivity) ------------------------
 
-  static const _reminder = MethodChannel('com.dw.otda/reminder');
+  static const _reminder = MethodChannel('com.dw.odot/reminder');
 
   /// The `taskId|day` of the reminder that was tapped, or null.
   static Future<String?> reminderPayload() async {
@@ -164,7 +164,7 @@ class SystemBridge {
 
   // ---- the task sheet popup (TaskSheetActivity) ----------------------------
 
-  static const _taskSheet = MethodChannel('com.dw.otda/tasksheet');
+  static const _taskSheet = MethodChannel('com.dw.odot/tasksheet');
 
   /// The id of the task a widget row tap asked to open, or null.
   static Future<String?> taskSheetId() async {

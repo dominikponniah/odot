@@ -17,7 +17,7 @@ import 'sync_engine.dart';
 class Repo {
   Repo({required this.db, required this.clock, required this.engine});
 
-  final OtdaDb db;
+  final OdotDb db;
   final HybridClock clock;
   final SyncEngine engine;
 
@@ -281,7 +281,7 @@ class Repo {
     return children;
   }
 
-  static double _position(Task task) => (task.raw['position'] as num?)?.toDouble() ?? 0;
+  static double _position(Task task) => task.position;
 
   /// A new subtask: the parent's project, priority 4 and no due date, placed
   /// after its last sibling. It exists locally at once, like any other write.
@@ -350,20 +350,7 @@ class Repo {
   /// task. A section belongs to its project, so it is cleared with the move.
   Future<void> moveToProject(Task task, String? projectId) async {
     final rows = await db.entities('task');
-    final children = <String, List<String>>{};
-    for (final row in rows) {
-      final parent = row['parent_id']?.toString();
-      if (parent != null && parent.isNotEmpty) {
-        children.putIfAbsent(parent, () => []).add(row['id'] as String);
-      }
-    }
-    final ids = <String>{task.id};
-    final queue = [task.id];
-    while (queue.isNotEmpty) {
-      for (final child in children[queue.removeLast()] ?? const <String>[]) {
-        if (ids.add(child)) queue.add(child);
-      }
-    }
+    final ids = _descendantsOf(task.id, rows);
     final ts = await clock.next();
     for (final id in ids) {
       final row = await db.entity('task', id);
@@ -390,14 +377,14 @@ class Repo {
   /// back tomorrow instead of disappearing. Only when the series has run out does
   /// the series itself complete, which is what the web does too.
   Future<void> setCompleted(Task task, bool completed, {bool skipped = false}) async {
-    final raw = task.raw['recurrence']?.toString() ?? '';
+    final raw = task.recurrence;
     final recurring = raw.isNotEmpty && rules.parseRule(raw).ok;
     final now = DateTime.now().millisecondsSinceEpoch;
 
     // An occurrence record is not a task of its own: un-ticking it has to put the
     // series back on that day, or the record becomes an open one-off and Upcoming
     // shows both it and the series' next occurrence.
-    final seriesId = task.raw['series_id']?.toString();
+    final seriesId = task.seriesId;
     if (seriesId != null && seriesId.isNotEmpty) {
       final ts = await clock.next();
       if (completed) {
@@ -410,7 +397,7 @@ class Repo {
         await db.putField('task', task.id, 'skipped', false, ts, engine.device);
         return;
       }
-      final recordDate = task.raw['occurrence_date']?.toString() ?? occurrenceDateOf(task, _todayString());
+      final recordDate = task.occurrenceDate ?? occurrenceDateOf(task, _todayString());
       final rows = await db.entities('task');
       final seriesRow = rows.where((row) => row['id']?.toString() == seriesId).firstOrNull;
       await db.putField('task', task.id, 'deleted_at', now, ts, engine.device);
@@ -424,7 +411,6 @@ class Repo {
 
     if (!recurring) {
       final ts = await clock.next();
-      final now = DateTime.now().millisecondsSinceEpoch;
       if (!completed) {
         // Reopening a parent reopens only the parent; never its subtasks.
         await db.putField('task', task.id, 'completed_at', null, ts, engine.device);
@@ -442,20 +428,7 @@ class Repo {
       // Completing a plain task completes its open descendants too: one
       // completion op per task, so the result converges on every device.
       final rows = await db.entities('task');
-      final children = <String, List<String>>{};
-      for (final row in rows) {
-        final parent = row['parent_id']?.toString();
-        if (parent != null && parent.isNotEmpty) {
-          children.putIfAbsent(parent, () => []).add(row['id'] as String);
-        }
-      }
-      final ids = <String>{task.id};
-      final queue = [task.id];
-      while (queue.isNotEmpty) {
-        for (final child in children[queue.removeLast()] ?? const <String>[]) {
-          if (ids.add(child)) queue.add(child);
-        }
-      }
+      final ids = _descendantsOf(task.id, rows);
       for (final id in ids) {
         final row = await db.entity('task', id);
         if (row == null || row['completed_at'] != null) continue;
@@ -505,17 +478,17 @@ class Repo {
     // task lost today and tomorrow.
     final tapped = task.dueDate;
     if (tapped != null && tapped != date) {
-      otdaLog('complete: ${task.id} row=$tapped but the series is on $date, ignoring the stale tap');
+      odotLog('complete: ${task.id} row=$tapped but the series is on $date, ignoring the stale tap');
       return;
     }
 
     // Already done for this occurrence: nothing to roll.
     final existing = tasks.where(
-      (t) => t.raw['series_id']?.toString() == task.id && t.raw['occurrence_date']?.toString() == date,
+      (t) => t.seriesId == task.id && t.occurrenceDate == date,
     );
     for (final record in existing) {
       if (!record.isDeleted && record.isCompleted) {
-        otdaLog('complete: ${task.id} $date already done, not rolling again');
+        odotLog('complete: ${task.id} $date already done, not rolling again');
         return;
       }
     }
@@ -539,7 +512,7 @@ class Repo {
     final ts = await clock.next();
     final recordId = occurrenceIdOf(task.id, date);
     final fields = occurrenceFields(task, date, now, today);
-    otdaLog('complete: series ${task.id} date=$date record=$recordId next=$next '
+    odotLog('complete: series ${task.id} date=$date record=$recordId next=$next '
         'due=${fields['due']} completed_at=${fields['completed_at']}');
     if (skipped) fields['skipped'] = true;
     // The record id is derived from series and date, so an earlier undo left this
@@ -558,7 +531,7 @@ class Repo {
   /// finished record changes nothing. True when something changed.
   Future<bool> completeOccurrence(Task series, String date) async {
     if (series.isDeleted || series.isCompleted) return false;
-    final raw = series.raw['recurrence']?.toString() ?? '';
+    final raw = series.recurrence;
     final parsed = rules.parseRule(raw);
     if (!parsed.ok) return false;
     final today = _todayString();
@@ -599,7 +572,7 @@ class Repo {
         final all = await db.entities('task');
         final tasks = [for (final row in all) Task(row['id'] as String, row)];
         final date = currentOccurrence(task, tasks, today) ?? occurrenceDateOf(task, today);
-        final raw = task.raw['recurrence']?.toString() ?? '';
+        final raw = task.recurrence;
         await db.putField('task', task.id, 'recurrence', rules.ruleWithUntil(raw, addDays(date, -1)), ts,
             engine.device);
         if (task.isCompleted == false) {
@@ -618,6 +591,30 @@ class Repo {
     }
   }
 
+  /// The task id plus every descendant, used by move, complete, trash, restore
+  /// and purge. One implementation keeps those five paths consistent.
+  Set<String> _descendantsOf(String taskId, List<Map<String, Object?>> rows,
+      {String? deletedAt, bool requireDeleted = false}) {
+    final byId = {for (final row in rows) row['id'] as String: row};
+    final children = <String, List<String>>{};
+    for (final row in rows) {
+      final parent = row['parent_id']?.toString();
+      if (parent != null && parent.isNotEmpty) {
+        children.putIfAbsent(parent, () => []).add(row['id'] as String);
+      }
+    }
+    final ids = <String>{taskId};
+    final queue = [taskId];
+    while (queue.isNotEmpty) {
+      for (final child in children[queue.removeLast()] ?? const <String>[]) {
+        if (deletedAt != null && byId[child]?['deleted_at']?.toString() != deletedAt) continue;
+        if (requireDeleted && byId[child]?['deleted_at'] == null) continue;
+        if (ids.add(child)) queue.add(child);
+      }
+    }
+    return ids;
+  }
+
   String _todayString() {
     final now = DateTime.now();
     return '${now.year.toString().padLeft(4, '0')}-'
@@ -632,20 +629,7 @@ class Repo {
     // same clock. That is what lets a restore bring back exactly what was
     // deleted together (the web client's deleteTask does the same).
     final rows = await db.entities('task', includeDeleted: true);
-    final children = <String, List<String>>{};
-    for (final row in rows) {
-      final parent = row['parent_id']?.toString();
-      if (parent != null && parent.isNotEmpty) {
-        children.putIfAbsent(parent, () => []).add(row['id'] as String);
-      }
-    }
-    final ids = <String>{task.id};
-    final queue = [task.id];
-    while (queue.isNotEmpty) {
-      for (final child in children[queue.removeLast()] ?? const <String>[]) {
-        if (ids.add(child)) queue.add(child);
-      }
-    }
+    final ids = _descendantsOf(task.id, rows);
     for (final id in ids) {
       await db.putField('task', id, 'deleted_at', now, ts, engine.device);
     }
@@ -664,23 +648,7 @@ class Repo {
     final rows = await db.entities('task', includeDeleted: true);
     final byId = {for (final row in rows) row['id'] as String: row};
     final self = byId[task.id] ?? row!;
-    final children = <String, List<String>>{};
-    for (final row in rows) {
-      final parent = row['parent_id']?.toString();
-      if (parent != null && parent.isNotEmpty) {
-        children.putIfAbsent(parent, () => []).add(row['id'] as String);
-      }
-    }
-    final subtree = <String>{task.id};
-    final queue = [task.id];
-    while (queue.isNotEmpty) {
-      for (final child in children[queue.removeLast()] ?? const <String>[]) {
-        final row = byId[child];
-        if (row != null && row['deleted_at']?.toString() == stamp && subtree.add(child)) {
-          queue.add(child);
-        }
-      }
-    }
+    final subtree = _descendantsOf(task.id, rows, deletedAt: stamp);
 
     final projectId = self['project_id']?.toString();
     final project = projectId == null ? null : await db.entity('project', projectId);
@@ -721,21 +689,7 @@ class Repo {
     await engine.client.delete('/api/v1/tasks/${Uri.encodeComponent(task.id)}/purge',
         timeout: const Duration(seconds: 90));
     final rows = await db.entities('task', includeDeleted: true);
-    final children = <String, List<String>>{};
-    for (final row in rows) {
-      final parent = row['parent_id']?.toString();
-      if (parent != null && parent.isNotEmpty) {
-        children.putIfAbsent(parent, () => []).add(row['id'] as String);
-      }
-    }
-    final ids = <String>{task.id};
-    final queue = [task.id];
-    while (queue.isNotEmpty) {
-      for (final child in children[queue.removeLast()] ?? const <String>[]) {
-        final row = rows.where((r) => r['id'] == child).firstOrNull;
-        if (row != null && row['deleted_at'] != null && ids.add(child)) queue.add(child);
-      }
-    }
+    final ids = _descendantsOf(task.id, rows, requireDeleted: true);
     for (final id in ids) {
       await db.purgeEntity('task', id);
     }

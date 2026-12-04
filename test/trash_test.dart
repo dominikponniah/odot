@@ -17,7 +17,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  late OtdaDb db;
+  late OdotDb db;
   late Repo repo;
   late List<http.Request> requests;
 
@@ -32,7 +32,7 @@ void main() {
             headers: {'content-type': 'application/json'});
       }),
     );
-    db = await OtdaDb.open(path: inMemoryDatabasePath);
+    db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();

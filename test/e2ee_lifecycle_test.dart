@@ -27,7 +27,7 @@ void main() {
   tearDown(() => E2eeSession.instance.resetForTest());
 
   test('enabling encrypts personal content, leaves shared content alone, and disabling reverses it', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     var deletes = 0;
     final wire = <String, Object?>{};
@@ -112,7 +112,7 @@ void main() {
   });
 
   test('a second enable is refused by the server record conflict', () async {
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final client = ApiClient(
       baseUrl: Uri.parse('https://test.invalid'),
@@ -137,7 +137,7 @@ void main() {
   });
 }
 
-Future<Object?> _rawField(OtdaDb db, String entity, String id, String field) async {
+Future<Object?> _rawField(OdotDb db, String entity, String id, String field) async {
   final row = (await db.allFields()).firstWhere(
     (r) => r['entity'] == entity && r['entity_id'] == id && r['field'] == field,
   );

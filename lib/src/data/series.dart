@@ -126,7 +126,7 @@ List<SeriesRecord> recordsOf(String seriesId, Iterable<Task> tasks) {
     if (task.isDeleted || task.raw['series_id']?.toString() != seriesId) continue;
     final date = task.raw['occurrence_date']?.toString();
     if (date == null || date.isEmpty) continue;
-    final state = !task.isCompleted ? 'open' : (task.raw['skipped'] == true ? 'skipped' : 'done');
+    final state = !task.isCompleted ? 'open' : (task.skipped ? 'skipped' : 'done');
     out.add(SeriesRecord(task, date, state));
   }
   return out;

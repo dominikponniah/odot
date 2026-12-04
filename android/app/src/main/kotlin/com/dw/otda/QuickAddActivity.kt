@@ -75,7 +75,7 @@ class QuickAddActivity : FlutterActivity() {
     }
 
     companion object {
-        const val CHANNEL = "com.dw.otda/quickadd"
+        const val CHANNEL = "com.dw.odot/quickadd"
         const val EXTRA_PROJECT = "project"
     }
 }

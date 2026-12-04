@@ -92,7 +92,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  Future<(SyncEngine, OtdaDb, _FakeSync, ApiClient)> engineFor(
+  Future<(SyncEngine, OdotDb, _FakeSync, ApiClient)> engineFor(
     _FakeSync fake,
   ) async {
     final client = ApiClient(
@@ -100,7 +100,7 @@ void main() {
       jar: CookieJar(),
       httpClient: fake.client(),
     );
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();
@@ -166,7 +166,7 @@ void main() {
       jar: CookieJar(),
       httpClient: fake.client(),
     );
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();

@@ -41,6 +41,21 @@ class Task {
   int? get completedAt => (raw['completed_at'] as num?)?.toInt();
   List<String> get labels => ((raw['labels'] as List?) ?? const []).map((e) => e.toString()).toList();
 
+  /// The manual order inside a project.
+  double get position => (raw['position'] as num?)?.toDouble() ?? 0;
+
+  /// The recurrence rule text, empty for a one-off task.
+  String get recurrence => raw['recurrence']?.toString() ?? '';
+
+  /// The series a completion record belongs to.
+  String? get seriesId => raw['series_id']?.toString();
+
+  /// The occurrence date of a completion record.
+  String? get occurrenceDate => raw['occurrence_date']?.toString();
+
+  /// A kept-open subtask that was skipped when its parent completed.
+  bool get skipped => raw['skipped'] == true;
+
   /// The day this task should surface on, if it has one.
   String? get dayKey => dueDate;
 }

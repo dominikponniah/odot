@@ -73,7 +73,7 @@ class SyncEngine {
     this.localOnly = false,
   });
 
-  final OtdaDb db;
+  final OdotDb db;
   final ApiClient client;
   final HybridClock clock;
 
@@ -239,17 +239,17 @@ class SyncEngine {
           if (_backfillSeq > 0) 'backfillAck': _backfillSeq,
         };
 
-        otdaLog('sync: posting page ${pages + 1} with ${ops.length} op(s), cursor=$_cursor');
+        odotLog('sync: posting page ${pages + 1} with ${ops.length} op(s), cursor=$_cursor');
         final Object? response;
         try {
           response = await client.post('/api/v1/sync', body: body);
         } on Object catch (e) {
-          otdaLog('sync: POST failed: $e');
+          odotLog('sync: POST failed: $e');
           rethrow;
         }
         final json = response as Map<String, dynamic>;
         pages++;
-        otdaLog('sync: page $pages applied=${json['applied']} ops=${(json['ops'] as List?)?.length ?? 0}');
+        odotLog('sync: page $pages applied=${json['applied']} ops=${(json['ops'] as List?)?.length ?? 0}');
 
         // The server took the batch (applied or duplicates): the outbox rows go.
         if (ops.isNotEmpty) {
@@ -271,7 +271,7 @@ class SyncEngine {
           if (row != null) {
             final reason = (r['reason'] ?? r['message'] ?? r['code'] ?? 'rejected').toString();
             await db.recordRejected(row, reason);
-            otdaLog('sync: rejected ${row['entity']}/${row['entity_id']}/${row['field']}: $reason');
+            odotLog('sync: rejected ${row['entity']}/${row['entity_id']}/${row['field']}: $reason');
           }
         }
         await db.dropOutbox(rejectedIds);
@@ -292,12 +292,12 @@ class SyncEngine {
             page.add(opened);
           } on Object catch (e) {
             await db.quarantineOp(op, 'decrypt: $e');
-            otdaLog('sync: quarantined ${op['id']}: $e');
+            odotLog('sync: quarantined ${op['id']}: $e');
           }
         }
         await db.applyOps(
           page,
-          onQuarantine: (op, reason) => otdaLog('sync: quarantined ${op['id']}: $reason'),
+          onQuarantine: (op, reason) => odotLog('sync: quarantined ${op['id']}: $reason'),
         );
         // Plaintext that arrives for a personal field (a REST write, an import or
         // an old client) is encrypted on sight: queue the sealed value, keep the
@@ -425,7 +425,7 @@ class SyncEngine {
       final cursor = (response['cursor'] as num?)?.toInt();
       return cursor == null || cursor < _cursor ? null : cursor;
     } on Object catch (e) {
-      otdaLog('sync: head probe failed: $e');
+      odotLog('sync: head probe failed: $e');
       return null;
     }
   }

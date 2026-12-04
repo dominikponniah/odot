@@ -30,7 +30,7 @@ void main() {
     final outcome = await const AuthService().login(client, email: email, password: password);
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
 
-    final db = await OtdaDb.open(path: inMemoryDatabasePath);
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();
@@ -41,7 +41,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 300));
 
     // Another device writes straight to the server.
-    final title = 'OTDA live ${DateTime.now().microsecondsSinceEpoch}';
+    final title = 'otda live ${DateTime.now().microsecondsSinceEpoch}';
     await client.post('/api/v1/tasks', body: {'title': title});
 
     // Wait for it to appear without calling exchange() ourselves.

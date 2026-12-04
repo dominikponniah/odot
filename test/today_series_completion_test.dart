@@ -32,16 +32,16 @@ void main() {
   final today = iso(DateTime.now());
   final tomorrow = iso(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day + 1));
 
-  Future<(Repo, OtdaDb, HybridClock)> buildRepo() async {
+  Future<(Repo, OdotDb, HybridClock)> buildRepo() async {
     final path = p.join(Directory.systemTemp.path,
         'otda_today_series_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db');
-    final db = await OtdaDb.open(path: path);
+    final db = await OdotDb.open(path: path);
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: ApiClient(baseUrl: Uri.parse('http://x'), jar: CookieJar()), clock: clock);
     return (Repo(db: db, clock: clock, engine: engine), db, clock);
   }
 
-  Future<String> addSeries(OtdaDb db, HybridClock clock, String title) async {
+  Future<String> addSeries(OdotDb db, HybridClock clock, String title) async {
     final id = 'series-$title';
     final ts = await clock.next();
     final fields = <String, Object?>{

@@ -9,12 +9,12 @@ import 'package:uuid/uuid.dart';
 /// This mirrors the server's model on purpose — the same per-field
 /// last-writer-wins comparison decides what a device keeps, so a device that
 /// syncs and a device that never lost the connection end up identical.
-class OtdaDb {
-  OtdaDb._(this._db);
+class OdotDb {
+  OdotDb._(this._db);
 
   final Database _db;
 
-  static Future<OtdaDb> open({String? path}) async {
+  static Future<OdotDb> open({String? path}) async {
     final file = path ?? p.join(await databaseFactory.getDatabasesPath(), 'otda.db');
     final db = await databaseFactory.openDatabase(
       file,
@@ -31,7 +31,7 @@ class OtdaDb {
         },
       ),
     );
-    return OtdaDb._(db);
+    return OdotDb._(db);
   }
 
   static Future<void> _createV1(Database db) async {

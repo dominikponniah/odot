@@ -101,7 +101,7 @@ jobs:
       - name: Install Gradle repository mirrors
         run: |
           mkdir -p ~/.gradle/init.d
-          cp tool/gradle/mirrors.init.gradle ~/.gradle/init.d/otda-mirrors.gradle
+          cp tool/gradle/mirrors.init.gradle ~/.gradle/init.d/odot-mirrors.gradle
 
       - name: Build release APKs
         env:

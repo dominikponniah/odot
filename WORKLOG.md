@@ -1,5 +1,25 @@
 # Work log
 
+## 2026-12-04 16:05 — Section F: code structure and naming
+
+**Goal:** Implement audit items 46–53, then ship v1.7.5 through GitHub.
+
+**Decisions/implementation:**
+- **AppState split:** extracted `AppearanceController` (all appearance prefs) and `SyncController` (poll timer, backoff, foreground, live lifecycle). `AppState` composes both; session/account logic stays in the composition root.
+- **Pref helper:** added typed `BoolPref`/`StringPref`/`DoublePref`/`IntPref`; appearance and lock setters use them instead of repeated try/prefs/catch blocks.
+- **No dummy server:** `NoServerClient` throws `local_only` on every transport call; local mode no longer constructs `127.0.0.1:1`.
+- **Deduplication:** `StoredAccount`/replica-name helpers, one `_descendantsOf` BFS for move/complete/trash/restore/purge, one `ApiClient._execute` for timeout/redirect/cookie policy, and the duplicate `now` removed.
+- **File splits:** `home/sync_chip.dart`, `settings/local_backup_card.dart`, `appearance_controller.dart`, `sync_controller.dart`, `prefs.dart`.
+- **Typed task fields:** `position`, `recurrence`, `seriesId`, `occurrenceDate`, `skipped`; repo uses them instead of `raw[...]`.
+- **Widget error:** `afterDataChanged` records `widgetError`; Settings shows it.
+- **Naming:** `OdotDb`/`OdotApp`/`OdotPalette`, `odotLog`, `ODOT/` tags, `ic_stat_odot`, `odot-debug.log`, `com.dw.odot/*` channels. DB names, storage keys, device prefix, package id and widget provider class stay unchanged for compatibility.
+
+**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**; `audit_f_test.dart` covers typed preferences and `NoServerClient`.
+
+**Release:** Section F commit/tag `v1.7.5`; pending GitHub build.
+
+---
+
 ## 2026-12-04 15:10 — Section E: UX and quality of life
 
 **Goal:** Implement audit items 38–45, then ship v1.7.4 through GitHub.

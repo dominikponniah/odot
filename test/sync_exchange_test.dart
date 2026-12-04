@@ -30,7 +30,7 @@ void main() {
   });
 
   late ApiClient client;
-  late OtdaDb db;
+  late OdotDb db;
   late SyncEngine engine;
   late Repo repo;
 
@@ -39,7 +39,7 @@ void main() {
     final outcome = await const AuthService().login(client, email: email, password: password);
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
 
-    db = await OtdaDb.open(path: inMemoryDatabasePath);
+    db = await OdotDb.open(path: inMemoryDatabasePath);
     final clock = await HybridClock.load(db);
     engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();
@@ -52,7 +52,7 @@ void main() {
   });
 
   test('a local task reaches the server', () async {
-    final title = 'OTDA local→server ${DateTime.now().microsecondsSinceEpoch}';
+    final title = 'otda local→server ${DateTime.now().microsecondsSinceEpoch}';
     final task = await repo.createTask(title);
     expect(task.title, title);
 
@@ -68,7 +68,7 @@ void main() {
   });
 
   test('a server task reaches the device', () async {
-    final title = 'OTDA server→local ${DateTime.now().microsecondsSinceEpoch}';
+    final title = 'otda server→local ${DateTime.now().microsecondsSinceEpoch}';
     await client.post('/api/v1/tasks', body: {'title': title});
 
     await engine.exchange();
@@ -77,7 +77,7 @@ void main() {
   });
 
   test('completing offline converges after one exchange', () async {
-    final title = 'OTDA complete ${DateTime.now().microsecondsSinceEpoch}';
+    final title = 'otda complete ${DateTime.now().microsecondsSinceEpoch}';
     final task = await repo.createTask(title);
     await engine.exchange();
 
@@ -89,7 +89,7 @@ void main() {
   });
 
   test('deleting locally removes the task on the server', () async {
-    final title = 'OTDA trash ${DateTime.now().microsecondsSinceEpoch}';
+    final title = 'otda trash ${DateTime.now().microsecondsSinceEpoch}';
     final task = await repo.createTask(title);
     await engine.exchange();
 

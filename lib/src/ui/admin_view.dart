@@ -77,7 +77,7 @@ class _AdminViewState extends State<AdminView> {
     } on Object catch (e) {
       // Anything else used to escape this method, leaving the spinner up for ever,
       // which reads as "the tab is slow" rather than "it failed".
-      otdaLog('Odot/admin: loading the server tab failed: $e');
+      odotLog('Odot/admin: loading the server tab failed: $e');
       if (!mounted) return;
       setState(() {
         _loading = false;

@@ -105,7 +105,7 @@ class ReminderSheetActivity : FlutterActivity() {
     }
 
     companion object {
-        const val CHANNEL = "com.dw.otda/reminder"
+        const val CHANNEL = "com.dw.odot/reminder"
 
         /** flutter_local_notifications' extra for a notification's payload. */
         const val EXTRA_PAYLOAD = "payload"

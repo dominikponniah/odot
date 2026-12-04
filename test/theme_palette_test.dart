@@ -36,7 +36,7 @@ void main() {
   });
 
   test('instance theme seeds become a palette, with OpenTodo values as fallback', () {
-    final palette = OtdaPalette.fromSeeds({
+    final palette = OdotPalette.fromSeeds({
       'accent': '#88c0d0',
       'canvas': '#2e3440',
       'surface': '#3b4252',
@@ -47,12 +47,12 @@ void main() {
     expect(palette.card, const Color(0xFF3B4252));
     expect(palette.text, const Color(0xFFECEFF4));
 
-    final fallback = OtdaPalette.fromSeeds({'accent': 'url(https://example.com/x.png)'});
+    final fallback = OdotPalette.fromSeeds({'accent': 'url(https://example.com/x.png)'});
     expect(fallback.accent, isNot(const Color(0xFF000000)));
   });
 
   test('a palette drives the page, card and accent, and density is applied', () {
-    const palette = OtdaPalette(
+    const palette = OdotPalette(
       accent: Color(0xFF88C0D0),
       page: Color(0xFF2E3440),
       card: Color(0xFF3B4252),

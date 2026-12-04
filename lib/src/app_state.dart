@@ -20,10 +20,13 @@ import 'data/instance_theme.dart';
 import 'data/server_history.dart';
 import 'data/repo.dart';
 import 'e2ee/session.dart';
+import 'appearance_controller.dart';
+import 'prefs.dart';
 import 'reminders/service.dart';
 import 'security/app_lock.dart';
-import 'data/sync_engine.dart';
 import 'system_bridge.dart';
+import 'data/sync_engine.dart';
+import 'sync_controller.dart';
 import 'util/log.dart';
 
 /// What the first copy of the account is doing. The home screen is only shown
@@ -44,7 +47,16 @@ enum LocalLoginChoice {
 class AppState extends ChangeNotifier {
   AppState({AuthService? auth, SessionStore? store})
       : _auth = auth ?? const AuthService(),
-        _store = store ?? SessionStore();
+        _store = store ?? SessionStore() {
+    appearance.addListener(notifyListeners);
+    _syncController = SyncController(
+      sync: _syncQuietly,
+      canPoll: () => _engine != null && !_engine!.localOnly,
+      failed: () => _syncError != null,
+      onStartLive: () => unawaited(_engine?.startLive() ?? Future<void>.value()),
+      onStopLive: () => _engine?.stopLive(),
+    );
+  }
 
   final AuthService _auth;
   final SessionStore _store;
@@ -52,15 +64,15 @@ class AppState extends ChangeNotifier {
   ApiClient? _client;
   StoredAccount? _account;
   ServerInfo? _server;
-  OtdaDb? _db;
+  OdotDb? _db;
   SyncEngine? _engine;
   Repo? _repo;
   String? _dbName;
-  Timer? _timer;
-  bool _foreground = true;
-  int _pollSeconds = 30;
+  late final SyncController _syncController;
   bool _restoring = true;
   String? _syncError;
+  String? _widgetError;
+  String? get widgetError => _widgetError;
   bool _sessionExpired = false;
   bool get sessionExpired => _sessionExpired;
   int _rejectedCount = 0;
@@ -104,15 +116,7 @@ class AppState extends ChangeNotifier {
 
   /// The font is a device choice, not an account one: it lives in
   /// shared_preferences so it applies before anyone signs in.
-  static const _fontPref = 'ui.font';
   static const _serversPref = 'servers.recent';
-  static const _themePref = 'ui.theme';
-  static const _accentPref = 'ui.accent';
-  static const _darkPref = 'ui.dark';
-  static const _densityPref = 'ui.density';
-  static const _rowDetailsPref = 'ui.row_details';
-  static const _textScalePref = 'ui.text_scale';
-  static const _weekStatsPref = 'ui.week_stats';
   static const appLockPref = 'ui.app_lock';
   static const appLockDelayPref = 'ui.app_lock_delay';
   static const hideRecentsPref = 'ui.hide_recents';
@@ -121,24 +125,7 @@ class AppState extends ChangeNotifier {
   /// and no session) can wear the same palette as the app.
   static const _instanceSeedsPref = 'ui.instance_seeds';
 
-  /// system, light or dark.
-  String _themeChoice = 'dark';
-
-  /// The dark palette: `dark` or `amoled`, chosen independently of the mode.
-  String _darkStyle = 'amoled';
-
-  /// comfortable or compact.
-  String _density = 'comfortable';
-
-  /// all, dates or minimal: how much of a task row the list shows.
-  String _rowDetails = 'all';
-
-  /// App text size, 0.8–1.4. Separate from the widget's own text size.
-  double _textScale = 1;
-
-  /// The weekly progress card on Today is off by default; Stats is always in the
-  /// sidebar and opening it has no cost to the Today layout.
-  bool _showWeekStats = false;
+  final appearance = AppearanceController();
 
   /// The app-lock preference is device-local and off by default. The actual
   /// locked/unlocked state lives in [AppLock], not in the account.
@@ -147,30 +134,26 @@ class AppState extends ChangeNotifier {
   bool _hideRecents = false;
 
   /// The accent the person picked, `#rrggbb`, or null to follow the instance.
-  String? _accentHex;
 
   /// The instance theme's seeds for each side, when its default is an
   /// `instance:` theme. The app uses these only while no accent is chosen.
   Map<String, dynamic>? _instanceLightSeeds;
   Map<String, dynamic>? _instanceDarkSeeds;
 
-  String get themeChoice => _themeChoice;
-  ThemeMode get themeMode => switch (_themeChoice) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
-  String get darkStyle => _darkStyle;
-  bool get amoled => _darkStyle == 'amoled';
-  String get density => _density;
-  bool get compact => _density == 'compact';
-  String get rowDetails => _rowDetails;
-  double get textScale => _textScale;
-  bool get showWeekStats => _showWeekStats;
+  String get themeChoice => appearance.themeChoice;
+  ThemeMode get themeMode => appearance.themeMode;
+  String get darkStyle => appearance.darkStyle;
+  bool get amoled => appearance.amoled;
+  String get density => appearance.density;
+  bool get compact => appearance.compact;
+  String get rowDetails => appearance.rowDetails;
+  bool get useAllo => appearance.useAllo;
+  double get textScale => appearance.textScale;
+  bool get showWeekStats => appearance.showWeekStats;
   bool get appLockEnabled => _appLockEnabled;
   Duration get appLockDelay => Duration(seconds: _appLockDelay);
   bool get hideRecents => _hideRecents;
-  String? get accentHex => _accentHex;
+  String? get accentHex => appearance.accentHex;
   Map<String, dynamic>? get instanceLightSeeds => _instanceLightSeeds;
   Map<String, dynamic>? get instanceDarkSeeds => _instanceDarkSeeds;
 
@@ -178,8 +161,6 @@ class AppState extends ChangeNotifier {
   /// mean the account has none, and the avatar falls back to initials.
   Uint8List? _avatarBytes;
   Uint8List? get avatarBytes => _avatarBytes;
-  bool _useAllo = true;
-  bool get useAllo => _useAllo;
   DateTime? _lastSync;
 
   ApiClient? get client => _client;
@@ -194,7 +175,7 @@ class AppState extends ChangeNotifier {
     try {
       await E2eeSession.instance.restore();
     } on Object catch (e) {
-      otdaLog('OTDA/e2ee: restore failed: $e');
+      odotLog('ODOT/e2ee: restore failed: $e');
     }
     final client = _client;
     if (client == null) return;
@@ -210,7 +191,7 @@ class AppState extends ChangeNotifier {
     } on Object catch (e) {
       // Offline, or the route is missing: the cached copy decides. This must never
       // abort opening the replica, or nothing syncs at all.
-      otdaLog('OTDA/e2ee: record fetch failed: $e');
+      odotLog('ODOT/e2ee: record fetch failed: $e');
     }
     e2eeLocked.value = E2eeSession.instance.enabled && !E2eeSession.instance.unlocked;
   }
@@ -317,29 +298,15 @@ class AppState extends ChangeNotifier {
   Future<void> loadLocalPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _useAllo = (prefs.getString(_fontPref) ?? 'allo') == 'allo';
-      _themeChoice = prefs.getString(_themePref) ?? 'dark';
-      // `amoled` used to be a value of ui.theme; it is now a separate dark style.
-      if (_themeChoice == 'amoled') {
-        _themeChoice = 'dark';
-        _darkStyle = 'amoled';
-      } else {
-        _darkStyle = prefs.getString(_darkPref) ?? 'amoled';
-      }
-      _density = prefs.getString(_densityPref) ?? 'comfortable';
-      _textScale = (prefs.getDouble(_textScalePref) ?? 1).clamp(0.8, 1.4).toDouble();
-      _rowDetails = prefs.getString(_rowDetailsPref) ?? 'all';
-      _showWeekStats = prefs.getBool(_weekStatsPref) ?? false;
+      await appearance.load(prefs);
       _appLockEnabled = prefs.getBool(appLockPref) ?? false;
       _appLockDelay = (prefs.getInt(appLockDelayPref) ?? 30).clamp(0, 300);
       _hideRecents = prefs.getBool(hideRecentsPref) ?? false;
       AppLock.instance.setEnabled(_appLockEnabled);
       unawaited(SystemBridge.setSecureScreen(_hideRecents));
-      final accent = prefs.getString(_accentPref) ?? '';
-      _accentHex = accent.isEmpty ? null : accent;
       _readInstanceSeeds(prefs.getString(_instanceSeedsPref));
     } on Object {
-      _useAllo = true; // a missing store keeps the default look
+      // a missing store keeps the default look
     }
     notifyListeners();
   }
@@ -389,53 +356,19 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setThemeChoice(String choice) async {
-    _themeChoice = choice;
-    notifyListeners();
-    await _setPref(_themePref, choice);
-  }
+  Future<void> setThemeChoice(String choice) => appearance.setThemeChoice(choice);
 
   /// `dark` or `amoled`, independent of whether the app is in light or dark.
-  Future<void> setDarkStyle(String style) async {
-    _darkStyle = style;
-    notifyListeners();
-    await _setPref(_darkPref, style);
-  }
+  Future<void> setDarkStyle(String style) => appearance.setDarkStyle(style);
 
-  Future<void> setDensity(String value) async {
-    _density = value;
-    notifyListeners();
-    await _setPref(_densityPref, value);
-  }
+  Future<void> setDensity(String value) => appearance.setDensity(value);
 
   /// App text size, clamped to the range the settings slider offers.
-  Future<void> setTextScale(double value) async {
-    _textScale = value.clamp(0.8, 1.4).toDouble();
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble(_textScalePref, _textScale);
-    } on Object {
-      // the choice stays in memory for this run
-    }
-  }
+  Future<void> setTextScale(double value) => appearance.setTextScale(value);
 
-  Future<void> setRowDetails(String value) async {
-    _rowDetails = value;
-    notifyListeners();
-    await _setPref(_rowDetailsPref, value);
-  }
+  Future<void> setRowDetails(String value) => appearance.setRowDetails(value);
 
-  Future<void> setShowWeekStats(bool value) async {
-    _showWeekStats = value;
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_weekStatsPref, value);
-    } on Object {
-      // the choice stays in memory for this run
-    }
-  }
+  Future<void> setShowWeekStats(bool value) => appearance.setShowWeekStats(value);
 
   /// Turns the UI lock on or off. Enabling from Settings passes `lock: false`
   /// because the user just authenticated; a cold start locks it.
@@ -443,12 +376,7 @@ class AppState extends ChangeNotifier {
     _appLockEnabled = value;
     AppLock.instance.setEnabled(value, lock: lock);
     notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(appLockPref, value);
-    } on Object {
-      // the choice stays in memory for this run
-    }
+    await BoolPref(appLockPref).write(value);
   }
 
   /// Seconds the app may stay in the background before asking again. 0 locks on
@@ -456,41 +384,20 @@ class AppState extends ChangeNotifier {
   Future<void> setAppLockDelay(int seconds) async {
     _appLockDelay = seconds.clamp(0, 300);
     notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setInt(appLockDelayPref, _appLockDelay);
-    } on Object {
-      // the choice stays in memory for this run
-    }
+    await IntPref(appLockDelayPref).write(_appLockDelay);
   }
 
   Future<void> setHideRecents(bool value) async {
     _hideRecents = value;
     notifyListeners();
     await SystemBridge.setSecureScreen(value);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(hideRecentsPref, value);
-    } on Object {
-      // the choice stays in memory for this run
-    }
+    await BoolPref(hideRecentsPref).write(value);
   }
 
   /// The accent colour (`#rrggbb`), or null to follow the instance default.
-  Future<void> setAccent(String? hex) async {
-    _accentHex = hex;
-    notifyListeners();
-    await _setPref(_accentPref, hex ?? '');
-  }
+  Future<void> setAccent(String? hex) => appearance.setAccent(hex);
 
-  Future<void> _setPref(String key, String value) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(key, value);
-    } on Object {
-      // the choice stays in memory for this run
-    }
-  }
+  Future<void> _setPref(String key, String value) => StringPref(key).write(value);
 
   /// Reads the instance theme and keeps the seeds of its default light/dark
   /// theme. Only `instance:<id>` defaults are used; a built-in default keeps
@@ -513,29 +420,28 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> setUseAllo(bool value) async {
-    _useAllo = value;
-    notifyListeners();
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_fontPref, value ? 'allo' : 'system');
-    } on Object {
-      // the choice stays in memory for this run
-    }
+  Future<void> setUseAllo(bool value) => appearance.setUseAllo(value);
+
+  StoredAccount _localAccount({required String dbName, String userName = 'Odot'}) => StoredAccount(
+        serverUrl: '',
+        jar: CookieJar(),
+        method: AuthMethod.local,
+        userId: 'local',
+        userName: userName,
+        dbName: dbName,
+      );
+
+  String _replicaName(StoredAccount account) {
+    if (account.dbName != null) return account.dbName!;
+    if (account.isLocal) return 'otda-local.db';
+    return account.userId.isEmpty ? 'otda.db' : 'otda-${account.userId}.db';
   }
 
   /// Starts the app with no server. The local replica is created on first use.
   Future<void> useOffline() async {
     await _closeReplica();
     await E2eeSession.instance.forget();
-    final local = StoredAccount(
-      serverUrl: '',
-      jar: CookieJar(),
-      method: AuthMethod.local,
-      userId: 'local',
-      userName: 'Odot',
-      dbName: 'otda-local.db',
-    );
+    final local = _localAccount(dbName: 'otda-local.db');
     await _store.write(local);
     _account = local;
     _client = null;
@@ -550,13 +456,9 @@ class AppState extends ChangeNotifier {
     final account = _account;
     final name = _dbName ?? 'otda-local.db';
     await _closeReplica();
-    final local = StoredAccount(
-      serverUrl: '',
-      jar: CookieJar(),
-      method: AuthMethod.local,
-      userId: 'local',
-      userName: account?.userName.isNotEmpty == true ? account!.userName : 'Odot',
+    final local = _localAccount(
       dbName: name,
+      userName: account?.userName.isNotEmpty == true ? account!.userName : 'Odot',
     );
     await _store.write(local);
     await E2eeSession.instance.forget();
@@ -569,8 +471,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> _closeReplica() async {
-    _timer?.cancel();
-    _timer = null;
+    _syncController.stop();
     _engine?.stopLive();
     await _db?.close();
     _db = null;
@@ -735,7 +636,7 @@ class AppState extends ChangeNotifier {
       userName: signed.name,
       userRole: signed.role,
     );
-    otdaLog('auth: signed in as ${signed.email} on ${client.baseUrl}');
+    odotLog('auth: signed in as ${signed.email} on ${client.baseUrl}');
     await _store.write(account);
     await _rememberServer(account.serverUrl);
     _client = client;
@@ -743,25 +644,25 @@ class AppState extends ChangeNotifier {
     // After the account is set: _loadAvatar reads it for the user id, and firing it
     // one line early made it return on every launch, so no picture ever loaded.
     unawaited(_loadAvatar());
-    otdaLog('auth: account stored, reading the server');
+    odotLog('auth: account stored, reading the server');
     _server = await _auth.health(client);
-    otdaLog('auth: server ${_server?.version}, reading the second factor');
+    odotLog('auth: server ${_server?.version}, reading the second factor');
     await refreshMfaStatus();
     if (mfaEnrolmentRequired) {
-      otdaLog('auth: the server requires two-factor enrolment before anything else');
+      odotLog('auth: the server requires two-factor enrolment before anything else');
       notifyListeners();
       return;
     }
-    otdaLog('auth: reading the key record');
+    odotLog('auth: reading the key record');
     // Before the replica opens and syncs: an account that is encrypted asks for the
     // passphrase now, and an ordinary account answers 404 and carries on unchanged.
     _encryptionReady = loadEncryption();
     await _encryptionReady;
-    otdaLog('auth: encrypted=${E2eeSession.instance.enabled} unlocked=${E2eeSession.instance.unlocked}');
+    odotLog('auth: encrypted=${E2eeSession.instance.enabled} unlocked=${E2eeSession.instance.unlocked}');
     await _openReplica();
     // The instance theme is decoration: it never delays opening the app.
     unawaited(loadInstanceTheme());
-    otdaLog('auth: replica open, engine=${_engine != null}');
+    odotLog('auth: replica open, engine=${_engine != null}');
     notifyListeners();
   }
 
@@ -770,20 +671,20 @@ class AppState extends ChangeNotifier {
     final account = _account;
     if (account == null) return;
     final local = account.isLocal;
-    final client = _client ?? (local ? ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar()) : null);
+    final client = _client ?? (local ? NoServerClient() : null);
     if (client == null) return;
     final dbDir = await databaseFactory.getDatabasesPath();
-    final name = account.dbName ?? (local ? 'otda-local.db' : (account.userId.isEmpty ? 'otda.db' : 'otda-${account.userId}.db'));
-    otdaLog('replica: opening $name');
-    final db = await OtdaDb.open(path: p.join(dbDir, name));
-    otdaLog('replica: open');
+    final name = _replicaName(account);
+    odotLog('replica: opening $name');
+    final db = await OdotDb.open(path: p.join(dbDir, name));
+    odotLog('replica: open');
     // Any local write (a task, a project, a setting) refreshes the widget and the
     // reminder plan, so nothing has to remember to call the refresh itself.
     db.onWrite = _scheduleAfterChange;
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(db: db, client: client, clock: clock, localOnly: local);
     await engine.open();
-    otdaLog('replica: engine open');
+    odotLog('replica: engine open');
     _db = db;
     _dbName = name;
     _engine = engine;
@@ -817,7 +718,7 @@ class AppState extends ChangeNotifier {
       _gateStarted = DateTime.now();
       _gateError = null;
       _gateProgress = null;
-      otdaLog('replica: first copy (gated)');
+      odotLog('replica: first copy (gated)');
       notifyListeners();
       unawaited(_runBootstrap());
     }
@@ -828,38 +729,13 @@ class AppState extends ChangeNotifier {
   void _startSyncLoop() {
     final engine = _engine;
     if (engine == null) return;
-    _timer?.cancel();
-    _scheduleNextSync();
-    unawaited(engine.startLive());
+    _syncController.start();
     unawaited(afterDataChanged());
-    otdaLog('replica: sync loop started');
+    odotLog('replica: sync loop started');
   }
 
-  void _scheduleNextSync() {
-    _timer?.cancel();
-    if (!_foreground || _engine == null || _engine!.localOnly) return;
-    _timer = Timer(Duration(seconds: _pollSeconds), () async {
-      await _syncQuietly();
-      _scheduleNextSync();
-    });
-  }
-
-  /// Foreground polling is 30s and backs off to 5 minutes after failures. A
-  /// background app keeps its live stream for instant changes but stops polling.
-  void setForeground(bool value) {
-    if (_foreground == value) return;
-    _foreground = value;
-    if (value) {
-      _pollSeconds = 30;
-      _engine?.startLive();
-      _scheduleNextSync();
-      unawaited(_syncQuietly());
-    } else {
-      _timer?.cancel();
-      _timer = null;
-      _engine?.stopLive();
-    }
-  }
+  /// Foreground polling and the live stream are owned by [SyncController].
+  void setForeground(bool value) => _syncController.setForeground(value);
 
   /// The first copy: pull the whole log, with progress, before anything is shown.
   ///
@@ -883,7 +759,7 @@ class AppState extends ChangeNotifier {
         _gate = SyncGate.locked;
         return;
       }
-      otdaLog('replica: first copy starting at cursor ${engine.cursorForTest}');
+      odotLog('replica: first copy starting at cursor ${engine.cursorForTest}');
       final result = await engine.exchange(fullSync: true, onProgress: (progress) {
         _gateProgress = progress;
         notifyListeners();
@@ -900,14 +776,14 @@ class AppState extends ChangeNotifier {
         _quarantineCount = await _db!.quarantineCount();
         _rejectionReason = await _db!.latestRejectedReason() ?? '';
       }
-      otdaLog('replica: first copy done: ${result.pulled} op(s) in ${result.pages} page(s), '
+      odotLog('replica: first copy done: ${result.pulled} op(s) in ${result.pages} page(s), '
           '${DateTime.now().difference(_gateStarted ?? DateTime.now()).inMilliseconds} ms');
       _startSyncLoop();
     } on E2eeLockedException {
       _gate = SyncGate.locked;
       e2eeLocked.value = true;
     } on ApiException catch (e) {
-      otdaLog('replica: first copy failed: $e');
+      odotLog('replica: first copy failed: $e');
       if (e.isUnauthenticated) {
         await signOut();
         return;
@@ -929,7 +805,7 @@ class AppState extends ChangeNotifier {
       _gateError = _gateMessage(e);
       _gate = SyncGate.failed;
     } on Object catch (e) {
-      otdaLog('replica: first copy failed: $e');
+      odotLog('replica: first copy failed: $e');
       _gateError = 'The first sync stopped unexpectedly. Try again.';
       _gate = SyncGate.failed;
     } finally {
@@ -995,8 +871,12 @@ class AppState extends ChangeNotifier {
     // permission dialog or fail because of it.
     try {
       await pushWidgetsFromRepo(repo);
-    } on Object {
-      // nothing to show
+      _widgetError = null;
+    } on Object catch (e) {
+      // The widget path is not allowed to break reminders, but it must not be
+      // invisible either: Settings shows this line.
+      _widgetError = '$e';
+      notifyListeners();
     }
     try {
       await ReminderService.instance.rearmFrom(repo);
@@ -1010,7 +890,7 @@ class AppState extends ChangeNotifier {
 
   /// Runs an exchange and folds the outcome into the UI state.
   Future<SyncResult?> syncNow() async {
-    otdaLog('OTDA/sync: asked (engine=${_engine != null} client=${_client != null})');
+    odotLog('ODOT/sync: asked (engine=${_engine != null} client=${_client != null})');
     final engine = _engine;
     if (engine == null || engine.localOnly) return null;
     // The first copy belongs to the gate; a timer or a wake-up must not race it.
@@ -1023,9 +903,9 @@ class AppState extends ChangeNotifier {
     }
     notifyListeners();
     try {
-      otdaLog('OTDA/sync: exchanging');
+      odotLog('ODOT/sync: exchanging');
       final result = await engine.exchange();
-      otdaLog('OTDA/sync: done applied=${result.applied} pulled=${result.pulled} pending=${result.pending} pages=${result.pages}');
+      odotLog('ODOT/sync: done applied=${result.applied} pulled=${result.pulled} pending=${result.pending} pages=${result.pages}');
       _lastSync = DateTime.now();
       _syncError = null;
       _sessionExpired = false;
@@ -1041,7 +921,7 @@ class AppState extends ChangeNotifier {
       e2eeLocked.value = true;
       return null;
     } on ApiException catch (e) {
-      otdaLog('OTDA/sync: API error $e');
+      odotLog('ODOT/sync: API error $e');
       if (e.isUnauthenticated) {
         // A single 401 is not proof that the session is dead: step-up routes,
         // scope quirks and proxies can all produce one. Confirm against /auth/me;
@@ -1059,7 +939,7 @@ class AppState extends ChangeNotifier {
       return null;
     } on Object catch (e) {
       // Anything else must surface: a silent failure looks like "never synced".
-      otdaLog('OTDA/sync: FAILED $e');
+      odotLog('ODOT/sync: FAILED $e');
       _recordFailure(ApiException(0, 'sync_failed', '$e'));
       return null;
     } finally {
@@ -1083,14 +963,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> _syncQuietly() async {
     try {
-      final result = await syncNow();
-      if (result == null || _syncError != null) {
-        _pollSeconds = (_pollSeconds * 2).clamp(30, 300);
-      } else {
-        _pollSeconds = 30;
-      }
+      await syncNow();
     } catch (_) {
-      _pollSeconds = (_pollSeconds * 2).clamp(30, 300);
       // the status line already carries the error
     }
   }
@@ -1100,8 +974,7 @@ class AppState extends ChangeNotifier {
     // here is what left the sign-in screen with nothing to offer.
     final server = _account?.serverUrl;
     if (server != null) await _rememberServer(server);
-    _timer?.cancel();
-    _timer = null;
+    _syncController.stop();
     _engine?.stopLive();
     final client = _client;
     if (client != null) await _auth.logout(client);
@@ -1132,7 +1005,7 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _syncController.stop();
     _engine?.stopLive();
     _db?.close();
     super.dispose();

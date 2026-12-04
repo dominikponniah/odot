@@ -19,7 +19,7 @@ void main() {
     databaseFactory = databaseFactoryFfi;
   });
 
-  late OtdaDb db;
+  late OdotDb db;
   final key = Uint8List.fromList(List<int>.generate(32, (i) => i));
 
   setUp(() async {
@@ -27,7 +27,7 @@ void main() {
       Directory.systemTemp.path,
       'otda_e2ee_replica_${DateTime.now().microsecondsSinceEpoch}.db',
     );
-    db = await OtdaDb.open(path: path);
+    db = await OdotDb.open(path: path);
   });
 
   tearDown(() async {

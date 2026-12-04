@@ -20,9 +20,9 @@ void main() {
 
   var counter = 0;
 
-  Future<(Repo, OtdaDb, String)> buildRepo() async {
+  Future<(Repo, OdotDb, String)> buildRepo() async {
     final path = p.join(Directory.systemTemp.path, 'otda_label_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db');
-    final db = await OtdaDb.open(path: path);
+    final db = await OdotDb.open(path: path);
     final clock = await HybridClock.load(db);
     final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
     final engine = SyncEngine(db: db, client: client, clock: clock);
