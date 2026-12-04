@@ -14,9 +14,9 @@
 - **Release safety:** tag/workflow-dispatch builds now fail if the keystore is missing instead of falling back to debug signing.
 - **Receiver safety:** `otda://` host/path validation; completion broadcasts are ignored while app lock is enabled.
 
-**Validation:** `dart analyze lib test` clean; full suite **713 passed, 1 skipped** before cleanup. Local build artifacts removed on request; build verification is via GitHub.
+**Validation:** `dart analyze lib test` clean; full suite **713 passed, 1 skipped** before cleanup. Local build artifacts removed on request; build verification is via GitHub. First Android build exposed a Kotlin `Thread {}` lambda syntax error; fixed, CI `47296122618` then passed and release `47296130084` succeeded.
 
-**Release:** Section B commit/tag `v1.7.1`; pending GitHub build.
+**Release:** [Odot v1.7.1](https://github.com/driftywinds/odot/releases/tag/v1.7.1); notes updated through the release-notes skill.
 
 ---
 
