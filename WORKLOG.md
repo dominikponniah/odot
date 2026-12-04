@@ -13,9 +13,9 @@
 - **Spec:** moved the 1.3 MB generated `spec/` materials to the `docs` branch; main documents how to check them out.
 - **Tests for regressions:** audit A tests cover reseed, poison ops, far-future clock, idempotency and coalescing.
 
-**Validation:** `dart analyze lib test` clean; `dart format` clean; full suite **719 passed, 1 skipped**.
+**Validation:** `dart analyze lib test` clean; `dart format` clean; full suite **719 passed, 1 skipped**. CI `47317544051` passed. The first release attempt hit a transient Google Maven resolution failure for AGP 9.3.1; a rerun of release `47317555705` succeeded and published `SHA256SUMS`.
 
-**Release:** Section G commit/tag `v1.7.6`; pending GitHub build.
+**Release:** [Odot v1.7.6](https://github.com/driftywinds/odot/releases/tag/v1.7.6); notes updated through the release-notes skill.
 
 ---
 
