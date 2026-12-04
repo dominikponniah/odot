@@ -644,6 +644,7 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
   String _time = '09:00';
   String _maker = '';
   int _armed = 0;
+  bool _showArmed = false;
   Set<int> _priorities = {0, 1, 2, 3, 4};
   bool _showDiagnostics = false;
 
@@ -906,8 +907,13 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
           onTap: _pickPriorities,
         ),
         divider,
-        status(Icons.notifications_active_outlined, 'Armed reminders', '$_armed'),
-        if (next.isNotEmpty) ...[
+        status(
+          Icons.notifications_active_outlined,
+          'Armed reminders',
+          _showArmed ? '$_armed · tap to hide' : '$_armed · tap to show',
+          onTap: () => setState(() => _showArmed = !_showArmed),
+        ),
+        if (_showArmed && next.isNotEmpty) ...[
           divider,
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),

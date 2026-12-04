@@ -592,10 +592,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _swipeTask(Task task, _SwipeAction action) async {    final repo = widget.state.repo;
+  Future<void> _swipeTask(Task task, _SwipeAction action) async {
+    final repo = widget.state.repo;
     if (repo == null) return;
     if (action == _SwipeAction.complete) {
-      await repo.setCompleted(task, true);
+      final wasDone = task.isCompleted;
+      await repo.setCompleted(task, !wasDone);
       await HapticFeedback.mediumImpact();
       await refreshTaskSurfaces(repo);
       await _load();
@@ -603,16 +605,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          content: Text('Completed “${task.title}”'),
+          content: Text(wasDone ? 'Marked “${task.title}” not done' : 'Completed “${task.title}”'),
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () async {
-              await repo.setCompleted(task, false);
+              await repo.setCompleted(task, wasDone);
               await refreshTaskSurfaces(repo);
               await _load();
             },
           ),
         ));
+      return;
+    }
+    if (task.isCompleted) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Reopen the task before rescheduling it.')));
       return;
     }
     final oldDue = task.raw['due'];
@@ -1516,9 +1525,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     final recurrenceRule = recurrenceFor(task, _tasks);
                     return Dismissible(
                       key: ValueKey('swipe-${task.id}-${row.depth}'),
-                      direction: DismissDirection.horizontal,
+                      // A completed row can only be swiped back open; rescheduling
+                      // something already done made it disappear from Done Today.
+                      direction: task.isCompleted ? DismissDirection.startToEnd : DismissDirection.horizontal,
                       background: _swipeBackground(
-                          context, Alignment.centerLeft, Icons.check_rounded, 'Complete', scheme.primary),
+                          context,
+                          Alignment.centerLeft,
+                          task.isCompleted ? Icons.undo_rounded : Icons.check_rounded,
+                          task.isCompleted ? 'Reopen' : 'Complete',
+                          scheme.primary),
                       secondaryBackground: _swipeBackground(
                           context, Alignment.centerRight, Icons.event_rounded, 'Tomorrow', scheme.secondary),
                       onDismissed: (direction) => unawaited(_swipeTask(
