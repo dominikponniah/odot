@@ -13,9 +13,9 @@
 - **Polling:** one-shot 30s timer with exponential backoff to 5 minutes; background pauses polling/live and resume restarts both.
 - **Outbox:** `sent` is a `Set<String>` (O(1) skip), not a list scan.
 
-**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**; new `audit_d_test.dart` covers cache invalidation and concurrent clock persistence.
+**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**; new `audit_d_test.dart` covers cache invalidation and concurrent clock persistence. CI `47302910350` and release `47302918650` succeeded.
 
-**Release:** Section D commit/tag `v1.7.3`; pending GitHub build.
+**Release:** [Odot v1.7.3](https://github.com/driftywinds/odot/releases/tag/v1.7.3); notes updated through the release-notes skill.
 
 ---
 
