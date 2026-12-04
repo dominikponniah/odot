@@ -59,7 +59,7 @@ welcome screen and sign in later when you want to sync.
   and the device relay.
 
 - Package / bundle id: `com.dw.otda`
-- Target server: OpenTodo **v1.13.3** (`/api/v1`), backward-compatible with
+- Target server: OpenTodo **v1.14.0** (`/api/v1`), backward-compatible with
   **v1.5.0 and later**; see [the impact history](docs/IMPACT.md)
 - Platforms: Android, iOS (the home-screen widget, the quick-add popup and the
   exact-alarm reminders are Android only)
@@ -189,7 +189,7 @@ The product overview stays here. The engineering notes live in the docs:
 - **iOS:** build from source with Flutter; the Android-only pieces are the widget,
   quick-add popup and exact-alarm reminders.
 - **Server (optional):** OpenTodo **v1.5.0 or later** for sync; Odot currently
-  targets **v1.13.3**. Without a server, the local replica is the whole app.
+  targets **v1.14.0**. Without a server, the local replica is the whole app.
 
 ## Privacy
 

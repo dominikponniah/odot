@@ -1,5 +1,21 @@
 # Work log
 
+## 2026-12-04 07:05 — OpenTodo 1.14.0 compatibility check
+
+**Goal:** Check whether OpenTodo 1.14.0 needs an Odot change and move the documented target to 1.14.0.
+
+**Decisions:**
+- Fetched the v1.14.0 release notes and compared `docs/openapi.json` against v1.13.3: 311 paths in both, no added/removed paths, no changed operations, no schema additions/removals. The only schema delta is the new `Error.code` example `note_ahead`.
+- 1.14 has no migration and no new setting. Odot's notes editor writes `description`; it does not replace `notes_doc` through the REST/MCP note route, so `note_ahead` is outside its sync path.
+- Theme-link import/paste and rich-note repairs remain upstream web/API features, not compatibility breaks. Added the theme library to the feature-gap list.
+- Updated README target and `docs/IMPACT.md` current status/history to 1.14.0, supported through 1.14.x.
+
+**Validation:** upstream v1.14.0 release notes and OpenAPI diff inspected; no app code or tests changed.
+
+**Release:** docs only; no build.
+
+---
+
 ## 2026-12-03 12:35 — Real release notes and a reusable skill
 
 **Goal:** Replace v1.6.3’s bare Full Changelog body with notes that describe the widget changes, and make that part of every release.

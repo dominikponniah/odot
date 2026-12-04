@@ -3,21 +3,40 @@
 One running compatibility record, kept up to date after each OpenTodo release.
 **Do not create a new `opentodo-x.y-impact.md`; add a new entry here.**
 
-Last checked: **2 December 2026** against OpenTodo **v1.13.3**.
+Last checked: **4 December 2026** against OpenTodo **v1.14.0**.
 
 ## Current status
 
-- **Odot target:** OpenTodo **v1.13.3** (`/api/v1`).
-- **Supported servers:** OpenTodo **v1.5.0 through v1.13.x**.
+- **Odot target:** OpenTodo **v1.14.0** (`/api/v1`).
+- **Supported servers:** OpenTodo **v1.5.0 through v1.14.x**.
 - **Odot build:** current release works without a compatibility change.
 - **Server migrations:** OpenTodo's `0077` and `0078` are additive and handled by
-  the server on start; Odot has no migration to run.
+  the server on start; 1.14 adds no migration. Odot has no migration to run.
 
 The OpenTodo 1.x promise still holds: routes, task fields and error codes are
 added, not removed or changed. Odot keeps its field-level local replica and
 tolerates fields it does not display.
 
 ## Version history
+
+### 1.14.0 — 4 December 2026
+
+Themes can be opened from a link or pasted from a theme file/VS Code theme, and
+long notes were repaired.
+
+- Server: **no migration and no new setting**.
+- API: no paths or operation shapes changed. The only OpenAPI delta is the new
+  `note_ahead` error code when a REST/MCP/`ot` note replacement has a plain-text
+  copy older than the note document.
+- Notes: long notes near the size limit sync/save again; non-Latin notes count
+  UTF-8 bytes, so devices stop repeating a refused append.
+- UI: theme library links, Paste theme on Appearance, Close the day no longer
+  offers to move another member's unticked task.
+
+**Effect on Odot:** drop-in. Odot writes the `description` field and never
+replaces `notes_doc` through the REST/MCP note route, so `note_ahead` does not
+touch its sync path. The theme link/paste library and rich-note repair remain
+server/web-only features; no Odot change is required.
 
 ### 1.13.3 — 2 December 2026
 
@@ -104,7 +123,7 @@ opaque in the replica.
 
 ### API surface Odot relies on
 
-The v1.5-era `/api/v1` routes Odot calls remain present through v1.13.3. Unknown
+The v1.5-era `/api/v1` routes Odot calls remain present through v1.14.0. Unknown
 fields are preserved in `Task.raw`, `Project.raw` and the other decoded maps, so
 an upstream-only field does not require a client migration.
 
@@ -138,6 +157,8 @@ These are product gaps, not compatibility breaks:
 - **Time entries** — the synced data is accepted by the replica but there is no
   time-entry UI or Statistics view.
 - **Locations map** — no map surface.
+- **Theme library / Paste theme** — instance themes and accents work, but not the
+  upstream theme-link import or paste-theme editor.
 - **Loop / next-action view** — no Loop home or Next view.
 - **Upstream Inbox widget and iPhone push** — Odot has its own widget and no
   iPhone push relay.
