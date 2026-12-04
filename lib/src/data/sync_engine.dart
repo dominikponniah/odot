@@ -1,7 +1,7 @@
 import 'dart:async';
-
-
 import 'dart:convert';
+
+import 'package:uuid/uuid.dart';
 
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
@@ -147,7 +147,31 @@ class SyncEngine {
   /// account) instead of stopping after [_maxPages] pages. [onProgress] is
   /// called after every page; a first copy of a 10,000-task account is about
   /// 105,000 operations, so 106 pages, and the gate needs to say how far it is.
-  Future<SyncResult> exchange({bool fullSync = false, void Function(SyncProgress)? onProgress}) async {
+  /// One exchange at a time. A timer, a wake-up and pull-to-refresh can collide;
+  /// they all await the same future instead of receiving an empty "success".
+  Future<SyncResult> exchange({bool fullSync = false, void Function(SyncProgress)? onProgress}) {
+    final inFlight = _inFlight;
+    if (inFlight != null) {
+      _runAgain = true;
+      return inFlight;
+    }
+    final future = _exchangeOnce(fullSync: fullSync, onProgress: onProgress);
+    _inFlight = future;
+    future.whenComplete(() {
+      _inFlight = null;
+      if (_runAgain && !localOnly) {
+        _runAgain = false;
+        unawaited(exchange().catchError((Object _) => const SyncResult(
+            applied: 0, pulled: 0, rejected: 0, pending: 0, pages: 0)));
+      }
+    }).ignore();
+    return future;
+  }
+
+  Future<SyncResult>? _inFlight;
+  bool _runAgain = false;
+
+  Future<SyncResult> _exchangeOnce({bool fullSync = false, void Function(SyncProgress)? onProgress}) async {
     if (localOnly) {
       return const SyncResult(applied: 0, pulled: 0, rejected: 0, pending: 0, pages: 0);
     }
@@ -234,26 +258,47 @@ class SyncEngine {
         }
         applied += (json['applied'] as num?)?.toInt() ?? 0;
 
-        // Refused ops are a verdict: drop them locally instead of retrying forever.
+        // Refused ops are a verdict: drop them locally instead of retrying forever,
+        // but keep the refused value and reason so the divergence is visible.
         final rejectedOps = (json['rejected'] as List?) ?? const [];
-        await db.dropOutbox([
-          for (final r in rejectedOps)
-            if (r is Map && r['id'] != null) r['id'].toString(),
-        ]);
+        final rejectedIds = <String>[];
+        final queuedById = {for (final row in queued) row['id']: row};
+        for (final r in rejectedOps) {
+          if (r is! Map || r['id'] == null) continue;
+          final id = r['id'].toString();
+          rejectedIds.add(id);
+          final row = queuedById[id];
+          if (row != null) {
+            final reason = (r['reason'] ?? r['message'] ?? r['code'] ?? 'rejected').toString();
+            await db.recordRejected(row, reason);
+            otdaLog('sync: rejected ${row['entity']}/${row['entity_id']}/${row['field']}: $reason');
+          }
+        }
+        await db.dropOutbox(rejectedIds);
         rejected += rejectedOps.length;
 
-        // Apply everything pulled, newest winner per field.
+        // Apply everything pulled, newest winner per field. A malformed or
+        // undecryptable op is quarantined instead of aborting the whole page.
         final incoming = (json['ops'] as List?) ?? const [];
-        final page = [
-          for (final raw in incoming)
-            if (raw is Map) raw.cast<String, dynamic>(),
-        ];
-        await db.applyOps([
-          if (E2eeSession.instance.enabled)
-            for (final op in page) E2eeSession.instance.openOp(op)
-          else
-            ...page,
-        ]);
+        final page = <Map<String, dynamic>>[];
+        for (final raw in incoming) {
+          if (raw is! Map) {
+            await db.quarantineOp({'value': raw}, 'op is not an object');
+            continue;
+          }
+          final op = raw.cast<String, dynamic>();
+          try {
+            final opened = E2eeSession.instance.enabled ? E2eeSession.instance.openOp(op) : op;
+            page.add(opened);
+          } on Object catch (e) {
+            await db.quarantineOp(op, 'decrypt: $e');
+            otdaLog('sync: quarantined ${op['id']}: $e');
+          }
+        }
+        await db.applyOps(
+          page,
+          onQuarantine: (op, reason) => otdaLog('sync: quarantined ${op['id']}: $reason'),
+        );
         // Plaintext that arrives for a personal field (a REST write, an import or
         // an old client) is encrypted on sight: queue the sealed value, keep the
         // local one readable. Shared projects are never encrypted.
@@ -316,9 +361,16 @@ class SyncEngine {
         if (generation != null && generation.isNotEmpty) {
           if (_generation != null && _generation != generation) {
             // The server was restored from a backup: re-send everything we hold
-            // with the clocks we already stored, then read the log again.
+            // with the clocks we already stored, then read the log again. The page
+            // that detected the change belongs to the old history, so this run
+            // must not conclude "complete" from its hasMore=false.
             await _reseed();
             startCursor = 0;
+            _generation = generation;
+            await db.setMeta('sync.generation', generation);
+            more = true;
+            onProgress?.call(SyncProgress(pulled: pulled, pages: pages, done: 0, total: null));
+            continue;
           }
           _generation = generation;
           await db.setMeta('sync.generation', generation);
@@ -393,22 +445,26 @@ class SyncEngine {
     await db.setMetaInt('sync.full', 0);
   }
 
-  static String _randomId() {
-    final random = Stopwatch()..start();
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    final mix = (stamp * 31 + random.elapsedMicroseconds) & 0xFFFFFFFFFFFF;
-    return '${stamp.toRadixString(16)}${mix.toRadixString(16).padLeft(12, '0')}';
-  }
+  static String _randomId() => const Uuid().v4();
 
   // ---- live updates ------------------------------------------------------
 
   StreamSubscription<String>? _liveSubscription;
   Timer? _reconnect;
+  Timer? _liveWatchdog;
   bool _live = false;
   bool _liveStopped = false;
   int _backoffSeconds = 1;
 
   bool get isLive => _live;
+
+  /// The server sends SSE comments only occasionally; a silently dead socket
+  /// otherwise leaves `_live` true forever. Any line, including a heartbeat,
+  /// resets this watchdog.
+  void _touchLive() {
+    _liveWatchdog?.cancel();
+    _liveWatchdog = Timer(const Duration(seconds: 45), _closeLive);
+  }
 
   /// Subscribes to `GET /api/v1/sync/events?device=…`. The stream carries only a
   /// cursor, so a wake-up costs one exchange; a lost event is harmless because
@@ -433,6 +489,7 @@ class SyncEngine {
           .transform(const LineSplitter())
           .listen(
         (line) {
+          _touchLive();
           if (line.startsWith('event:')) {
             event = line.substring(6).trim();
           } else if (line.startsWith('data:')) {
@@ -448,6 +505,7 @@ class SyncEngine {
         onDone: _closeLive,
         cancelOnError: true,
       );
+      _touchLive();
       _status.add(null);
     } on Object {
       _scheduleReconnect();
@@ -468,6 +526,8 @@ class SyncEngine {
   }
 
   void _closeLive() {
+    _liveWatchdog?.cancel();
+    _liveWatchdog = null;
     _liveSubscription?.cancel();
     _liveSubscription = null;
     _live = false;
@@ -488,6 +548,8 @@ class SyncEngine {
     _liveStopped = true;
     _reconnect?.cancel();
     _reconnect = null;
+    _liveWatchdog?.cancel();
+    _liveWatchdog = null;
     _liveSubscription?.cancel();
     _liveSubscription = null;
     _live = false;

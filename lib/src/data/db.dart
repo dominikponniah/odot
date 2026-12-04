@@ -19,34 +19,69 @@ class OtdaDb {
     final db = await databaseFactory.openDatabase(
       file,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (db, _) async {
-          await db.execute('''
-            CREATE TABLE fields (
-              entity TEXT NOT NULL,
-              entity_id TEXT NOT NULL,
-              field TEXT NOT NULL,
-              value TEXT NOT NULL,
-              ts INTEGER NOT NULL,
-              device TEXT NOT NULL,
-              PRIMARY KEY (entity, entity_id, field)
-            )''');
-          await db.execute('CREATE INDEX fields_entity ON fields(entity, entity_id)');
-          await db.execute('''
-            CREATE TABLE outbox (
-              id TEXT PRIMARY KEY,
-              entity TEXT NOT NULL,
-              entity_id TEXT NOT NULL,
-              field TEXT NOT NULL,
-              value TEXT NOT NULL,
-              ts INTEGER NOT NULL,
-              device TEXT NOT NULL
-            )''');
-          await db.execute('CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+          await _createV1(db);
+          await _upgradeV2(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) await _upgradeV2(db);
         },
       ),
     );
     return OtdaDb._(db);
+  }
+
+  static Future<void> _createV1(Database db) async {
+    await db.execute('''
+      CREATE TABLE fields (
+        entity TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field TEXT NOT NULL,
+        value TEXT NOT NULL,
+        ts INTEGER NOT NULL,
+        device TEXT NOT NULL,
+        PRIMARY KEY (entity, entity_id, field)
+      )''');
+    await db.execute('''
+      CREATE TABLE outbox (
+        id TEXT PRIMARY KEY,
+        entity TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field TEXT NOT NULL,
+        value TEXT NOT NULL,
+        ts INTEGER NOT NULL,
+        device TEXT NOT NULL
+      )''');
+    await db.execute('CREATE TABLE meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)');
+  }
+
+  static Future<void> _upgradeV2(Database db) async {
+    // The primary key already covers (entity, entity_id); the old secondary
+    // index only added write cost.
+    await db.execute('DROP INDEX IF EXISTS fields_entity');
+    await db.execute('CREATE INDEX IF NOT EXISTS outbox_ts ON outbox(ts)');
+    await db.execute('CREATE INDEX IF NOT EXISTS outbox_entity ON outbox(entity, entity_id)');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS quarantine (
+        op_id TEXT PRIMARY KEY,
+        entity TEXT,
+        entity_id TEXT,
+        field TEXT,
+        raw TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        at INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS rejected (
+        op_id TEXT PRIMARY KEY,
+        entity TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        field TEXT NOT NULL,
+        value TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        at INTEGER NOT NULL
+      )''');
   }
 
   Future<void> close() => _db.close();
@@ -111,17 +146,34 @@ class OtdaDb {
   /// Applies a pulled page in one transaction. A page is up to 1000 ops; one
   /// commit per op made a first copy take half a minute.
   ///
+  /// Malformed ops are skipped and reported through [onQuarantine] instead of
+  /// aborting the page: one bad row from a buggy client must not wedge sync.
+  ///
   /// The winner check does one read per entity type for the whole page instead
   /// of one per op: on the 10,000-task fixture a page touches about a hundred
   /// entities and a thousand fields, so this removes ~1,000 round trips per
   /// page. The inserts go through one batch for the same reason.
-  Future<int> applyOps(List<Map<String, dynamic>> ops) async {
+  Future<int> applyOps(
+    List<Map<String, dynamic>> ops, {
+    void Function(Map<String, dynamic> op, String reason)? onQuarantine,
+  }) async {
     if (ops.isEmpty) return 0;
+    final valid = <Map<String, dynamic>>[];
+    for (final op in ops) {
+      final reason = _invalidOp(op);
+      if (reason != null) {
+        await quarantineOp(op, reason);
+        onQuarantine?.call(op, reason);
+        continue;
+      }
+      valid.add(op);
+    }
+    if (valid.isEmpty) return 0;
     var written = 0;
     await _db.transaction((txn) async {
       final current = <String, (int, String)>{};
       final byEntity = <String, Set<String>>{};
-      for (final op in ops) {
+      for (final op in valid) {
         final entity = op['entity'] as String;
         byEntity.putIfAbsent(entity, () => <String>{}).add(op['entityId'] as String);
       }
@@ -143,7 +195,7 @@ class OtdaDb {
       }
 
       final batch = txn.batch();
-      for (final op in ops) {
+      for (final op in valid) {
         final entity = op['entity'] as String;
         final entityId = op['entityId'] as String;
         final field = op['field'] as String;
@@ -173,6 +225,75 @@ class OtdaDb {
     });
     return written;
   }
+
+  static String? _invalidOp(Map<String, dynamic> op) {
+    for (final key in const ['entity', 'entityId', 'field', 'device']) {
+      if (op[key] is! String || (op[key] as String).isEmpty) return 'invalid $key';
+    }
+    if (op['ts'] is! num) return 'invalid ts';
+    if ((op['ts'] as num).toInt() <= 0) return 'non-positive ts';
+    try {
+      jsonEncode(op['value']);
+    } on Object {
+      return 'value is not JSON';
+    }
+    return null;
+  }
+
+  /// Stores an op that could not be applied, without aborting the page.
+  Future<void> quarantineOp(Map<String, dynamic> op, String reason) async {
+    try {
+      await _db.insert(
+        'quarantine',
+        {
+          'op_id': (op['id'] ?? _uuid()).toString(),
+          'entity': op['entity']?.toString(),
+          'entity_id': op['entityId']?.toString(),
+          'field': op['field']?.toString(),
+          'raw': jsonEncode(op),
+          'reason': reason,
+          'at': DateTime.now().millisecondsSinceEpoch,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    } on Object {
+      // Diagnostics must never take sync down with them.
+    }
+  }
+
+  Future<int> quarantineCount() async {
+    final rows = await _db.rawQuery('SELECT COUNT(*) AS n FROM quarantine');
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
+  /// Records a change the server refused, so the UI can explain the divergence.
+  Future<void> recordRejected(Map<String, Object?> row, String reason) async {
+    await _db.insert(
+      'rejected',
+      {
+        'op_id': row['id'],
+        'entity': row['entity'],
+        'entity_id': row['entity_id'],
+        'field': row['field'],
+        'value': row['value'],
+        'reason': reason,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<int> rejectedCount() async {
+    final rows = await _db.rawQuery('SELECT COUNT(*) AS n FROM rejected');
+    return (rows.first['n'] as int?) ?? 0;
+  }
+
+  Future<String?> latestRejectedReason() async {
+    final rows = await _db.query('rejected', columns: ['reason'], orderBy: 'at DESC', limit: 1);
+    return rows.isEmpty ? null : rows.first['reason'] as String?;
+  }
+
+  Future<void> clearRejected() => _db.delete('rejected');
 
   static String _fieldKey(String entity, String entityId, String field) =>
       '$entity\u0000$entityId\u0000$field';
@@ -223,23 +344,37 @@ class OtdaDb {
   void Function()? onWrite;
 
 
-  Future<void> putField(String entity, String entityId, String field, Object? value, int ts, String device) async {
-    final json = jsonEncode(value);
+  Future<void> putField(String entity, String entityId, String field, Object? value, int ts, String device) =>
+      putFields(entity, entityId, {field: value}, ts, device);
+
+  /// Writes several fields of one entity in a single transaction. A create or a
+  /// move must not be observable half-written if the app dies mid-operation.
+  Future<void> putFields(
+    String entity,
+    String entityId,
+    Map<String, Object?> fields,
+    int ts,
+    String device,
+  ) async {
+    if (fields.isEmpty) return;
     await _db.transaction((txn) async {
-      await txn.insert(
-        'fields',
-        {'entity': entity, 'entity_id': entityId, 'field': field, 'value': json, 'ts': ts, 'device': device},
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-      await txn.insert('outbox', {
-        'id': _uuid(),
-        'entity': entity,
-        'entity_id': entityId,
-        'field': field,
-        'value': json,
-        'ts': ts,
-        'device': device,
-      });
+      for (final entry in fields.entries) {
+        final json = jsonEncode(entry.value);
+        await txn.insert(
+          'fields',
+          {'entity': entity, 'entity_id': entityId, 'field': entry.key, 'value': json, 'ts': ts, 'device': device},
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+        await txn.insert('outbox', {
+          'id': _uuid(),
+          'entity': entity,
+          'entity_id': entityId,
+          'field': entry.key,
+          'value': json,
+          'ts': ts,
+          'device': device,
+        });
+      }
     });
     onWrite?.call();
   }

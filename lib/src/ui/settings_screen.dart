@@ -16,6 +16,7 @@ import '../auth/mfa_service.dart';
 import '../data/repo.dart';
 import 'admin_view.dart';
 import 'connect_screen.dart';
+import 'sign_out_dialog.dart';
 import 'encryption_settings.dart';
 import 'export_screen.dart';
 import 'format.dart';
@@ -254,6 +255,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ? 'Not syncing'
                           : (widget.state.pending == 0 ? 'Nothing' : '${widget.state.pending} change(s)'),
                     ),
+                    if (!widget.state.isLocalOnly) ...[
+                      SettingsRow(
+                        label: 'Rejected changes',
+                        value: widget.state.rejectedCount == 0
+                            ? 'None'
+                            : '${widget.state.rejectedCount}: ${widget.state.rejectionReason}',
+                      ),
+                      SettingsRow(
+                        label: 'Quarantined ops',
+                        value: widget.state.quarantineCount == 0 ? 'None' : '${widget.state.quarantineCount}',
+                      ),
+                    ],
                   ],
                 ),
                 _Section(title: 'App lock', children: [_AppLockCard(state: widget.state)]),
@@ -399,6 +412,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () async {
+                      if (!await confirmSignOut(context, widget.state)) return;
                       await widget.state.signOut();
                       if (context.mounted) Navigator.of(context).pop();
                     },

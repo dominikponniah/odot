@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_state.dart';
 import '../security/app_lock.dart';
+import 'sign_out_dialog.dart';
 
 /// Replaces the signed-in shell with a lock screen while [AppLock] is enabled and
 /// locked. It never touches encryption: the vault may still be syncing underneath.
@@ -78,6 +79,7 @@ class _AppLockScreenState extends State<AppLockScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    if (!await confirmSignOut(context, widget.state)) return;
     await widget.state.signOut();
   }
 

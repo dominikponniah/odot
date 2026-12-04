@@ -7,6 +7,8 @@ import '../data/sync_engine.dart';
 import 'e2ee_unlock_sheet.dart';
 import 'widgets.dart';
 
+import 'sign_out_dialog.dart';
+
 /// The first copy of the account, before the task list exists.
 ///
 /// The shell shows this instead of the home screen until [AppState.isReady].
@@ -123,6 +125,7 @@ class _SyncGateScreenState extends State<SyncGateScreen> {
                   const SizedBox(height: 18),
                   TextButton(
                     onPressed: () async {
+                      if (!await confirmSignOut(context, state)) return;
                       await state.signOut();
                     },
                     child: const Text('Sign out'),

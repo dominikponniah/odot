@@ -13,8 +13,19 @@ class HybridClock {
   static Future<HybridClock> load(OtdaDb db) async {
     final last = await db.metaInt('clock.last');
     final offset = await db.metaInt('clock.offset');
-    return HybridClock._(db, last, offset);
+    // A clock poisoned by a far-future observation must not keep stamping every
+    // local write into the future. Keep the stored offset, but cap the carry.
+    final ceiling = DateTime.now().millisecondsSinceEpoch + offset + _maxAhead;
+    if (last > ceiling) await db.setMetaInt('clock.last', ceiling);
+    return HybridClock._(db, last > ceiling ? ceiling : last, offset);
   }
+
+  static const _maxAhead = Duration.millisecondsPerDay;
+
+  /// Set when a server op carried an implausible timestamp; the UI can explain
+  /// why local ordering ignored it.
+  bool _sawFuture = false;
+  bool get sawFuture => _sawFuture;
 
   int get last => _last;
 
@@ -27,8 +38,15 @@ class HybridClock {
     return ts;
   }
 
-  /// Moves the clock past a value received from the server.
+  /// Moves the clock past a value received from the server, unless it is more
+  /// than a day ahead of this device: one bad clock (or a hostile server) must
+  /// not make every later local edit sort into the future forever.
   void observe(int ts) {
+    final ceiling = DateTime.now().millisecondsSinceEpoch + _offset + _maxAhead;
+    if (ts > ceiling) {
+      _sawFuture = true;
+      return;
+    }
     if (ts > _last) _last = ts;
   }
 

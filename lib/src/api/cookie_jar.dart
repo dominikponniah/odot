@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show HttpDate;
 
 /// Cookies for one server, kept in memory and persisted with the session.
 ///
@@ -25,13 +26,30 @@ class CookieJar {
 
   void absorb(Object? value) {
     for (final raw in _split(value)) {
-      final pair = raw.split(';').first.trim();
+      final parts = raw.split(';');
+      final pair = parts.first.trim();
       final eq = pair.indexOf('=');
       if (eq <= 0) continue;
       final name = pair.substring(0, eq).trim();
       final val = pair.substring(eq + 1).trim();
-      final expired = raw.toLowerCase().contains('max-age=0');
-      if (val.isEmpty || expired) {
+      var maxAge = 1;
+      DateTime? expires;
+      for (final attribute in parts.skip(1)) {
+        final at = attribute.indexOf('=');
+        if (at <= 0) continue;
+        final key = attribute.substring(0, at).trim().toLowerCase();
+        final attr = attribute.substring(at + 1).trim();
+        if (key == 'max-age') maxAge = int.tryParse(attr) ?? maxAge;
+        if (key == 'expires') {
+          try {
+            expires = HttpDate.parse(attr);
+          } on FormatException {
+            // A malformed Expires is ignored, not treated as already expired.
+          }
+        }
+      }
+      final expired = val.isEmpty || maxAge <= 0 || (expires != null && !expires.isAfter(DateTime.now()));
+      if (expired) {
         _cookies.remove(name);
       } else {
         _cookies[name] = val;

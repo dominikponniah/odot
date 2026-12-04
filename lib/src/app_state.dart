@@ -58,6 +58,14 @@ class AppState extends ChangeNotifier {
   Timer? _timer;
   bool _restoring = true;
   String? _syncError;
+  bool _sessionExpired = false;
+  bool get sessionExpired => _sessionExpired;
+  int _rejectedCount = 0;
+  int _quarantineCount = 0;
+  String _rejectionReason = '';
+  int get rejectedCount => _rejectedCount;
+  int get quarantineCount => _quarantineCount;
+  String get rejectionReason => _rejectionReason;
 
   /// A local-only account: the replica is the app, with no server and no sync.
   bool get isLocalOnly => _account?.isLocal ?? false;
@@ -823,6 +831,11 @@ class AppState extends ChangeNotifier {
       _lastSync = DateTime.now();
       _syncError = null;
       _failures.reset();
+      if (_db != null) {
+        _rejectedCount = await _db!.rejectedCount();
+        _quarantineCount = await _db!.quarantineCount();
+        _rejectionReason = await _db!.latestRejectedReason() ?? '';
+      }
       otdaLog('replica: first copy done: ${result.pulled} op(s) in ${result.pages} page(s), '
           '${DateTime.now().difference(_gateStarted ?? DateTime.now()).inMilliseconds} ms');
       _startSyncLoop();
@@ -951,7 +964,13 @@ class AppState extends ChangeNotifier {
       otdaLog('OTDA/sync: done applied=${result.applied} pulled=${result.pulled} pending=${result.pending} pages=${result.pages}');
       _lastSync = DateTime.now();
       _syncError = null;
+      _sessionExpired = false;
       _failures.reset();
+      if (_db != null) {
+        _rejectedCount = await _db!.rejectedCount();
+        _quarantineCount = await _db!.quarantineCount();
+        _rejectionReason = await _db!.latestRejectedReason() ?? '';
+      }
       unawaited(afterDataChanged());
       return result;
     } on E2eeLockedException {
@@ -960,7 +979,16 @@ class AppState extends ChangeNotifier {
     } on ApiException catch (e) {
       otdaLog('OTDA/sync: API error $e');
       if (e.isUnauthenticated) {
-        await signOut();
+        // A single 401 is not proof that the session is dead: step-up routes,
+        // scope quirks and proxies can all produce one. Confirm against /auth/me;
+        // keep the replica and explain a real expiry instead of ejecting.
+        if (await _sessionIsActuallyExpired()) {
+          _sessionExpired = true;
+          _syncError = 'Session expired — sign in again to sync';
+        } else {
+          _recordFailure(e);
+        }
+        notifyListeners();
         return null;
       }
       _recordFailure(e);
@@ -972,6 +1000,20 @@ class AppState extends ChangeNotifier {
       return null;
     } finally {
       notifyListeners();
+    }
+  }
+
+  Future<bool> _sessionIsActuallyExpired() async {
+    final client = _client;
+    if (client == null) return true;
+    try {
+      await _auth.me(client);
+      return false;
+    } on ApiException catch (e) {
+      return e.isUnauthenticated;
+    } on Object {
+      // A network blip is not an expiry; keep the session for the next retry.
+      return false;
     }
   }
 
@@ -1004,6 +1046,7 @@ class AppState extends ChangeNotifier {
     _engine = null;
     _repo = null;
     _syncError = null;
+    _sessionExpired = false;
     _mfaStatus = null;
     _instanceLightSeeds = null;
     _instanceDarkSeeds = null;

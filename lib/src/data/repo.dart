@@ -108,10 +108,7 @@ class Repo {
   /// Creates an entity from a field map, one op per field. Used for an
   /// attachment row, whose fields are all known at creation.
   Future<void> createEntity(String entity, String id, Map<String, Object?> fields) async {
-    for (final entry in fields.entries) {
-      final ts = await clock.next();
-      await db.putField(entity, id, entry.key, entry.value, ts, engine.device);
-    }
+    await db.putFields(entity, id, fields, await clock.next(), engine.device);
   }
 
   /// The workspaces the sync exchange last reported, in the server's order.
@@ -204,13 +201,11 @@ class Repo {
     final id = newId();
     final ts = await clock.next();
     final now = DateTime.now().millisecondsSinceEpoch;
-    for (final entry in {
+    await db.putFields('label', id, {
       'name': wanted,
       'created_at': now,
       'position': now.toDouble(),
-    }.entries) {
-      await db.putField('label', id, entry.key, entry.value, ts, engine.device);
-    }
+    }, ts, engine.device);
     return id;
   }
 
@@ -246,9 +241,7 @@ class Repo {
       'project_id': projectId,
       ...extra,
     };
-    for (final entry in fields.entries) {
-      await db.putField('task', id, entry.key, entry.value, ts, engine.device);
-    }
+    await db.putFields('task', id, fields, ts, engine.device);
     return Task(id, {'id': id, ...fields});
   }
 
@@ -350,8 +343,7 @@ class Repo {
     siblings.sort((a, b) => _position(a).compareTo(_position(b)));
     final position = siblings.isEmpty ? 0.0 : _position(siblings.last) + 1;
     final ts = await clock.next();
-    await db.putField('task', task.id, 'parent_id', parentId, ts, engine.device);
-    await db.putField('task', task.id, 'position', position, ts, engine.device);
+    await db.putFields('task', task.id, {'parent_id': parentId, 'position': position}, ts, engine.device);
   }
 
   /// Moves a task and every live descendant to another project, one op per
@@ -374,11 +366,11 @@ class Repo {
     }
     final ts = await clock.next();
     for (final id in ids) {
-      await db.putField('task', id, 'project_id', projectId, ts, engine.device);
       final row = await db.entity('task', id);
-      if (row?['section_id'] != null) {
-        await db.putField('task', id, 'section_id', null, ts, engine.device);
-      }
+      await db.putFields('task', id, {
+        'project_id': projectId,
+        if (row?['section_id'] != null) 'section_id': null,
+      }, ts, engine.device);
     }
     // A parent stays in its own project; a task moved elsewhere leaves it.
     final parentId = task.parentId;
@@ -550,15 +542,11 @@ class Repo {
     otdaLog('complete: series ${task.id} date=$date record=$recordId next=$next '
         'due=${fields['due']} completed_at=${fields['completed_at']}');
     if (skipped) fields['skipped'] = true;
-    for (final entry in fields.entries) {
-      await db.putField('task', recordId, entry.key, entry.value, ts, engine.device);
-    }
     // The record id is derived from series and date, so an earlier undo left this
     // same row tombstoned; ticking again must clear that, not write around it.
-    await db.putField('task', recordId, 'deleted_at', null, ts, engine.device);
-    for (final entry in movedDates(task, next, today).entries) {
-      await db.putField('task', task.id, entry.key, entry.value, ts, engine.device);
-    }
+    fields['deleted_at'] = null;
+    await db.putFields('task', recordId, fields, ts, engine.device);
+    await db.putFields('task', task.id, movedDates(task, next, today), ts, engine.device);
   }
 
   /// Completes one named occurrence of a repeating series, for a reminder that was for [date].
@@ -588,11 +576,9 @@ class Repo {
     if (existing != null && existing['deleted_at'] == null && existing['completed_at'] != null) return false;
     final ts = await clock.next();
     final fields = occurrenceFields(series, date, DateTime.now().millisecondsSinceEpoch, today);
-    for (final entry in fields.entries) {
-      await db.putField('task', recordId, entry.key, entry.value, ts, engine.device);
-    }
     // The id is derived from series and date, so an earlier undo may have tombstoned this very row.
-    await db.putField('task', recordId, 'deleted_at', null, ts, engine.device);
+    fields['deleted_at'] = null;
+    await db.putFields('task', recordId, fields, ts, engine.device);
     return true;
   }
 
@@ -886,9 +872,7 @@ class Repo {
   /// Renames a project or changes its colour or icon, one field at a time.
   Future<void> updateProject(String projectId, Map<String, Object?> fields) async {
     final ts = await clock.next();
-    for (final entry in fields.entries) {
-      await db.putField('project', projectId, entry.key, entry.value, ts, engine.device);
-    }
+    await db.putFields('project', projectId, fields, ts, engine.device);
   }
 
   /// A project delete is a tombstone, like a task's: the row stays so every
@@ -911,9 +895,7 @@ class Repo {
       if (icon != null && icon.isNotEmpty) 'icon': icon,
       if (workspaceId != null && workspaceId.isNotEmpty) 'workspace_id': workspaceId,
     };
-    for (final entry in fields.entries) {
-      await db.putField('project', id, entry.key, entry.value, ts, engine.device);
-    }
+    await db.putFields('project', id, fields, ts, engine.device);
     return Project(id, {'id': id, ...fields});
   }
 

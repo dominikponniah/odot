@@ -18,11 +18,19 @@ import 'cookie_jar.dart';
 /// content type so the rule holds on every write.
 class ApiClient {
   ApiClient({
-    required this.baseUrl,
+    required Uri baseUrl,
     required this.jar,
     this.token,
     http.Client? httpClient,
-  }) : _http = httpClient ?? http.Client();
+  })  : baseUrl = _normaliseBase(baseUrl),
+        _http = httpClient ?? http.Client();
+
+  static Uri _normaliseBase(Uri uri) {
+    // A reverse proxy at https://host/todo must keep its sub-path when the API
+    // path is resolved; `resolve('api/v1')` would otherwise replace `todo`.
+    if (uri.path.isEmpty || uri.path.endsWith('/')) return uri;
+    return uri.replace(path: '${uri.path}/');
+  }
 
   final Uri baseUrl;
   final CookieJar jar;
@@ -88,20 +96,26 @@ class ApiClient {
     final payload = body ?? (isWrite ? const <String, Object?>{} : null);
 
     final request = http.Request(method, _uri(path, query))
-      ..headers.addAll({..._headers(json: payload != null), ...extraHeaders})
+      ..headers.addAll({
+        ..._headers(json: payload != null),
+        if (idempotencyKey != null && idempotencyKey.isNotEmpty) 'Idempotency-Key': idempotencyKey,
+        ...extraHeaders,
+      })
       // A redirect could carry the credential to another host.
       ..followRedirects = false;
     if (payload != null) request.body = jsonEncode(payload);
 
-    final http.StreamedResponse streamed;
+    final http.Response response;
     try {
-      streamed = await _http.send(request).timeout(timeout ?? _timeout);
+      final streamed = await _http.send(request).timeout(timeout ?? _timeout);
+      // Headers arriving is not an answer: a stalled body used to hold sync
+      // forever. The same deadline covers both halves of the round trip.
+      response = await http.Response.fromStream(streamed).timeout(timeout ?? _timeout);
     } on TimeoutException {
       throw ApiException(0, 'timeout', 'the server did not answer in time');
     } on http.ClientException catch (e) {
       throw ApiException(0, 'network', e.message);
     }
-    final response = await http.Response.fromStream(streamed);
     jar.absorb(response.headers['set-cookie']);
 
     if (response.statusCode >= 300 && response.statusCode < 400) {
@@ -126,15 +140,15 @@ class ApiClient {
       ..headers.addAll(_headers(json: false))
       ..followRedirects = false;
 
-    final http.StreamedResponse streamed;
+    final http.Response response;
     try {
-      streamed = await _http.send(request).timeout(timeout ?? _timeout);
+      final streamed = await _http.send(request).timeout(timeout ?? _timeout);
+      response = await http.Response.fromStream(streamed).timeout(timeout ?? _timeout);
     } on TimeoutException {
       throw ApiException(0, 'timeout', 'the server did not answer in time');
     } on http.ClientException catch (e) {
       throw ApiException(0, 'network', e.message);
     }
-    final response = await http.Response.fromStream(streamed);
     jar.absorb(response.headers['set-cookie']);
     if (response.statusCode >= 400) {
       throw ApiException.fromBody(response.statusCode, response.body);
@@ -153,15 +167,15 @@ class ApiClient {
       ..headers.addAll({..._headers(), 'Content-Type': contentType})
       ..followRedirects = false
       ..bodyBytes = bytes;
-    final http.StreamedResponse streamed;
+    final http.Response response;
     try {
-      streamed = await _http.send(request).timeout(timeout ?? const Duration(minutes: 2));
+      final streamed = await _http.send(request).timeout(timeout ?? const Duration(minutes: 2));
+      response = await http.Response.fromStream(streamed).timeout(timeout ?? const Duration(minutes: 2));
     } on TimeoutException {
       throw ApiException(0, 'timeout', 'the server did not answer in time');
     } on http.ClientException catch (e) {
       throw ApiException(0, 'network', e.message);
     }
-    final response = await http.Response.fromStream(streamed);
     jar.absorb(response.headers['set-cookie']);
     if (response.statusCode >= 300 && response.statusCode < 400) {
       throw ApiException(response.statusCode, 'redirect',
@@ -184,7 +198,7 @@ class ApiClient {
     final request = http.Request('GET', _uri(path, query))
       ..headers.addAll({..._headers(), 'Accept': 'text/event-stream'})
       ..followRedirects = false;
-    return _http.send(request);
+    return _http.send(request).timeout(_timeout);
   }
 
   void close() => _http.close();

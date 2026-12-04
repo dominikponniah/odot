@@ -1,5 +1,27 @@
 # Work log
 
+## 2026-12-04 12:40 — Audit remediation train (Sections A–G)
+
+**Goal:** Fix all 59 items in `Odot_review_2026-12.md` except C1 (v2 E2EE writes), one tagged release per section, starting at v1.7.0.
+
+**Decisions:**
+- One section = one commit + one `v1.7.x` tag + one Release workflow run. No section starts until the previous build is green and its notes are updated.
+- C1/item 27 is the only item intentionally skipped.
+- Pragmatic implementations are acceptable where the audit asks for a policy or UX capability, but every item must have code, a test, or a documented decision — not a silent omission.
+
+**Section A — correctness (items 1–15):**
+- Reseed now forces another page before completeness; regression test pins the cursor re-read.
+- Malformed/undecryptable ops are quarantined and skipped; rejected ops are recorded with their reason instead of vanishing.
+- API timeouts cover body reads, the event stream has an idle watchdog, overlapping exchanges share one future, and a generation reseed cannot claim a half-empty copy.
+- Idempotency-Key is sent, sub-path base URLs are preserved, cookies parse Max-Age/Expires, device ids use UUID v4, clock observations beyond +24h are ignored, and DB v2 adds upgrade/index/quarantine/rejected tables.
+- Multi-field writes are transactional; sign-out warns about unsynced changes and 401s confirm via `/auth/me` before showing session-expired.
+
+**Validation:** `dart analyze lib test` clean; full suite **713 tests passed, 1 skipped**; new `audit_a_test.dart` covers reseed, poison ops, clock cap, cookies, idempotency, sub-paths and in-flight coalescing.
+
+**Release:** Section A commit/tag `v1.7.0`; pending GitHub build.
+
+---
+
 ## 2026-12-04 07:05 — OpenTodo 1.14.0 compatibility check
 
 **Goal:** Check whether OpenTodo 1.14.0 needs an Odot change and move the documented target to 1.14.0.

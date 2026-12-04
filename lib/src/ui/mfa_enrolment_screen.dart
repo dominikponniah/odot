@@ -7,6 +7,8 @@ import '../auth/mfa_service.dart';
 import 'reauth.dart';
 import 'widgets.dart';
 
+import 'sign_out_dialog.dart';
+
 /// The server owner requires a second factor and this account has none: the
 /// only route the server allows is enrolment, so the shell shows this instead
 /// of the task list.
@@ -171,6 +173,7 @@ class _MfaEnrolmentScreenState extends State<MfaEnrolmentScreen> {
                   const SizedBox(height: 16),
                   TextButton(
                     onPressed: () async {
+                      if (!await confirmSignOut(context, widget.state)) return;
                       await widget.state.signOut();
                     },
                     child: const Text('Sign out'),

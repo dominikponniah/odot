@@ -19,6 +19,7 @@ import 'project_sharing_screen.dart';
 import 'public_links_screen.dart';
 import 'settings_screen.dart';
 import 'stats_screen.dart';
+import 'sign_out_dialog.dart';
 import 'task_sheet.dart';
 import 'trash_screen.dart';
 import 'workspaces_screen.dart';
@@ -2106,6 +2107,8 @@ class _AppDrawer extends StatelessWidget {
                       visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.logout_rounded, size: 20),
                       onPressed: () async {
+                        if (!await confirmSignOut(context, state)) return;
+                        if (!context.mounted) return;
                         Navigator.of(context).pop();
                         await state.signOut();
                       },
