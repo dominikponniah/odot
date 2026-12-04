@@ -18,7 +18,7 @@
 
 **Validation:** `dart analyze lib test` clean; full suite **713 tests passed, 1 skipped**; new `audit_a_test.dart` covers reseed, poison ops, clock cap, cookies, idempotency, sub-paths and in-flight coalescing.
 
-**Release:** Section A commit/tag `v1.7.0`; pending GitHub build.
+**Release:** [Odot v1.7.0](https://github.com/driftywinds/odot/releases/tag/v1.7.0) — release `47289129281`; notes updated through the release-notes skill; APKs/AAB verified.
 
 ---
 
