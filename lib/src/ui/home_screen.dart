@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:flutter/services.dart' show SystemNavigator;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 
 import '../app_state.dart';
 import '../api/api_exception.dart';
@@ -28,6 +29,7 @@ import '../data/occurrences.dart';
 import '../reminders/service.dart';
 import '../data/recurrence.dart';
 import '../data/stats.dart';
+import '../../l10n/app_localizations.dart';
 import 'format.dart';
 import 'list_options_sheet.dart';
 import '../util/log.dart';
@@ -118,12 +120,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Mirrors the device preference so the card can appear/disappear when the
   /// setting changes while this screen is still underneath Settings.
   bool _showWeekStats = false;
+  bool _backupNudgeShown = false;
 
   /// The installed app version, shown instead of a server version while local.
   String _appVersion = '';
 
   @override
   void initState() {
+    super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.state.e2eeLocked.addListener(_askForPassphrase);
     widget.state.addListener(_onLocalSettingsChanged);
@@ -139,7 +143,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     ReminderService.instance.pendingTask.addListener(_openPendingFromWidget);
     ReminderService.instance.pendingNewTask.addListener(_openPendingNewTask);
-    super.initState();
     _calendarDay = _today;
     _searchField.addListener(() {
       final text = _searchField.text;
@@ -152,12 +155,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _openPendingFromWidget();
       _openPendingNewTask();
       unawaited(_maybeOnboardNotifications());
+      unawaited(_maybeNudgeBackup());
     });
   }
 
   Future<void> _maybeOnboardNotifications() async {
     if (!mounted || widget.state.e2eeLocked.value) return;
     await showNotificationOnboardingOnce(context);
+  }
+
+  Future<void> _maybeNudgeBackup() async {
+    if (!mounted || _backupNudgeShown || !widget.state.isLocalOnly) return;
+    final prefs = await SharedPreferences.getInstance();
+    final last = prefs.getInt('backup.last') ?? 0;
+    final age = DateTime.now().millisecondsSinceEpoch - last;
+    if (last != 0 && age < const Duration(days: 30).inMilliseconds) return;
+    _backupNudgeShown = true;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text('This device has no server backup. Back up your local data?'),
+      duration: const Duration(seconds: 8),
+      action: SnackBarAction(
+        label: 'Back up',
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => SettingsScreen(state: widget.state)),
+        ),
+      ),
+    ));
   }
 
   void _onLocalSettingsChanged() {
@@ -522,6 +546,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (repo == null) return;
     final completing = !task.isCompleted;
     await repo.setCompleted(task, completing);
+    if (completing) await HapticFeedback.lightImpact();
     await refreshTaskSurfaces(repo);
     // Completing the last open subtask never completes the parent silently; offer
     // it instead (the web client's one-key action).
@@ -547,6 +572,72 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
     }
     await _load();
+  }
+
+  Widget _swipeBackground(
+      BuildContext context, Alignment alignment, IconData icon, String label, Color color) {
+    return Container(
+      color: color.withValues(alpha: 0.16),
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(width: 8),
+          Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _swipeTask(Task task, _SwipeAction action) async {    final repo = widget.state.repo;
+    if (repo == null) return;
+    if (action == _SwipeAction.complete) {
+      await repo.setCompleted(task, true);
+      await HapticFeedback.mediumImpact();
+      await refreshTaskSurfaces(repo);
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text('Completed “${task.title}”'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await repo.setCompleted(task, false);
+              await refreshTaskSurfaces(repo);
+              await _load();
+            },
+          ),
+        ));
+      return;
+    }
+    final oldDue = task.raw['due'];
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    final due = <String, Object?>{
+      if (oldDue is Map) ...Map<String, Object?>.from(oldDue),
+    }..['date'] = '${tomorrow.year.toString().padLeft(4, '0')}-'
+        '${tomorrow.month.toString().padLeft(2, '0')}-'
+        '${tomorrow.day.toString().padLeft(2, '0')}';
+    await repo.setField('task', task.id, 'due', due);
+    await refreshTaskSurfaces(repo);
+    await _load();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('“${task.title}” moved to tomorrow'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () async {
+            await repo.setField('task', task.id, 'due', oldDue);
+            await refreshTaskSurfaces(repo);
+            await _load();
+          },
+        ),
+      ));
   }
 
   Future<void> _toggleCollapse(String id) async {
@@ -787,6 +878,74 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _syncTimer = Timer(const Duration(seconds: 2), () {
       if (mounted) setState(() => _syncFlash = false);
     });
+  }
+
+  Future<void> _showSyncDetails() async {
+    final state = widget.state;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            children: [
+              Text('Sync status', style: theme.textTheme.titleLarge),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.cloud_queue_rounded),
+                title: const Text('Waiting to upload'),
+                trailing: Text('${state.pending}'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.schedule_rounded),
+                title: const Text('Last sync'),
+                trailing: Text(state.lastSync == null ? 'Never' : _relative(state.lastSync!)),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.report_gmailerrorred_rounded, color: theme.colorScheme.error),
+                title: const Text('Rejected changes'),
+                subtitle: state.latestRejectedReason == null ? null : Text(state.latestRejectedReason!),
+                trailing: Text('${state.rejectedCount}'),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.inventory_2_outlined),
+                title: const Text('Quarantined ops'),
+                subtitle: const Text('Kept locally for diagnosis; never uploaded.'),
+                trailing: Text('${state.quarantineCount}'),
+              ),
+              if (state.syncError != null) ...[
+                const SizedBox(height: 8),
+                Text(state.syncError!, style: TextStyle(color: theme.colorScheme.error)),
+              ],
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  Navigator.of(context).pop();
+                  await state.syncNow();
+                },
+                icon: const Icon(Icons.refresh_rounded),
+                label: const Text('Retry now'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _relative(DateTime when) {
+    final delta = DateTime.now().difference(when);
+    if (delta.inSeconds < 45) return 'just now';
+    if (delta.inMinutes < 60) return '${delta.inMinutes} min ago';
+    if (delta.inHours < 24) return '${delta.inHours} h ago';
+    return '${delta.inDays} d ago';
   }
 
   Future<void> _openStats() async {
@@ -1249,6 +1408,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       ),
                     ),
               actions: [
+                if (!widget.state.isLocalOnly) _SyncChip(state: widget.state, onTap: _showSyncDetails),
                 if (_canViewOptions)
                   SizedBox(
                     width: 48,
@@ -1353,7 +1513,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     final row = entry as _TaskRowEntry;
                     final task = row.task;
                     final recurrenceRule = recurrenceFor(task, _tasks);
-                    return _TaskRow(
+                    return Dismissible(
+                      key: ValueKey('swipe-${task.id}-${row.depth}'),
+                      direction: DismissDirection.horizontal,
+                      background: _swipeBackground(
+                          context, Alignment.centerLeft, Icons.check_rounded, 'Complete', scheme.primary),
+                      secondaryBackground: _swipeBackground(
+                          context, Alignment.centerRight, Icons.event_rounded, 'Tomorrow', scheme.secondary),
+                      onDismissed: (direction) => unawaited(_swipeTask(
+                        task,
+                        direction == DismissDirection.startToEnd ? _SwipeAction.complete : _SwipeAction.schedule,
+                      )),
+                      child: _TaskRow(
                       key: ValueKey(task.id),
                       task: task,
                       today: _today,
@@ -1384,6 +1555,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       onOpen: () => _open(task),
                       onMenu: () => _taskMenu(task),
                       onToggleCollapse: () => _toggleCollapse(task.id),
+                    ),
                     );
                   },
                   childCount: entries.length,
@@ -1397,7 +1569,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _add,
-        tooltip: 'New task',
+        tooltip: AppLocalizations.of(context).newTask,
         child: const Icon(Icons.add_rounded, size: 28),
       ),
       bottomNavigationBar: _BottomBar(view: _view, onSelect: _go),
@@ -1619,6 +1791,8 @@ class _TaskRowEntry {
 
 /// How far each level of subtasks is pushed in.
 const _indentStep = 28.0;
+
+enum _SwipeAction { complete, schedule }
 
 class _TaskRow extends StatelessWidget {
   const _TaskRow({
@@ -1865,7 +2039,77 @@ class _TaskRow extends StatelessWidget {
   }
 }
 
+class _SyncChip extends StatelessWidget {
+  const _SyncChip({required this.state, required this.onTap});
+
+  final AppState state;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: state,
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final (label, color) = switch (state) {
+          _ when state.e2eeLocked.value => ('Locked', scheme.error),
+          _ when state.syncError != null => (
+              state.pending > 0 ? 'Offline · ${state.pending} waiting' : 'Offline',
+              scheme.error,
+            ),
+          _ when state.rejectedCount > 0 => ('${state.rejectedCount} rejected', scheme.error),
+          _ when state.pending > 0 => ('${state.pending} waiting', scheme.tertiary),
+          _ when state.lastSync == null => ('Syncing…', scheme.onSurfaceVariant),
+          _ => ('Synced ${_relative(state.lastSync!)}', scheme.primary),
+        };
+        return Semantics(
+          button: true,
+          label: 'Sync status: $label',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: onTap,
+            child: Container(
+              height: 32,
+              margin: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              constraints: const BoxConstraints(maxWidth: 150),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  static String _relative(DateTime when) {
+    final delta = DateTime.now().difference(when);
+    if (delta.inSeconds < 45) return 'now';
+    if (delta.inMinutes < 60) return '${delta.inMinutes}m';
+    if (delta.inHours < 24) return '${delta.inHours}h';
+    return '${delta.inDays}d';
+  }
+}
+
 const _sidebarRowPadding = EdgeInsets.symmetric(horizontal: 16);
+
 
 /// The sidebar: the workspace at the top (tap to switch), then the destinations
 /// the bottom bar has no room for, then this workspace's projects.
@@ -2141,10 +2385,11 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    const items = [
-      (TaskView.inbox, Icons.inbox_outlined, Icons.inbox, 'Inbox'),
-      (TaskView.today, Icons.wb_sunny_outlined, Icons.wb_sunny, 'Today'),
-      (TaskView.upcoming, Icons.date_range_outlined, Icons.date_range, 'Upcoming'),
+    final l10n = AppLocalizations.of(context);
+    final items = [
+      (TaskView.inbox, Icons.inbox_outlined, Icons.inbox, l10n.navInbox),
+      (TaskView.today, Icons.wb_sunny_outlined, Icons.wb_sunny, l10n.navToday),
+      (TaskView.upcoming, Icons.date_range_outlined, Icons.date_range, l10n.navUpcoming),
       (TaskView.search, Icons.search_outlined, Icons.search, 'Search'),
     ];
 

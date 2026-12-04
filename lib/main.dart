@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'l10n/app_localizations.dart';
 
 import 'package:home_widget/home_widget.dart';
 
@@ -149,13 +150,18 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
             themeMode: themes.mode,
             theme: themes.light,
             darkTheme: themes.dark,
-            // The appearance slider multiplies the phone's own text scale rather than
-            // replacing it, so accessibility settings still apply.
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            // Compose the appearance slider with the platform's scaler instead of
+            // flattening Android 14's non-linear curve to one number.
             builder: (context, child) {
-              final system = MediaQuery.textScalerOf(context).scale(1);
+              final system = MediaQuery.textScalerOf(context);
               return MediaQuery(
                 data: MediaQuery.of(context).copyWith(
-                  textScaler: TextScaler.linear(system * _state.textScale),
+                  textScaler: system.clamp(
+                    minScaleFactor: 0.8 * _state.textScale,
+                    maxScaleFactor: 1.4 * _state.textScale,
+                  ),
                 ),
                 child: child ?? const SizedBox.shrink(),
               );

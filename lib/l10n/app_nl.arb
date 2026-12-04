@@ -1,0 +1,20 @@
+{
+  "@@locale": "nl",
+  "appTitle": "Odot",
+  "navToday": "Vandaag",
+  "navInbox": "Inbox",
+  "navUpcoming": "Binnenkort",
+  "navProjects": "Projecten",
+  "newTask": "Nieuwe taak",
+  "settings": "Instellingen",
+  "undo": "Ongedaan maken",
+  "complete": "Voltooien",
+  "scheduledTomorrow": "Morgen",
+  "syncOffline": "Offline",
+  "syncSynced": "Gesynchroniseerd",
+  "syncPending": "{count} wachtend",
+  "syncRejected": "{count} geweigerd",
+  "reminderBatteryWarning": "Herinneringen kunnen te laat zijn: batterij-optimalisatie staat aan",
+  "backupNow": "Nu back-uppen",
+  "restoreBackup": "Back-up herstellen"
+}

@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'dart:io';
 
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
@@ -14,6 +18,8 @@ import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../auth/mfa_service.dart';
 import '../data/repo.dart';
+import '../data/local_backup.dart';
+import '../../l10n/app_localizations.dart';
 import 'admin_view.dart';
 import 'connect_screen.dart';
 import 'sign_out_dialog.dart';
@@ -94,7 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         appBar: AppBar(
           // Bigger than the tab labels below it, which it read as smaller than.
           title: Text(
-            'Settings',
+            AppLocalizations.of(context).settings,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
           ),
           bottom: isAdmin
@@ -292,6 +298,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _Section(
                   title: 'Your data',
                   children: [
+                    _LocalBackupCard(state: widget.state),
                     ListTile(
                       dense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 16),
@@ -621,6 +628,112 @@ class _AboutCard extends StatelessWidget {
 /// Reminders, made visible: whether they may fire, whether they are armed, and ways
 /// to prove it from a plain notification up to a real task that fires while the
 /// phone is locked.
+class _LocalBackupCard extends StatefulWidget {
+  const _LocalBackupCard({required this.state});
+
+  final AppState state;
+
+  @override
+  State<_LocalBackupCard> createState() => _LocalBackupCardState();
+}
+
+class _LocalBackupCardState extends State<_LocalBackupCard> {
+  bool _busy = false;
+
+  Future<void> _backup() async {
+    final db = widget.state.repo?.db;
+    if (db == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final file = await const LocalBackup().create(db);
+      await SharePlus.instance.share(ShareParams(
+        files: [XFile(file.path, mimeType: 'application/json')],
+        subject: 'Odot local backup',
+        text: 'Keep this file somewhere safe. It is not encrypted by Odot.',
+      ));
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('backup.last', DateTime.now().millisecondsSinceEpoch);
+      if (mounted) _say('Backup created. Store it somewhere safe.');
+    } on Object catch (e) {
+      if (mounted) _say('Backup failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _restore() async {
+    final db = widget.state.repo?.db;
+    if (db == null || _busy) return;
+    final picked = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['json'],
+    );
+    if (picked == null || !mounted) return;
+    final bytes = picked.path == null ? null : await File(picked.path!).readAsBytes();
+    if (bytes == null || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Restore this backup?'),
+        content: const Text('Everything currently on this device will be replaced by the backup.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Restore')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final count = await const LocalBackup().restore(db, bytes);
+      await widget.state.afterDataChanged();
+      if (mounted) _say('Restored $count fields from the backup.');
+    } on Object catch (e) {
+      if (mounted) _say('Restore failed: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _say(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final local = widget.state.isLocalOnly;
+    return Column(
+      children: [
+        ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          leading: const Icon(Icons.backup_rounded, size: 20),
+          title: Text(local ? 'Back up local data' : 'Back up this device',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+          subtitle: Text(local
+              ? 'No server copy exists. Keep this file somewhere safe.'
+              : 'A local JSON copy, separate from the server export'),
+          trailing: _busy
+              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.chevron_right_rounded, size: 18),
+          onTap: _busy ? null : _backup,
+        ),
+        ListTile(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+          leading: const Icon(Icons.restore_rounded, size: 20),
+          title: Text('Restore from backup',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+          subtitle: const Text('Replaces the local replica with a backup file'),
+          onTap: _busy ? null : _restore,
+        ),
+      ],
+    );
+  }
+}
+
 class _NotificationsCard extends StatefulWidget {
   const _NotificationsCard({required this.state});
 
@@ -641,6 +754,7 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
   String _time = '09:00';
   String _maker = '';
   int _armed = 0;
+  Set<int> _priorities = {0, 1, 2, 3, 4};
   bool _showDiagnostics = false;
 
   @override
@@ -672,6 +786,7 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
     final enabled = await service.remindersEnabled();
     final alarmClock = await service.alarmClockMode();
     final time = await service.reminderTime();
+    final priorities = await service.reminderPriorities();
     final maker = await SystemBridge.manufacturer();
     final channel = await service.reminderChannel();
     if (!mounted) return;
@@ -686,6 +801,7 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
       _time = time;
       _maker = maker;
       _armed = armed;
+      _priorities = priorities;
     });
   }
 
@@ -706,6 +822,57 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
     }
     await _refresh(rearm: true);
   }
+
+  Future<void> _pickPriorities() async {
+    final chosen = await showDialog<Set<int>>(
+      context: context,
+      builder: (context) {
+        final selected = {..._priorities};
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Remind for priorities'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final priority in [1, 2, 3, 4, 0])
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: selected.contains(priority),
+                    title: Text(_priorityName(priority)),
+                    onChanged: (value) => setDialogState(() {
+                      if (value == true) {
+                        selected.add(priority);
+                      } else {
+                        selected.remove(priority);
+                      }
+                    }),
+                  ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+              FilledButton(
+                onPressed: selected.isEmpty ? null : () => Navigator.of(context).pop(selected),
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (chosen == null || !mounted) return;
+    await ReminderService.instance.setReminderPriorities(chosen);
+    await _refresh(rearm: true);
+  }
+
+  static String _priorityName(int priority) => switch (priority) {
+        1 => 'Highest',
+        2 => 'High',
+        3 => 'Medium',
+        4 => 'Low',
+        _ => 'No priority',
+      };
 
   Future<void> _pickTime() async {
     final parts = _time.split(':');
@@ -747,7 +914,7 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
 
     const divider = Divider(height: 1, indent: 16, endIndent: 16);
     final repo = widget.state.repo;
-    final next = service.lastPlan.take(3).toList();
+    final next = service.lastPlan.toList();
     final xiaomiFamily = _maker.contains('xiaomi') || _maker.contains('redmi') || _maker.contains('poco');
     final now = DateTime.now();
     final today = '${now.year.toString().padLeft(4, '0')}-'
@@ -837,6 +1004,17 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
         ),
         divider,
         status(Icons.schedule_rounded, 'Time for tasks without one', _time, onTap: _pickTime),
+        divider,
+        status(
+          Icons.flag_outlined,
+          'Remind for priorities',
+          _priorities.length >= 5
+              ? 'All priorities'
+              : _priorities.isEmpty
+                  ? 'None'
+                  : ([for (final p in _priorities.toList()..sort()) _priorityName(p)]).join(', '),
+          onTap: _pickPriorities,
+        ),
         divider,
         status(Icons.notifications_active_outlined, 'Armed reminders', '$_armed'),
         if (next.isNotEmpty) ...[

@@ -488,6 +488,31 @@ class OtdaDb {
     });
   }
 
+  /// Replaces the entire local replica with an explicit local backup. The caller
+  /// confirms the destructive step first.
+  Future<void> restoreSnapshot(List<Map<String, Object?>> rows) async {
+    await _db.transaction((txn) async {
+      await txn.delete('fields');
+      await txn.delete('outbox');
+      await txn.delete('quarantine');
+      await txn.delete('rejected');
+      final batch = txn.batch();
+      for (final row in rows) {
+        batch.insert('fields', {
+          'entity': row['entity'],
+          'entity_id': row['entity_id'],
+          'field': row['field'],
+          'value': row['value'],
+          'ts': row['ts'],
+          'device': row['device'],
+        });
+      }
+      await batch.commit(noResult: true);
+    });
+    _invalidateEntities();
+    onWrite?.call();
+  }
+
   Future<void> dropOutbox(Iterable<String> ids) async {
     if (ids.isEmpty) return;
     final batch = _db.batch();

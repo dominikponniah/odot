@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/api_client.dart';
 import '../api/cookie_jar.dart';
 import '../data/clock.dart';
+import '../security/app_lock.dart';
 import '../data/db.dart';
 import '../data/models.dart';
 import '../data/recurrence.dart' show isRecurring;
@@ -59,6 +60,7 @@ class ReminderService {
   static const _timePref = 'notif.default_time';
   static const _askedPref = 'notif.asked.v2';
   static const _alarmClockPref = 'notif.alarm_clock';
+  static const _priorityPref = 'notif.priorities';
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
@@ -224,6 +226,21 @@ class ReminderService {
     _scheduledSignature.clear();
   }
 
+  /// Priorities 0–4 that may produce reminders; empty is treated as all.
+  Future<Set<int>> reminderPriorities() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.reload();
+    final raw = prefs.getString(_priorityPref) ?? '';
+    final values = raw.split(',').map(int.tryParse).whereType<int>().where((v) => v >= 0 && v <= 4).toSet();
+    return values.isEmpty ? {0, 1, 2, 3, 4} : values;
+  }
+
+  Future<void> setReminderPriorities(Set<int> values) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_priorityPref, values.join(','));
+    _scheduledSignature.clear();
+  }
+
   // ---- permissions -----------------------------------------------------
 
   /// Whether Android will show this app's notifications at all.
@@ -304,6 +321,16 @@ class ReminderService {
       final enabled = prefs.getBool(_enabledPref) ?? true;
       final defaultTime = prefs.getString(_timePref) ?? defaultReminderTime;
       final alarmClock = prefs.getBool(_alarmClockPref) ?? true;
+      final priorityRaw = prefs.getString(_priorityPref) ?? '';
+      final priorities = priorityRaw
+          .split(',')
+          .map(int.tryParse)
+          .whereType<int>()
+          .where((v) => v >= 0 && v <= 4)
+          .toSet();
+      final plannedTasks = priorities.isEmpty
+          ? tasks
+          : [for (final task in tasks) if (priorities.contains(task.priority)) task];
       await _clearFinishedFromShade(tasks);
       final pending = await _plugin.pendingNotificationRequests();
       await DebugLog.add(
@@ -320,7 +347,7 @@ class ReminderService {
         return;
       }
       final plan = planReminders(
-        tasks,
+        plannedTasks,
         now: DateTime.now(),
         zone: tz.local,
         defaultTime: defaultTime,
@@ -1008,6 +1035,8 @@ Future<void> handleWidgetUri(Uri? uri) async {
     case 'complete':
     case 'refresh':
       await onWidgetAction(uri);
+    case 'lock':
+      AppLock.instance.lockNow();
     default:
       // upcoming: the app already opens on it.
       break;

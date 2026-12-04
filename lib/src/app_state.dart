@@ -67,6 +67,7 @@ class AppState extends ChangeNotifier {
   int _quarantineCount = 0;
   String _rejectionReason = '';
   int get rejectedCount => _rejectedCount;
+  String? get latestRejectedReason => _rejectionReason.isEmpty ? null : _rejectionReason;
   int get quarantineCount => _quarantineCount;
   String get rejectionReason => _rejectionReason;
 

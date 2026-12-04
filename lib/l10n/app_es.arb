@@ -1,0 +1,20 @@
+{
+  "@@locale": "es",
+  "appTitle": "Odot",
+  "navToday": "Hoy",
+  "navInbox": "Bandeja",
+  "navUpcoming": "Próximas",
+  "navProjects": "Proyectos",
+  "newTask": "Nueva tarea",
+  "settings": "Ajustes",
+  "undo": "Deshacer",
+  "complete": "Completar",
+  "scheduledTomorrow": "Mañana",
+  "syncOffline": "Sin conexión",
+  "syncSynced": "Sincronizado",
+  "syncPending": "{count} pendientes",
+  "syncRejected": "{count} rechazados",
+  "reminderBatteryWarning": "Los recordatorios pueden llegar tarde: la optimización de batería está activa",
+  "backupNow": "Copiar ahora",
+  "restoreBackup": "Restaurar copia"
+}

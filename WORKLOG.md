@@ -1,5 +1,25 @@
 # Work log
 
+## 2026-12-04 15:10 — Section E: UX and quality of life
+
+**Goal:** Implement audit items 38–45, then ship v1.7.4 through GitHub.
+
+**Decisions/implementation:**
+- **Swipe:** task rows are dismissible horizontally — right completes with haptic feedback and Undo; left moves to tomorrow with Undo. The existing long-press menu still handles delete.
+- **Accessibility:** completion circles announce priority; tap targets are 48dp; appearance text scaling now composes with the platform scaler via `TextScaler.clamp` instead of flattening it.
+- **Localisation:** added `gen-l10n` infrastructure with ARB files for the parser's seven languages (en/de/es/fr/it/nl/pt), Material delegates, and localised bottom navigation, FAB and Settings title.
+- **Sync chip:** compact AppBar chip (Offline / waiting / rejected / synced) opens a detail sheet with pending, last sync, rejected reason, quarantine count and Retry now.
+- **Reminders:** visible battery-optimisation/battery-settings link already existed; added a per-priority reminder filter and the full armed-reminder list.
+- **Backup:** local JSON backup/restore in Settings, including attachment bytes; a Home nudge when a local-only account has no backup in 30 days.
+- **Lock:** FLAG_SECURE/lock delay from Section B, plus an Android app shortcut that opens `odot://lock` and locks immediately.
+- **Home details:** `super.initState()` is first; the sync chip shows the locked state.
+
+**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**. Generated l10n files and `l10n.yaml` are committed.
+
+**Release:** Section E commit/tag `v1.7.4`; pending GitHub build.
+
+---
+
 ## 2026-12-04 14:40 — Section D: performance
 
 **Goal:** Implement audit items 31–37, then ship v1.7.3 through GitHub.

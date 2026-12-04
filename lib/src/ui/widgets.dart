@@ -27,15 +27,22 @@ class TaskCheck extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = priorityColor(priority, scheme);
+    final priorityLabel = switch (priority) {
+      1 => 'highest priority',
+      2 => 'high priority',
+      3 => 'medium priority',
+      4 => 'low priority',
+      _ => 'no priority',
+    };
     return Semantics(
       button: true,
       checked: done,
-      label: done ? 'Mark not done' : 'Mark done',
+      label: '${done ? 'Mark not done' : 'Mark done'}, $priorityLabel',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onChanged,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(12),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOut,

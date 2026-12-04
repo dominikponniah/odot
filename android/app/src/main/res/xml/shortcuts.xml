@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="lock"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="Lock now"
+        android:shortcutLongLabel="Lock Odot now">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="odot://lock"
+            android:targetPackage="com.dw.otda"
+            android:targetClass="com.dw.otda.MainActivity" />
+    </shortcut>
+</shortcuts>
