@@ -4,8 +4,8 @@
         android:shortcutId="lock"
         android:enabled="true"
         android:icon="@mipmap/ic_launcher"
-        android:shortcutShortLabel="Lock now"
-        android:shortcutLongLabel="Lock Odot now">
+        android:shortcutShortLabel="@string/lock_now"
+        android:shortcutLongLabel="@string/lock_odot_now">
         <intent
             android:action="android.intent.action.VIEW"
             android:data="odot://lock"

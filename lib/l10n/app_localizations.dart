@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -14,7 +15,6 @@ import 'app_localizations_nl.dart';
 import 'app_localizations_pt.dart';
 
 // ignore_for_file: type=lint
-// ignore_for_file: deprecated_member_use
 
 /// Callers can lookup localized strings with an instance of AppLocalizations
 /// returned by `AppLocalizations.of(context)`.
