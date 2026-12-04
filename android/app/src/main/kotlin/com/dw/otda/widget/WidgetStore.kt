@@ -238,7 +238,7 @@ internal fun toggleTask(context: Context, taskId: String, day: String?, sid: Str
     // commit() is durable but must not run on the main thread: a slow flash can
     // otherwise ANR the widget tap. Queue on a worker, then redraw on the main
     // thread once the tap is on disk.
-    Thread {
+    Thread({
         enqueuePendingOp(context, taskId, day, sid, occ, done)
         val uri = Uri.parse("otda://complete").buildUpon().appendQueryParameter("id", taskId).apply {
             if (!day.isNullOrBlank()) appendQueryParameter("day", day)
