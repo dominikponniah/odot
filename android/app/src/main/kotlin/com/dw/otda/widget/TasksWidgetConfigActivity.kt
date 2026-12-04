@@ -61,7 +61,7 @@ class TasksWidgetConfigActivity : Activity() {
             runCatching {
                 HomeWidgetBackgroundIntent.getBroadcast(
                     this,
-                    android.net.Uri.parse("otda://refresh"),
+                    android.net.Uri.parse("odot://refresh"),
                 ).send()
             }
             setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as hashlib;
 import 'package:pointycastle/export.dart';
 
 /// The end-to-end encryption primitives, matching the server's spec and the shared
@@ -173,10 +174,7 @@ String encryptValueV2({
 bool isEnvelope(Object? value) => value is String && value.startsWith('enc:');
 
 /// The digest the server records for an attachment's stored bytes.
-String sha256Hex(Uint8List bytes) {
-  final digest = SHA256Digest().process(bytes);
-  return digest.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-}
+String sha256Hex(Uint8List bytes) => hashlib.sha256.convert(bytes).toString();
 
 // ---- attachment files (OTAT1) ---------------------------------------------
 

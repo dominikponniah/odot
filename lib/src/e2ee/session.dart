@@ -220,9 +220,9 @@ class E2eeSession {
     return true;
   }
 
-  Future<Uint8List> _offUiIsolate(Uint8List Function() work) async {
+  Future<T> _offUiIsolate<T>(T Function() work) async {
     try {
-      return await Isolate.run(work);
+      return await Isolate.run<T>(work);
     } on Object {
       // A platform without isolates (or a send that cannot be copied): derive here.
       return work();
@@ -326,38 +326,40 @@ class E2eeSession {
     var opened = 0;
     var total = 0;
     final rows = await db.allFields();
-    progress.value = 0;
-    for (var index = 0; index < rows.length; index++) {
-      if (index % 25 == 0) progress.value = rows.isEmpty ? 1 : index / rows.length;
-      final row = rows[index];
+    final targets = <Map<String, Object?>>[];
+    for (final row in rows) {
       final entity = row['entity']?.toString() ?? '';
-      final entityId = row['entity_id']?.toString() ?? '';
       final field = row['field']?.toString() ?? '';
       if (!isContentField(entity, field)) continue;
       final raw = row['value']?.toString() ?? '';
-      Object? value;
       try {
-        value = jsonDecode(raw);
+        final value = jsonDecode(raw);
+        if (value is String && isEnvelope(value)) {
+          total++;
+          targets.add(row);
+        }
       } on Object {
-        continue;
+        // A corrupt local value is not a ciphertext; leave it alone.
       }
-      if (value is! String || !isEnvelope(value)) continue;
-      total++;
-      try {
-        final plain = decryptValue(
-          key: key,
-          entity: entity,
-          entityId: entityId,
-          field: field,
-          value: value,
-          ts: (row['ts'] as num?)?.toInt(),
+    }
+    progress.value = 0;
+    // PBKDF2 already runs off the UI isolate; the GCM pass over every stored
+    // field must too, or unlocking a large account stutters the progress sheet.
+    const chunk = 250;
+    for (var start = 0; start < targets.length; start += chunk) {
+      final end = (start + chunk).clamp(0, targets.length);
+      final part = targets.sublist(start, end);
+      final plain = await _offUiIsolate(() => _decryptReplicaRows(key, part));
+      for (final row in plain) {
+        await db.setLocalValue(
+          row['entity'] as String,
+          row['entity_id'] as String,
+          row['field'] as String,
+          row['plain'],
         );
-        await db.setLocalValue(entity, entityId, field, plain);
         opened++;
-      } on E2eeError {
-        // "[Cannot decrypt]" is a display problem, not a reason to stop the rest.
-        continue;
       }
+      progress.value = targets.isEmpty ? 1 : end / targets.length;
     }
     progress.value = null;
     e2eeLog('local replica: opened $opened of $total ciphertext field(s) in ${rows.length} rows');
@@ -383,4 +385,39 @@ class E2eeSession {
     if (identical(value, op['value'])) return op;
     return {...op, 'value': value};
   }
+}
+
+/// Runs in a worker isolate. Only successfully opened fields come back; a bad
+/// ciphertext is a display problem and must not abort the rest.
+List<Map<String, Object?>> _decryptReplicaRows(Uint8List key, List<Map<String, Object?>> rows) {
+  final out = <Map<String, Object?>>[];
+  for (final row in rows) {
+    final entity = row['entity']?.toString() ?? '';
+    final entityId = row['entity_id']?.toString() ?? '';
+    final field = row['field']?.toString() ?? '';
+    final raw = row['value']?.toString() ?? '';
+    try {
+      final value = jsonDecode(raw);
+      if (value is! String || !isEnvelope(value)) continue;
+      final plain = decryptValue(
+        key: key,
+        entity: entity,
+        entityId: entityId,
+        field: field,
+        value: value,
+        ts: (row['ts'] as num?)?.toInt(),
+      );
+      out.add({
+        'entity': entity,
+        'entity_id': entityId,
+        'field': field,
+        'plain': plain,
+      });
+    } on E2eeError {
+      // Leave the row as-is; the UI will show [Cannot decrypt].
+    } on Object {
+      // A corrupt local row is not a reason to stop the pass.
+    }
+  }
+  return out;
 }

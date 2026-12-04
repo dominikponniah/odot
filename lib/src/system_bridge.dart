@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
-/// The Android side of things Dart cannot reach on its own: `otda://` links from the
+/// The Android side of things Dart cannot reach on its own: `odot://` links from the
 /// widget and notifications, and the system screens a reminder depends on.
 ///
 /// Every call swallows a missing platform (tests, iOS, desktop) and answers with a
@@ -91,7 +91,7 @@ class SystemBridge {
     }
   }
 
-  /// The `otda://` action the CompleteActivity was started with.
+  /// The `odot://` action the CompleteActivity was started with.
   static Future<String?> completeUri() async {
     try {
       return await _complete.invokeMethod<String>('uri');

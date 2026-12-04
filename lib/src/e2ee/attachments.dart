@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
@@ -51,6 +52,10 @@ class AttachmentService {
 
   OtdaDb get db => repo.db;
 
+  /// A file is held in memory for its digest/envelope; refusing oversized files
+  /// keeps a low-memory phone from being killed by one attachment.
+  static const maxFileBytes = 64 * 1024 * 1024;
+
   Future<Directory> _attachmentsDir() async {
     final base = await (directoryOverride ?? getApplicationSupportDirectory)();
     final dir = Directory(p.join(base.path, 'attachments'));
@@ -70,14 +75,18 @@ class AttachmentService {
     required String mime,
     required Uint8List bytes,
   }) async {
+    if (bytes.length > maxFileBytes) {
+      throw const AttachmentError('too_large', 'Files larger than 64 MB are not supported.');
+    }
     final personal = await (await E2eeScope.load(db)).personal('task', taskId);
     final encrypt = session.enabled && personal;
     if (encrypt && !session.unlocked) {
       throw const AttachmentError('locked', 'Unlock encryption on this device before adding a file.');
     }
     final id = Repo.newId();
+    final key = session.accountKey;
     final stored = encrypt
-        ? encryptFileBytes(key: session.accountKey!, attachmentId: id, plaintext: bytes)
+        ? await Isolate.run(() => encryptFileBytes(key: key!, attachmentId: id, plaintext: bytes))
         : bytes;
     if (encrypt && stored.length > bytes.length) {
       // The envelope only adds 16 bytes per MiB; the check is here because the
@@ -157,15 +166,15 @@ class AttachmentService {
       '/api/v1/attachments/${Uri.encodeComponent(attachment.fileKey)}/content',
       timeout: const Duration(minutes: 3),
     );
+    if (stored.length > maxFileBytes + (2 * 1024 * 1024)) {
+      throw const AttachmentError('too_large', 'This file is too large to open safely.');
+    }
     if (attachment.sha256.isNotEmpty && sha256Hex(stored) != attachment.sha256) {
       throw const AttachmentError('check_failed', 'The downloaded file failed its check; nothing was opened.');
     }
+    final key = session.accountKey;
     final bytes = attachment.encrypted
-        ? decryptFileBytes(
-            key: session.accountKey!,
-            attachmentId: attachment.fileKey,
-            envelope: stored,
-          )
+        ? await Isolate.run(() => decryptFileBytes(key: key!, attachmentId: attachment.fileKey, envelope: stored))
         : stored;
     return OpenedAttachment(bytes, attachment.name, attachment.mime);
   }
@@ -199,12 +208,13 @@ class AttachmentService {
     onProgress?.call(0, pending.length);
     for (var index = 0; index < pending.length; index++) {
       final old = pending[index];
+      final key = session.accountKey;
       Uint8List plain;
       final local = await _storedFile(old.fileKey);
       if (await local.exists()) {
         final stored = await local.readAsBytes();
         plain = old.encrypted
-            ? decryptFileBytes(key: session.accountKey!, attachmentId: old.fileKey, envelope: stored)
+            ? await Isolate.run(() => decryptFileBytes(key: key!, attachmentId: old.fileKey, envelope: stored))
             : stored;
       } else {
         if (old.uploadedAt == null) {
@@ -213,7 +223,9 @@ class AttachmentService {
         plain = (await open(old)).bytes;
       }
       final id = Repo.newId();
-      final stored = encrypt ? encryptFileBytes(key: session.accountKey!, attachmentId: id, plaintext: plain) : plain;
+      final stored = encrypt
+          ? await Isolate.run(() => encryptFileBytes(key: key!, attachmentId: id, plaintext: plain))
+          : plain;
       await (await _storedFile(id)).writeAsBytes(stored, flush: true);
       await repo.createEntity('attachment', id, {
         'task_id': old.taskId,

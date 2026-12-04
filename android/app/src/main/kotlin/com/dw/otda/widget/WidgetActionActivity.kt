@@ -52,7 +52,7 @@ class WidgetActionActivity : Activity() {
                     )
                 }.isSuccess
                 if (!started) {
-                    val link = Uri.parse("otda://task/${Uri.encode(id)}").let {
+                    val link = Uri.parse("odot://task/${Uri.encode(id)}").let {
                         if (day == null) it else it.buildUpon().appendQueryParameter("day", day).build()
                     }
                     runCatching { startActivity(WidgetIntents.deepLink(this, link)) }

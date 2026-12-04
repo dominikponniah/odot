@@ -75,7 +75,7 @@ class TaskSheetActivity : FlutterActivity() {
 
     private fun openInApp(id: String): Boolean = try {
         startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse("otda://task/${Uri.encode(id)}"), this, MainActivity::class.java)
+            Intent(Intent.ACTION_VIEW, Uri.parse("odot://task/${Uri.encode(id)}"), this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )
         true

@@ -996,7 +996,7 @@ Future<void> pushWidgets(List<Task> tasks, List<Project> projects,
 /// Routes a link from the widget or a notification. Called with the launching
 /// link at start-up and with every later tap while the app is running.
 Future<void> handleWidgetUri(Uri? uri) async {
-  if (uri == null || uri.scheme != 'otda') return;
+  if (uri == null || uri.scheme != 'odot') return;
   await DebugLog.add('link: $uri', source: ReminderService._source);
   switch (uri.host) {
     case 'task':
@@ -1019,7 +1019,7 @@ Future<void> handleWidgetUri(Uri? uri) async {
 /// validate the URI rather than trusting any app that can broadcast to it.
 @pragma('vm:entry-point')
 Future<void> onWidgetAction(Uri? uri) async {
-  if (uri == null || uri.scheme != 'otda') return;
+  if (uri == null || uri.scheme != 'odot') return;
   if (uri.host != 'complete' && uri.host != 'refresh') return;
   if (uri.pathSegments.isNotEmpty) return;
   WidgetsFlutterBinding.ensureInitialized();

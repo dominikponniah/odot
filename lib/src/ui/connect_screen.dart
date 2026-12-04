@@ -351,7 +351,30 @@ class _ConnectScreenState extends State<ConnectScreen> {
       ];
     }
 
+    final theme = Theme.of(context);
     return [
+      if (_origin?.scheme == 'http')
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.errorContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.warning_amber_rounded, size: 18, color: theme.colorScheme.onErrorContainer),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Not encrypted: this server uses plain HTTP. Use it only on a trusted local network.',
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
+              ),
+            ],
+          ),
+        ),
       SegmentedButton<bool>(
         segments: const [
           ButtonSegment(value: false, label: Text('Password'), icon: Icon(Icons.password)),

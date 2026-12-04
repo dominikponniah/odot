@@ -92,7 +92,7 @@ class TasksWidgetReceiver : AppWidgetProvider() {
             Intent.ACTION_BOOT_COMPLETED -> {
                 updateWidgets(context)
                 // A new day changes what "Today" means; the app rebuilds the snapshots.
-                sendToDart(context, Uri.parse("otda://refresh"))
+                sendToDart(context, Uri.parse("odot://refresh"))
             }
             else -> super.onReceive(context, intent)
         }
@@ -102,7 +102,7 @@ class TasksWidgetReceiver : AppWidgetProvider() {
     private fun refresh(context: Context) {
         markRefreshing(context)
         updateWidgets(context)
-        sendToDart(context, Uri.parse("otda://refresh"))
+        sendToDart(context, Uri.parse("odot://refresh"))
         // The app redraws when it is done. If it never answers, do not leave the state up.
         val pending = goAsync()
         Handler(Looper.getMainLooper()).postDelayed({
@@ -154,7 +154,7 @@ internal object WidgetRenderer {
                 .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                 // The theme is part of the identity: a different one is a different adapter, so the
                 // launcher drops the old layouts instead of mixing the two.
-                .setData(Uri.parse("otda-widget://list/$appWidgetId/${style.theme}"))
+                .setData(Uri.parse("odot-widget://list/$appWidgetId/${style.theme}"))
             views.setRemoteAdapter(R.id.list, adapter)
             views.setEmptyView(R.id.list, R.id.empty)
             views.setTextViewTextSize(R.id.empty_text, TypedValue.COMPLEX_UNIT_SP, style.sp(16))
@@ -176,35 +176,35 @@ internal object WidgetRenderer {
     /** One template for every row: the tap activity reads what each row's fill-in says to do. */
     private fun rowTemplate(context: Context, appWidgetId: Int): PendingIntent {
         val intent = Intent(context, WidgetActionActivity::class.java)
-            .setData(Uri.parse("otda-widget://row/$appWidgetId"))
+            .setData(Uri.parse("odot-widget://row/$appWidgetId"))
         return PendingIntent.getActivity(context, appWidgetId * 10, intent, WidgetIntents.flags(mutable = true))
     }
 
     private fun refreshIntent(context: Context, appWidgetId: Int): PendingIntent {
         val intent = Intent(context, TasksWidgetReceiver::class.java)
             .setAction(WidgetIntents.ACTION_REFRESH)
-            .setData(Uri.parse("otda-widget://refresh/$appWidgetId"))
+            .setData(Uri.parse("odot-widget://refresh/$appWidgetId"))
         return PendingIntent.getBroadcast(context, appWidgetId * 10 + 4, intent, WidgetIntents.flags(mutable = false))
     }
 
     private fun configure(context: Context, appWidgetId: Int): PendingIntent {
         val intent = Intent(context, TasksWidgetConfigActivity::class.java)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-            .setData(Uri.parse("otda-widget://config/$appWidgetId"))
+            .setData(Uri.parse("odot-widget://config/$appWidgetId"))
         return PendingIntent.getActivity(context, appWidgetId * 10 + 5, intent, WidgetIntents.flags(mutable = false))
     }
 
     /** The popup composer over the current app; `project` pre-selects the widget's project. */
     private fun quickAdd(context: Context, appWidgetId: Int, projectId: String?): PendingIntent {
         val intent = Intent(context, QuickAddActivity::class.java)
-            .setData(Uri.parse("otda-widget://add/$appWidgetId"))
+            .setData(Uri.parse("odot-widget://add/$appWidgetId"))
         if (!projectId.isNullOrBlank() && projectId != "all") intent.putExtra(QuickAddActivity.EXTRA_PROJECT, projectId)
         return PendingIntent.getActivity(context, appWidgetId * 10 + 6, intent, WidgetIntents.flags(mutable = false))
     }
 
-    /** A real otda:// link, so MainActivity hands it to Dart (which also refreshes the widget on start). */
+    /** A real odot:// link, so MainActivity hands it to Dart (which also refreshes the widget on start). */
     private fun openApp(context: Context, appWidgetId: Int, slot: Int): PendingIntent {
-        val intent = WidgetIntents.deepLink(context, Uri.parse("otda://upcoming"))
+        val intent = WidgetIntents.deepLink(context, Uri.parse("odot://upcoming"))
         return PendingIntent.getActivity(context, appWidgetId * 10 + 6 + slot, intent, WidgetIntents.flags(mutable = false))
     }
 }

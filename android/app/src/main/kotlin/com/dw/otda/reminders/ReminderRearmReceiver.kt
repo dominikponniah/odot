@@ -12,13 +12,13 @@ import es.antonborri.home_widget.HomeWidgetBackgroundIntent
  * Rebuilds the reminder plan once a day, even when the app has not been opened.
  * The plan itself only covers 14 days; this keeps that window rolling while the
  * app is idle. The background isolate does the actual repository read and
- * scheduling through the same `otda://refresh` path as the widget.
+ * scheduling through the same `odot://refresh` path as the widget.
  */
 class ReminderRearmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         ReminderRearmScheduler.schedule(context)
         runCatching {
-            HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("otda://refresh")).send()
+            HomeWidgetBackgroundIntent.getBroadcast(context, Uri.parse("odot://refresh")).send()
         }
     }
 }

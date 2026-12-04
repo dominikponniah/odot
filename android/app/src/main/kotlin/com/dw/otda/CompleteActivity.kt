@@ -69,7 +69,7 @@ class CompleteActivity : FlutterActivity() {
     companion object {
         const val CHANNEL = "com.dw.otda/complete"
 
-        /** The intent the widget's check mark starts, for an `otda://` action URI. */
+        /** The intent the widget's check mark starts, for an `odot://` action URI. */
         fun intent(context: Context, uri: Uri): Intent =
             Intent(context, CompleteActivity::class.java).apply {
                 data = uri

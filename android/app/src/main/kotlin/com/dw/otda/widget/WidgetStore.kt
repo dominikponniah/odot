@@ -52,7 +52,7 @@ internal fun requestSnapshot(context: Context, prefs: SharedPreferences) {
     val now = System.currentTimeMillis()
     if (now - prefs.getLong("snapshotRequestedAt", 0L) < 60_000L) return
     prefs.edit().putLong("snapshotRequestedAt", now).apply()
-    sendToDart(context, Uri.parse("otda://refresh"))
+    sendToDart(context, Uri.parse("odot://refresh"))
 }
 
 // ---- the look --------------------------------------------------------------------------------
@@ -240,7 +240,7 @@ internal fun toggleTask(context: Context, taskId: String, day: String?, sid: Str
     // thread once the tap is on disk.
     Thread({
         enqueuePendingOp(context, taskId, day, sid, occ, done)
-        val uri = Uri.parse("otda://complete").buildUpon().appendQueryParameter("id", taskId).apply {
+        val uri = Uri.parse("odot://complete").buildUpon().appendQueryParameter("id", taskId).apply {
             if (!day.isNullOrBlank()) appendQueryParameter("day", day)
             if (!done) appendQueryParameter("done", "0")
         }.build()
@@ -248,5 +248,5 @@ internal fun toggleTask(context: Context, taskId: String, day: String?, sid: Str
             updateWidgets(context)
             sendToDart(context, uri)
         }
-    }, "otda-widget-tap").start()
+    }, "odot-widget-tap").start()
 }

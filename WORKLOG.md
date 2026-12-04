@@ -1,5 +1,21 @@
 # Work log
 
+## 2026-12-04 14:05 — Section C: E2EE cost and transport hardening
+
+**Goal:** Implement audit items 28–30 (C1 skipped), and rename the deep-link scheme to `odot://`.
+
+**Decisions/implementation:**
+- Local replica decryption now runs in worker isolates in 250-row chunks; only successful plaintext rows return, DB writes/progress stay on the main isolate.
+- Attachment encrypt/decrypt runs in `Isolate.run` with a 64 MB cap (encrypted envelope allowance) and a size check on download; hashing uses `package:crypto` instead of a second PointyCastle SHA-256 path.
+- Cleartext HTTP remains accepted only for local/private hosts, now with a visible warning in the credential step and explicit `usesCleartextTraffic="true"`; public servers still require HTTPS.
+- Deep links, widget intents, notification/rearm links and manifest filters now use **`odot://`** / `odot-widget://`; package id/storage keys stay `com.dw.otda`.
+
+**Validation:** `dart analyze lib test` clean; attachment/file-crypto/e2ee-replica/crypto tests passed (22 tests). C1 untouched.
+
+**Release:** Section C commit/tag `v1.7.2`; pending GitHub build.
+
+---
+
 ## 2026-12-04 13:20 — Section B: reminders, widget and Android
 
 **Goal:** Implement audit items 16–26, then ship v1.7.1 through GitHub.

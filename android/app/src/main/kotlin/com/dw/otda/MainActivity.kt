@@ -14,7 +14,7 @@ import io.flutter.plugin.common.MethodChannel
 
 /**
  * Besides hosting Flutter, this carries two things Dart cannot do alone:
- *  - `otda://` links (widget rows, the widget's "+", notification taps) are handed to Dart over
+ *  - `odot://` links (widget rows, the widget's "+", notification taps) are handed to Dart over
  *    [CHANNEL], both for a cold start (`getInitialLink`) and while the app is running (`link`).
  *  - the system screens a reliable reminder depends on: notification, exact-alarm and battery
  *    settings, and the phone-maker "Autostart" page.
@@ -82,7 +82,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     private fun linkFrom(intent: Intent?): String? {
         val data = intent?.data ?: return null
-        return if (intent.action == Intent.ACTION_VIEW && data.scheme == "otda") data.toString() else null
+        return if (intent.action == Intent.ACTION_VIEW && data.scheme == "odot") data.toString() else null
     }
 
     private fun start(intent: Intent): Boolean =

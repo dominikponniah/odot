@@ -90,7 +90,7 @@ class ReminderSheetActivity : FlutterActivity() {
     }
 
     private fun openInApp(id: String, day: String?): Boolean {
-        val link = Uri.parse("otda://task/${Uri.encode(id)}").let {
+        val link = Uri.parse("odot://task/${Uri.encode(id)}").let {
             if (day.isNullOrBlank()) it else it.buildUpon().appendQueryParameter("day", day).build()
         }
         return try {

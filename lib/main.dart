@@ -75,7 +75,7 @@ class _OtdaAppState extends State<OtdaApp> with WidgetsBindingObserver {
     _state.restore();
     ReminderService.instance.init();
     HomeWidget.registerInteractivityCallback(onWidgetAction);
-    // otda:// links (widget rows, the widget's "+", a notification) arrive from
+    // odot:// links (widget rows, the widget's "+", a notification) arrive from
     // MainActivity: home_widget only reports its own launch action, which plain
     // deep-link intents do not use.
     SystemBridge.listen(handleWidgetUri);
