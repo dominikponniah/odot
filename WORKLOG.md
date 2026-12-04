@@ -14,9 +14,9 @@
 - **Widget error:** `afterDataChanged` records `widgetError`; Settings shows it.
 - **Naming:** `OdotDb`/`OdotApp`/`OdotPalette`, `odotLog`, `ODOT/` tags, `ic_stat_odot`, `odot-debug.log`, `com.dw.odot/*` channels. DB names, storage keys, device prefix, package id and widget provider class stay unchanged for compatibility.
 
-**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**; `audit_f_test.dart` covers typed preferences and `NoServerClient`.
+**Validation:** `dart analyze lib test` clean; full suite **715 passed, 1 skipped**; `audit_f_test.dart` covers typed preferences and `NoServerClient`. User-reported fixes folded in: completed-row right swipe reopens, completed rows reject the tomorrow swipe, armed reminders collapse behind a disclosure. CI `47314316251` and release `47314323330` succeeded.
 
-**Release:** Section F commit/tag `v1.7.5`; pending GitHub build.
+**Release:** [Odot v1.7.5](https://github.com/driftywinds/odot/releases/tag/v1.7.5); notes updated through the release-notes skill.
 
 ---
 
