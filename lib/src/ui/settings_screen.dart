@@ -1,31 +1,29 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-
-import '../security/app_lock.dart';
-import '../reminders/debug_log.dart';
-import '../reminders/service.dart';
-import '../system_bridge.dart';
-import '../widget/widget_settings.dart';
-
-import '../app_state.dart';
+import '../../l10n/app_localizations.dart';
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
+import '../app_state.dart';
 import '../auth/mfa_service.dart';
 import '../data/repo.dart';
-import 'settings/local_backup_card.dart';
-import '../../l10n/app_localizations.dart';
+import '../reminders/debug_log.dart';
+import '../reminders/service.dart';
+import '../security/app_lock.dart';
+import '../system_bridge.dart';
+import '../widget/widget_settings.dart';
 import 'admin_view.dart';
 import 'connect_screen.dart';
-import 'sign_out_dialog.dart';
 import 'encryption_settings.dart';
 import 'export_screen.dart';
 import 'format.dart';
 import 'reauth.dart';
+import 'settings/local_backup_card.dart';
 import 'settings_rows.dart';
-import 'trash_screen.dart';
+import 'sign_out_dialog.dart';
 import 'theme.dart';
+import 'trash_screen.dart';
 import 'widgets.dart';
 
 /// The account's settings: the synced preferences that follow the person to every
@@ -87,7 +85,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final account = widget.state.account;
     final server = widget.state.server;
 
-    final isAdmin = const {'owner', 'admin'}.contains(widget.state.account?.userRole);
+    final isAdmin = const {
+      'owner',
+      'admin',
+    }.contains(widget.state.account?.userRole);
     final client = widget.state.client;
 
     return DefaultTabController(
@@ -97,10 +98,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
           // Bigger than the tab labels below it, which it read as smaller than.
           title: Text(
             AppLocalizations.of(context).settings,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
           bottom: isAdmin
-              ? const TabBar(tabs: [Tab(text: 'You'), Tab(text: 'Server')])
+              ? const TabBar(
+                  tabs: [
+                    Tab(text: 'You'),
+                    Tab(text: 'Server'),
+                  ],
+                )
               : null,
         ),
         body: TabBarView(
@@ -108,323 +115,435 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _loading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-              children: [
-                if (widget.state.isLocalOnly)
-                  _Section(
-                    title: 'Offline account',
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     children: [
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                        leading: const Icon(Icons.cloud_off_rounded, size: 20),
-                        title: const Text('This device only'),
-                        subtitle: const Text('No server, no account, no sync. Everything stays in the local replica.'),
-                      ),
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                        leading: const Icon(Icons.login_rounded, size: 20),
-                        title: const Text('Sign in to sync'),
-                        subtitle: const Text('Connect a server and choose whether to merge or replace local data.'),
-                        onTap: () => _openSignIn(),
-                      ),
-                    ],
-                  )
-                else
-                  _Section(
-                  title: 'Account',
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                      child: Row(
-                        children: [
-                          AccountAvatar(state: widget.state, size: 44),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(account?.displayName ?? '', style: theme.textTheme.titleMedium),
-                                Text(
-                                  account?.userEmail ?? '',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
+                      if (widget.state.isLocalOnly)
+                        _Section(
+                          title: 'Offline account',
+                          children: [
+                            const ListTile(
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              leading: Icon(Icons.cloud_off_rounded, size: 20),
+                              title: Text('This device only'),
+                              subtitle: Text(
+                                'No server, no account, no sync. Everything stays in the local replica.',
+                              ),
+                            ),
+                            ListTile(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              leading: const Icon(
+                                Icons.login_rounded,
+                                size: 20,
+                              ),
+                              title: const Text('Sign in to sync'),
+                              subtitle: const Text(
+                                'Connect a server and choose whether to merge or replace local data.',
+                              ),
+                              onTap: () => _openSignIn(),
+                            ),
+                          ],
+                        )
+                      else
+                        _Section(
+                          title: 'Account',
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                16,
+                                16,
+                                16,
+                                12,
+                              ),
+                              child: Row(
+                                children: [
+                                  AccountAvatar(state: widget.state, size: 44),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          account?.displayName ?? '',
+                                          style: theme.textTheme.titleMedium,
+                                        ),
+                                        Text(
+                                          account?.userEmail ?? '',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: theme
+                                                    .colorScheme
+                                                    .onSurfaceVariant,
+                                              ),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                                ],
+                              ),
+                            ),
+                            SettingsRow(
+                              label: 'Email',
+                              value: account?.userEmail ?? '',
+                            ),
+                            SettingsRow(
+                              label: 'Role',
+                              value: account?.userRole ?? '',
+                            ),
+                            SettingsRow(
+                              label: 'Signed in with',
+                              value: account?.method.name == 'token'
+                                  ? 'API token'
+                                  : 'Password (session)',
+                            ),
+                            SettingsRow(
+                              label: 'Server',
+                              value: Uri.parse(account?.serverUrl ?? '').host,
+                            ),
+                            SettingsRow(
+                              label: 'Server version',
+                              value: server?.version ?? '',
+                            ),
+                          ],
+                        ),
+                      if (!widget.state.isLocalOnly)
+                        _Section(
+                          title: 'Two-factor authentication',
+                          children: [_TwoFactorCard(state: widget.state)],
+                        ),
+                      _Section(
+                        title: 'Dates and times',
+                        children: [
+                          SettingsChoiceRow(
+                            label: 'Week starts on',
+                            value: _value('week_start', 'system'),
+                            options: const {
+                              'system': 'Device',
+                              'mon': 'Monday',
+                              'sun': 'Sunday',
+                              'sat': 'Saturday',
+                            },
+                            onChanged: (value) => _set('week_start', value),
+                          ),
+                          SettingsChoiceRow(
+                            label: 'Date format',
+                            value: _value('date_format', 'system'),
+                            options: const {
+                              'system': 'Device',
+                              'day-month': 'Day first',
+                              'month-day': 'Month first',
+                              'iso': 'ISO (2026-11-18)',
+                            },
+                            onChanged: (value) => _set('date_format', value),
+                          ),
+                          SettingsChoiceRow(
+                            label: 'Time format',
+                            value: _value('time_format', 'system'),
+                            options: const {
+                              'system': 'Device',
+                              '12h': '12-hour',
+                              '24h': '24-hour',
+                            },
+                            onChanged: (value) => _set('time_format', value),
+                          ),
+                        ],
+                      ),
+                      _Section(
+                        title: 'Lists',
+                        children: [
+                          SettingsChoiceRow(
+                            label: 'Row layout',
+                            value: _value('row_layout', 'line'),
+                            options: const {
+                              'line': 'One line',
+                              'detailed': 'Detailed',
+                            },
+                            onChanged: (value) => _set('row_layout', value),
+                          ),
+                          SwitchListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                            ),
+                            title: const Text('Complete subtasks with parent'),
+                            subtitle: const Text(
+                              'Off keeps open subtasks in the completed task instead of ticking them',
+                            ),
+                            value:
+                                _prefs['complete_subtasks']?.toString() !=
+                                'keep',
+                            onChanged: (value) => _set(
+                              'complete_subtasks',
+                              value ? 'complete' : 'keep',
+                            ),
+                          ),
+                          ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                            ),
+                            leading: const Icon(
+                              Icons.delete_outline_rounded,
+                              size: 20,
+                            ),
+                            title: Text(
+                              'Trash',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontSize: 13),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                            ),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    TrashScreen(state: widget.state),
+                              ),
                             ),
                           ),
                         ],
                       ),
-                    ),
-                    SettingsRow(label: 'Email', value: account?.userEmail ?? ''),
-                    SettingsRow(label: 'Role', value: account?.userRole ?? ''),
-                    SettingsRow(
-                      label: 'Signed in with',
-                      value: account?.method.name == 'token' ? 'API token' : 'Password (session)',
-                    ),
-                    SettingsRow(label: 'Server', value: Uri.parse(account?.serverUrl ?? '').host),
-                    SettingsRow(label: 'Server version', value: server?.version ?? ''),
-                  ],
-                ),
-                if (!widget.state.isLocalOnly)
-                  _Section(
-                    title: 'Two-factor authentication',
-                    children: [_TwoFactorCard(state: widget.state)],
-                  ),
-                _Section(
-                  title: 'Dates and times',
-                  children: [
-                    SettingsChoiceRow(
-                      label: 'Week starts on',
-                      value: _value('week_start', 'system'),
-                      options: const {
-                        'system': 'Device',
-                        'mon': 'Monday',
-                        'sun': 'Sunday',
-                        'sat': 'Saturday',
-                      },
-                      onChanged: (value) => _set('week_start', value),
-                    ),
-                    SettingsChoiceRow(
-                      label: 'Date format',
-                      value: _value('date_format', 'system'),
-                      options: const {
-                        'system': 'Device',
-                        'day-month': 'Day first',
-                        'month-day': 'Month first',
-                        'iso': 'ISO (2026-11-18)',
-                      },
-                      onChanged: (value) => _set('date_format', value),
-                    ),
-                    SettingsChoiceRow(
-                      label: 'Time format',
-                      value: _value('time_format', 'system'),
-                      options: const {
-                        'system': 'Device',
-                        '12h': '12-hour',
-                        '24h': '24-hour',
-                      },
-                      onChanged: (value) => _set('time_format', value),
-                    ),
-                  ],
-                ),
-                _Section(
-                  title: 'Lists',
-                  children: [
-                    SettingsChoiceRow(
-                      label: 'Row layout',
-                      value: _value('row_layout', 'line'),
-                      options: const {
-                        'line': 'One line',
-                        'detailed': 'Detailed',
-                      },
-                      onChanged: (value) => _set('row_layout', value),
-                    ),
-                    SwitchListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                      title: const Text('Complete subtasks with parent'),
-                      subtitle: const Text('Off keeps open subtasks in the completed task instead of ticking them'),
-                      value: _prefs['complete_subtasks']?.toString() != 'keep',
-                      onChanged: (value) => _set('complete_subtasks', value ? 'complete' : 'keep'),
-                    ),
-                    ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                      leading: const Icon(Icons.delete_outline_rounded, size: 20),
-                      title: Text(
-                        'Trash',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                      _Section(
+                        title: 'This device',
+                        children: [
+                          SettingsRow(
+                            label: 'Sync',
+                            value: widget.state.isLocalOnly
+                                ? 'Offline only'
+                                : (widget.state.syncError ?? 'Connected'),
+                          ),
+                          SettingsRow(
+                            label: 'Waiting to send',
+                            value: widget.state.isLocalOnly
+                                ? 'Not syncing'
+                                : (widget.state.pending == 0
+                                      ? 'Nothing'
+                                      : '${widget.state.pending} change(s)'),
+                          ),
+                          if (!widget.state.isLocalOnly) ...[
+                            SettingsRow(
+                              label: 'Rejected changes',
+                              value: widget.state.rejectedCount == 0
+                                  ? 'None'
+                                  : '${widget.state.rejectedCount}: ${widget.state.rejectionReason}',
+                            ),
+                            SettingsRow(
+                              label: 'Quarantined ops',
+                              value: widget.state.quarantineCount == 0
+                                  ? 'None'
+                                  : '${widget.state.quarantineCount}',
+                            ),
+                          ],
+                        ],
                       ),
-                      trailing: const Icon(Icons.chevron_right_rounded, size: 18),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => TrashScreen(state: widget.state)),
+                      _Section(
+                        title: 'App lock',
+                        children: [_AppLockCard(state: widget.state)],
                       ),
-                    ),
-                  ],
-                ),
-                _Section(
-                  title: 'This device',
-                  children: [
-                    SettingsRow(
-                      label: 'Sync',
-                      value: widget.state.isLocalOnly ? 'Offline only' : (widget.state.syncError ?? 'Connected'),
-                    ),
-                    SettingsRow(
-                      label: 'Waiting to send',
-                      value: widget.state.isLocalOnly
-                          ? 'Not syncing'
-                          : (widget.state.pending == 0 ? 'Nothing' : '${widget.state.pending} change(s)'),
-                    ),
-                    if (!widget.state.isLocalOnly) ...[
-                      SettingsRow(
-                        label: 'Rejected changes',
-                        value: widget.state.rejectedCount == 0
-                            ? 'None'
-                            : '${widget.state.rejectedCount}: ${widget.state.rejectionReason}',
+                      _Section(
+                        title: 'End-to-end encryption',
+                        children: widget.state.isLocalOnly
+                            ? [
+                                Opacity(
+                                  opacity: 0.45,
+                                  child: IgnorePointer(
+                                    child: EncryptionSettingsCard(
+                                      state: widget.state,
+                                    ),
+                                  ),
+                                ),
+                                const Padding(
+                                  padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                                  child: Text(
+                                    'Sign in to use end-to-end encryption. App lock remains available.',
+                                  ),
+                                ),
+                              ]
+                            : [EncryptionSettingsCard(state: widget.state)],
                       ),
-                      SettingsRow(
-                        label: 'Quarantined ops',
-                        value: widget.state.quarantineCount == 0 ? 'None' : '${widget.state.quarantineCount}',
+                      _Section(
+                        title: 'Notifications',
+                        children: [_NotificationsCard(state: widget.state)],
                       ),
-                    ],
-                  ],
-                ),
-                _Section(title: 'App lock', children: [_AppLockCard(state: widget.state)]),
-                _Section(
-                  title: 'End-to-end encryption',
-                  children: widget.state.isLocalOnly
-                      ? [
-                          Opacity(
-                            opacity: 0.45,
-                            child: IgnorePointer(
-                              child: EncryptionSettingsCard(state: widget.state),
+                      const _Section(
+                        title: 'Home screen widget',
+                        children: [_WidgetCard()],
+                      ),
+                      _Section(
+                        title: 'Your data',
+                        children: [
+                          LocalBackupCard(state: widget.state),
+                          ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                            ),
+                            leading: const Icon(
+                              Icons.download_rounded,
+                              size: 20,
+                            ),
+                            title: Text(
+                              'Export your account',
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(fontSize: 13),
+                            ),
+                            subtitle: const Text(
+                              'ZIP with attachments, or a JSON document',
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                            ),
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) =>
+                                    ExportScreen(state: widget.state),
+                              ),
                             ),
                           ),
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-                            child: Text('Sign in to use end-to-end encryption. App lock remains available.'),
+                        ],
+                      ),
+                      _Section(
+                        title: 'Appearance',
+                        children: [
+                          SettingsChoiceRow(
+                            label: 'Theme',
+                            value: widget.state.themeChoice,
+                            options: const {
+                              'system': 'System',
+                              'light': 'Light',
+                              'dark': 'Dark',
+                            },
+                            onChanged: (value) =>
+                                widget.state.setThemeChoice(value),
                           ),
-                        ]
-                      : [EncryptionSettingsCard(state: widget.state)],
-                ),
-                _Section(title: 'Notifications', children: [_NotificationsCard(state: widget.state)]),
-                const _Section(title: 'Home screen widget', children: [_WidgetCard()]),
-                _Section(
-                  title: 'Your data',
-                  children: [
-                    LocalBackupCard(state: widget.state),
-                    ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                      leading: const Icon(Icons.download_rounded, size: 20),
-                      title: Text(
-                        'Export your account',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13),
+                          SettingsChoiceRow(
+                            label: 'Dark style',
+                            value: widget.state.darkStyle,
+                            options: const {
+                              'dark': 'Dark grey',
+                              'amoled': 'AMOLED black',
+                            },
+                            onChanged: (value) =>
+                                widget.state.setDarkStyle(value),
+                          ),
+                          _AccentRow(state: widget.state),
+                          SettingsChoiceRow(
+                            label: 'Density',
+                            value: widget.state.density,
+                            options: const {
+                              'comfortable': 'Comfortable',
+                              'compact': 'Compact',
+                            },
+                            onChanged: (value) =>
+                                widget.state.setDensity(value),
+                          ),
+                          _AppTextScaleRow(state: widget.state),
+                          SettingsChoiceRow(
+                            label: 'Task row',
+                            value: widget.state.rowDetails,
+                            options: const {
+                              'all': 'Everything',
+                              'dates': 'Dates and priority only',
+                              'minimal': 'Title only',
+                            },
+                            onChanged: (value) =>
+                                widget.state.setRowDetails(value),
+                          ),
+                          AnimatedBuilder(
+                            animation: widget.state,
+                            builder: (context, _) => SwitchListTile(
+                              dense: true,
+                              title: const Text('Weekly progress card'),
+                              subtitle: const Text(
+                                'Show “tasks done this week” on Today; Stats stays in the sidebar',
+                              ),
+                              value: widget.state.showWeekStats,
+                              onChanged: widget.state.setShowWeekStats,
+                            ),
+                          ),
+                          SettingsChoiceRow(
+                            label: 'Font',
+                            value: widget.state.useAllo ? 'allo' : 'system',
+                            options: const {'system': 'System', 'allo': 'Allo'},
+                            onChanged: (value) =>
+                                widget.state.setUseAllo(value == 'allo'),
+                          ),
+                        ],
                       ),
-                      subtitle: const Text('ZIP with attachments, or a JSON document'),
-                      trailing: const Icon(Icons.chevron_right_rounded, size: 18),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => ExportScreen(state: widget.state)),
-                      ),
-                    ),
-                  ],
-                ),
-                _Section(
-                  title: 'Appearance',
-                  children: [
-                    SettingsChoiceRow(
-                      label: 'Theme',
-                      value: widget.state.themeChoice,
-                      options: const {
-                        'system': 'System',
-                        'light': 'Light',
-                        'dark': 'Dark',
-                      },
-                      onChanged: (value) => widget.state.setThemeChoice(value),
-                    ),
-                    SettingsChoiceRow(
-                      label: 'Dark style',
-                      value: widget.state.darkStyle,
-                      options: const {
-                        'dark': 'Dark grey',
-                        'amoled': 'AMOLED black',
-                      },
-                      onChanged: (value) => widget.state.setDarkStyle(value),
-                    ),
-                    _AccentRow(state: widget.state),
-                    SettingsChoiceRow(
-                      label: 'Density',
-                      value: widget.state.density,
-                      options: const {
-                        'comfortable': 'Comfortable',
-                        'compact': 'Compact',
-                      },
-                      onChanged: (value) => widget.state.setDensity(value),
-                    ),
-                    _AppTextScaleRow(state: widget.state),
-                    SettingsChoiceRow(
-                      label: 'Task row',
-                      value: widget.state.rowDetails,
-                      options: const {
-                        'all': 'Everything',
-                        'dates': 'Dates and priority only',
-                        'minimal': 'Title only',
-                      },
-                      onChanged: (value) => widget.state.setRowDetails(value),
-                    ),
-                    AnimatedBuilder(
-                      animation: widget.state,
-                      builder: (context, _) => SwitchListTile(
-                        dense: true,
-                        title: const Text('Weekly progress card'),
-                        subtitle: const Text('Show “tasks done this week” on Today; Stats stays in the sidebar'),
-                        value: widget.state.showWeekStats,
-                        onChanged: widget.state.setShowWeekStats,
-                      ),
-                    ),
-                    SettingsChoiceRow(
-                      label: 'Font',
-                      value: widget.state.useAllo ? 'allo' : 'system',
-                      options: const {
-                        'system': 'System',
-                        'allo': 'Allo',
-                      },
-                      onChanged: (value) => widget.state.setUseAllo(value == 'allo'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Appearance is stored on this device. Preferences marked as synced follow your '
-                  'account and reach your other devices on the next sync.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 8),
-                _Section(
-                  title: 'About',
-                  children: [const _AboutCard()],
-                ),
-                const SizedBox(height: 24),
-                if (!widget.state.isLocalOnly) ...[
-                  ListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                    leading: const Icon(Icons.cloud_off_rounded, size: 20),
-                    title: const Text('Use without an account'),
-                    subtitle: const Text('Keep this device’s data and stop syncing. The server copy is not changed.'),
-                    onTap: () async {
-                      final ok = await showDialog<bool>(
-                        context: context,
-                        builder: (context) => AlertDialog(
-                          title: const Text('Use the app offline?'),
-                          content: const Text('The current tasks stay on this device. Sync, sharing and encryption stop until you sign in again.'),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-                            FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Use offline')),
-                          ],
+                      const SizedBox(height: 8),
+                      Text(
+                        'Appearance is stored on this device. Preferences marked as synced follow your '
+                        'account and reach your other devices on the next sync.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                      );
-                      if (ok == true) {
-                        await widget.state.detachToLocal();
-                        if (context.mounted) setState(() {});
-                      }
-                    },
+                      ),
+                      const SizedBox(height: 8),
+                      const _Section(title: 'About', children: [_AboutCard()]),
+                      const SizedBox(height: 24),
+                      if (!widget.state.isLocalOnly) ...[
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                          ),
+                          leading: const Icon(
+                            Icons.cloud_off_rounded,
+                            size: 20,
+                          ),
+                          title: const Text('Use without an account'),
+                          subtitle: const Text(
+                            'Keep this device’s data and stop syncing. The server copy is not changed.',
+                          ),
+                          onTap: () async {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (context) => AlertDialog(
+                                title: const Text('Use the app offline?'),
+                                content: const Text(
+                                  'The current tasks stay on this device. Sync, sharing and encryption stop until you sign in again.',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(false),
+                                    child: const Text('Cancel'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.of(context).pop(true),
+                                    child: const Text('Use offline'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (ok == true) {
+                              await widget.state.detachToLocal();
+                              if (context.mounted) setState(() {});
+                            }
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          onPressed: () async {
+                            if (!await confirmSignOut(context, widget.state))
+                              return;
+                            await widget.state.signOut();
+                            if (context.mounted) Navigator.of(context).pop();
+                          },
+                          icon: const Icon(Icons.logout_rounded, size: 18),
+                          label: const Text('Sign out'),
+                        ),
+                      ],
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      if (!await confirmSignOut(context, widget.state)) return;
-                      await widget.state.signOut();
-                      if (context.mounted) Navigator.of(context).pop();
-                    },
-                    icon: const Icon(Icons.logout_rounded, size: 18),
-                    label: const Text('Sign out'),
-                  ),
-                ],
-              ],
-            ),
             if (isAdmin)
               client == null
                   ? const Center(child: Text('Not signed in.'))
@@ -480,7 +599,8 @@ class _AppTextScaleRow extends StatelessWidget {
   }
 }
 
-class _Section extends StatelessWidget {  const _Section({required this.title, required this.children});
+class _Section extends StatelessWidget {
+  const _Section({required this.title, required this.children});
 
   final String title;
   final List<Widget> children;
@@ -515,7 +635,8 @@ class _Section extends StatelessWidget {  const _Section({required this.title, r
               child: Column(
                 children: [
                   for (var i = 0; i < children.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                    if (i > 0)
+                      const Divider(height: 1, indent: 16, endIndent: 16),
                     children[i],
                   ],
                 ],
@@ -538,32 +659,39 @@ class _AboutCard extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     Widget row(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 5),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13)),
-              ),
-              const SizedBox(width: 12),
-              Flexible(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(fontSize: 13, color: scheme.onSurfaceVariant),
-                ),
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+            ),
           ),
-        );
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
     return FutureBuilder<PackageInfo>(
       future: PackageInfo.fromPlatform(),
       builder: (context, snapshot) {
         final info = snapshot.data;
-        final version = info == null ? '…' : '${info.version} (${info.buildNumber})';
+        final version = info == null
+            ? '…'
+            : '${info.version} (${info.buildNumber})';
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(
@@ -577,10 +705,17 @@ class _AboutCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Odot', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(
+                          'Odot',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         Text(
                           'A client for OpenTodo servers',
-                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -595,7 +730,9 @@ class _AboutCard extends StatelessWidget {
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: 'Odot',
-                  applicationVersion: info == null ? null : '${info.version} (${info.buildNumber})',
+                  applicationVersion: info == null
+                      ? null
+                      : '${info.version} (${info.buildNumber})',
                 ),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -604,10 +741,16 @@ class _AboutCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Open source licences',
-                          style: theme.textTheme.bodyMedium?.copyWith(fontSize: 13),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 13,
+                          ),
                         ),
                       ),
-                      Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ],
                   ),
                 ),
@@ -619,7 +762,6 @@ class _AboutCard extends StatelessWidget {
     );
   }
 }
-
 
 /// Reminders, made visible: whether they may fire, whether they are armed, and ways
 /// to prove it from a plain notification up to a real task that fires while the
@@ -633,7 +775,8 @@ class _NotificationsCard extends StatefulWidget {
   State<_NotificationsCard> createState() => _NotificationsCardState();
 }
 
-class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBindingObserver {
+class _NotificationsCardState extends State<_NotificationsCard>
+    with WidgetsBindingObserver {
   bool? _allowed;
   bool? _exact;
   bool? _battery;
@@ -700,7 +843,9 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 6)));
+      ..showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 6)),
+      );
   }
 
   Future<void> _allow() async {
@@ -742,9 +887,14 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
               ],
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Cancel'),
+              ),
               FilledButton(
-                onPressed: selected.isEmpty ? null : () => Navigator.of(context).pop(selected),
+                onPressed: selected.isEmpty
+                    ? null
+                    : () => Navigator.of(context).pop(selected),
                 child: const Text('Save'),
               ),
             ],
@@ -758,12 +908,12 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
   }
 
   static String _priorityName(int priority) => switch (priority) {
-        1 => 'Highest',
-        2 => 'High',
-        3 => 'Medium',
-        4 => 'Low',
-        _ => 'No priority',
-      };
+    1 => 'Highest',
+    2 => 'High',
+    3 => 'Medium',
+    4 => 'Low',
+    _ => 'No priority',
+  };
 
   Future<void> _pickTime() async {
     final parts = _time.split(':');
@@ -775,7 +925,8 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
       ),
     );
     if (picked == null) return;
-    final value = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    final value =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
     await ReminderService.instance.setReminderTime(value);
     await widget.state.afterDataChanged();
     await _refresh();
@@ -790,25 +941,46 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
 
     // SettingsAction insets 8px; the switch rows above use 16px. Pad the actions
     // by 8 more so every row in this card lines up with the other cards.
-    Widget inset(Widget child) => Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: child);
+    Widget inset(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      child: child,
+    );
 
-    Widget status(IconData icon, String label, String value, {bool good = true, VoidCallback? onTap}) => inset(SettingsAction(
-          icon: icon,
-          title: label,
-          subtitle: value,
-          subtitleColor: good ? null : scheme.error,
-          onTap: onTap,
-        ));
+    Widget status(
+      IconData icon,
+      String label,
+      String value, {
+      bool good = true,
+      VoidCallback? onTap,
+    }) => inset(
+      SettingsAction(
+        icon: icon,
+        title: label,
+        subtitle: value,
+        subtitleColor: good ? null : scheme.error,
+        onTap: onTap,
+      ),
+    );
 
-    Widget action(IconData icon, String title, String subtitle, Future<void> Function() run) =>
-        inset(SettingsAction(icon: icon, title: title, subtitle: subtitle, onTap: run));
+    Widget action(
+      IconData icon,
+      String title,
+      String subtitle,
+      Future<void> Function() run,
+    ) => inset(
+      SettingsAction(icon: icon, title: title, subtitle: subtitle, onTap: run),
+    );
 
     const divider = Divider(height: 1, indent: 16, endIndent: 16);
     final repo = widget.state.repo;
     final next = service.lastPlan.toList();
-    final xiaomiFamily = _maker.contains('xiaomi') || _maker.contains('redmi') || _maker.contains('poco');
+    final xiaomiFamily =
+        _maker.contains('xiaomi') ||
+        _maker.contains('redmi') ||
+        _maker.contains('poco');
     final now = DateTime.now();
-    final today = '${now.year.toString().padLeft(4, '0')}-'
+    final today =
+        '${now.year.toString().padLeft(4, '0')}-'
         '${now.month.toString().padLeft(2, '0')}-'
         '${now.day.toString().padLeft(2, '0')}';
 
@@ -831,7 +1003,9 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
           dense: true,
           value: _alarmClock,
           title: Text('Extra reliable (alarm-clock mode)', style: style),
-          subtitle: const Text('Fires on time even when the phone is strict about battery. Shows a small alarm icon'),
+          subtitle: const Text(
+            'Fires on time even when the phone is strict about battery. Shows a small alarm icon',
+          ),
           onChanged: (value) async {
             setState(() => _alarmClock = value);
             await service.setAlarmClockMode(value);
@@ -857,15 +1031,21 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
         status(
           Icons.notifications_outlined,
           'Notifications',
-          _allowed == null ? '…' : (_allowed! ? 'Allowed' : 'Blocked — tap to allow'),
+          _allowed == null
+              ? '…'
+              : (_allowed! ? 'Allowed' : 'Blocked — tap to allow'),
           good: _allowed ?? true,
-          onTap: _allowed == true ? SystemBridge.openNotificationSettings : _allow,
+          onTap: _allowed == true
+              ? SystemBridge.openNotificationSettings
+              : _allow,
         ),
         divider,
         status(
           Icons.alarm_outlined,
           'Exact alarms',
-          _exact == null ? '…' : (_exact! ? 'Allowed' : 'Off, reminders may be late'),
+          _exact == null
+              ? '…'
+              : (_exact! ? 'Allowed' : 'Off, reminders may be late'),
           good: _exact ?? true,
           onTap: _exact == true ? null : SystemBridge.openExactAlarmSettings,
         ),
@@ -873,28 +1053,51 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
         status(
           Icons.battery_saver_outlined,
           'Battery',
-          _battery == null ? '…' : (_battery! ? 'Unrestricted' : 'Optimised, may delay reminders'),
+          _battery == null
+              ? '…'
+              : (_battery! ? 'Unrestricted' : 'Optimised, may delay reminders'),
           good: _battery ?? true,
           onTap: SystemBridge.openBatterySettings,
         ),
         if (xiaomiFamily) ...[
           divider,
-          status(Icons.restart_alt_rounded, 'Autostart (Xiaomi)', 'Turn on for Odot',
-              onTap: SystemBridge.openAutostart),
+          status(
+            Icons.restart_alt_rounded,
+            'Autostart (Xiaomi)',
+            'Turn on for Odot',
+            onTap: SystemBridge.openAutostart,
+          ),
         ],
         divider,
-        status(Icons.volume_up_outlined, 'Sound and pop-up', _sound == null ? 'Reminders channel' : (_sound! ? 'Reminders channel' : 'Off in Android settings'),
-            onTap: () => SystemBridge.openChannelSettings(ReminderService.channelReminders)),
+        status(
+          Icons.volume_up_outlined,
+          'Sound and pop-up',
+          _sound == null
+              ? 'Reminders channel'
+              : (_sound! ? 'Reminders channel' : 'Off in Android settings'),
+          onTap: () => SystemBridge.openChannelSettings(
+            ReminderService.channelReminders,
+          ),
+        ),
         divider,
         status(
           Icons.vibration_rounded,
           'Vibration',
-          _vibration == null ? '…' : (_vibration! ? 'On' : 'Off in Android settings'),
+          _vibration == null
+              ? '…'
+              : (_vibration! ? 'On' : 'Off in Android settings'),
           good: _vibration ?? true,
-          onTap: () => SystemBridge.openChannelSettings(ReminderService.channelReminders),
+          onTap: () => SystemBridge.openChannelSettings(
+            ReminderService.channelReminders,
+          ),
         ),
         divider,
-        status(Icons.schedule_rounded, 'Time for tasks without one', _time, onTap: _pickTime),
+        status(
+          Icons.schedule_rounded,
+          'Time for tasks without one',
+          _time,
+          onTap: _pickTime,
+        ),
         divider,
         status(
           Icons.flag_outlined,
@@ -902,8 +1105,11 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
           _priorities.length >= 5
               ? 'All priorities'
               : _priorities.isEmpty
-                  ? 'None'
-                  : ([for (final p in _priorities.toList()..sort()) _priorityName(p)]).join(', '),
+              ? 'None'
+              : ([
+                  for (final p in _priorities.toList()..sort())
+                    _priorityName(p),
+                ]).join(', '),
           onTap: _pickPriorities,
         ),
         divider,
@@ -934,7 +1140,11 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
               padding: const EdgeInsets.fromLTRB(16, 7, 16, 7),
               child: Row(
                 children: [
-                  Icon(Icons.schedule_rounded, size: 16, color: scheme.onSurfaceVariant),
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
@@ -951,7 +1161,9 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
                           '${friendlyDate(reminder.day, today)} · '
                           '${reminder.at.hour.toString().padLeft(2, '0')}:'
                           '${reminder.at.minute.toString().padLeft(2, '0')}',
-                          style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -971,59 +1183,92 @@ class _NotificationsCardState extends State<_NotificationsCard> with WidgetsBind
         ],
         if (service.lastError != null) ...[
           divider,
-          status(Icons.error_outline_rounded, 'Last error', service.lastError!, good: false),
+          status(
+            Icons.error_outline_rounded,
+            'Last error',
+            service.lastError!,
+            good: false,
+          ),
         ],
         if (widget.state.widgetError != null) ...[
           divider,
-          status(Icons.widgets_outlined, 'Widget error', widget.state.widgetError!, good: false),
+          status(
+            Icons.widgets_outlined,
+            'Widget error',
+            widget.state.widgetError!,
+            good: false,
+          ),
         ],
         divider,
-        inset(SettingsAction(
-          icon: Icons.science_outlined,
-          title: 'Tests & diagnostics',
-          subtitle: 'Notification, alarm and log checks',
-          trailing: AnimatedRotation(
-            turns: _showDiagnostics ? 0.5 : 0,
-            duration: const Duration(milliseconds: 180),
-            child: Icon(Icons.expand_more_rounded, size: 20, color: scheme.onSurfaceVariant),
+        inset(
+          SettingsAction(
+            icon: Icons.science_outlined,
+            title: 'Tests & diagnostics',
+            subtitle: 'Notification, alarm and log checks',
+            trailing: AnimatedRotation(
+              turns: _showDiagnostics ? 0.5 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Icon(
+                Icons.expand_more_rounded,
+                size: 20,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            onTap: () => setState(() => _showDiagnostics = !_showDiagnostics),
           ),
-          onTap: () => setState(() => _showDiagnostics = !_showDiagnostics),
-        )),
+        ),
         if (_showDiagnostics) ...[
           divider,
-          action(Icons.notification_add_outlined, 'Show a test notification now',
-              'Proves the permission and the sound', () async {
-            _say(await service.sendTestNow());
-            await _refresh();
-          }),
-          action(Icons.alarm_outlined, 'Test in 1 minute',
-              'Goes through the alarm clock. Lock the phone and swipe the app away', () async {
+          action(
+            Icons.notification_add_outlined,
+            'Show a test notification now',
+            'Proves the permission and the sound',
+            () async {
+              _say(await service.sendTestNow());
+              await _refresh();
+            },
+          ),
+          action(Icons.alarm_outlined, 'Test in 1 minute', 'Goes through the alarm clock. Lock the phone and swipe the app away', () async {
             _say(await service.scheduleTest(const Duration(minutes: 1)));
             await _refresh();
           }),
-          action(Icons.copy_all_outlined, 'Copy debug log',
-              'Permissions, what is armed, and recent events. Paste it to share', () async {
-            final report = await service.debugReport();
-            await Clipboard.setData(ClipboardData(text: report));
-            _say('Copied ${report.split('\n').length} lines to the clipboard.');
-          }),
-          action(Icons.delete_sweep_outlined, 'Clear debug log', 'Start fresh before a test', () async {
-            await DebugLog.clear();
-            _say('Log cleared.');
-          }),
+          action(
+            Icons.copy_all_outlined,
+            'Copy debug log',
+            'Permissions, what is armed, and recent events. Paste it to share',
+            () async {
+              final report = await service.debugReport();
+              await Clipboard.setData(ClipboardData(text: report));
+              _say(
+                'Copied ${report.split('\n').length} lines to the clipboard.',
+              );
+            },
+          ),
+          action(
+            Icons.delete_sweep_outlined,
+            'Clear debug log',
+            'Start fresh before a test',
+            () async {
+              await DebugLog.clear();
+              _say('Log cleared.');
+            },
+          ),
           if (repo != null)
-            action(Icons.task_alt_outlined, 'Test with a real task in 2 minutes',
-                'Creates a task, arms it, and lets you try Complete and Snooze', () async {
-              _say(await service.createRealTest(repo));
-              await widget.state.afterDataChanged();
-              await _refresh();
-            }),
+            action(
+              Icons.task_alt_outlined,
+              'Test with a real task in 2 minutes',
+              'Creates a task, arms it, and lets you try Complete and Snooze',
+              () async {
+                _say(await service.createRealTest(repo));
+                await widget.state.afterDataChanged();
+                await _refresh();
+              },
+            ),
         ],
       ],
     );
   }
 }
-
 
 /// The home-screen widget's look: text size, spacing, theme, background and what it
 /// lists. Kept on this device (the widget is per device), applied to the widget as
@@ -1075,39 +1320,47 @@ class _WidgetCardState extends State<_WidgetCard> {
       required double max,
       required int divisions,
       required void Function(double, {bool save}) onChange,
-    }) =>
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    }) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(child: Text(label, style: style)),
-                  Text(value,
-                      style: style?.copyWith(color: scheme.primary, fontWeight: FontWeight.w600)),
-                ],
-              ),
-              Slider(
-                value: current.clamp(min, max),
-                min: min,
-                max: max,
-                divisions: divisions,
-                onChanged: _loaded ? (v) => onChange(v, save: false) : null,
-                onChangeEnd: _loaded ? (v) => onChange(v, save: true) : null,
+              Expanded(child: Text(label, style: style)),
+              Text(
+                value,
+                style: style?.copyWith(
+                  color: scheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),
-        );
+          Slider(
+            value: current.clamp(min, max),
+            min: min,
+            max: max,
+            divisions: divisions,
+            onChanged: _loaded ? (v) => onChange(v, save: false) : null,
+            onChangeEnd: _loaded ? (v) => onChange(v, save: true) : null,
+          ),
+        ],
+      ),
+    );
 
-    Widget toggle(String label, String subtitle, bool value, WidgetSettings Function(bool) apply) =>
-        SwitchListTile(
-          dense: true,
-          value: value,
-          title: Text(label, style: style),
-          subtitle: Text(subtitle),
-          onChanged: _loaded ? (v) => _change(apply(v)) : null,
-        );
+    Widget toggle(
+      String label,
+      String subtitle,
+      bool value,
+      WidgetSettings Function(bool) apply,
+    ) => SwitchListTile(
+      dense: true,
+      value: value,
+      title: Text(label, style: style),
+      subtitle: Text(subtitle),
+      onChanged: _loaded ? (v) => _change(apply(v)) : null,
+    );
 
     return Column(
       children: [
@@ -1123,19 +1376,31 @@ class _WidgetCardState extends State<_WidgetCard> {
             ),
             child: Row(
               children: [
-                Icon(Icons.radio_button_unchecked, size: 22 * (s.textScalePct / 100).clamp(0.9, 1.3).toDouble(), color: scheme.onSurfaceVariant),
+                Icon(
+                  Icons.radio_button_unchecked,
+                  size: 22 * (s.textScalePct / 100).clamp(0.9, 1.3).toDouble(),
+                  color: scheme.onSurfaceVariant,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Call Sam',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 16 * s.textScalePct / 100, fontWeight: FontWeight.w500),
+                    style: TextStyle(
+                      fontSize: 16 * s.textScalePct / 100,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
                 ),
                 if (s.showDue)
-                  Text('15:00',
-                      style: TextStyle(fontSize: 14 * s.textScalePct / 100, color: scheme.onSurfaceVariant)),
+                  Text(
+                    '15:00',
+                    style: TextStyle(
+                      fontSize: 14 * s.textScalePct / 100,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -1146,21 +1411,31 @@ class _WidgetCardState extends State<_WidgetCard> {
           current: s.textScalePct.toDouble(),
           min: WidgetSettings.minTextScale.toDouble(),
           max: WidgetSettings.maxTextScale.toDouble(),
-          divisions: (WidgetSettings.maxTextScale - WidgetSettings.minTextScale) ~/ 5,
-          onChange: (v, {bool save = true}) => _change(s.copyWith(textScalePct: v.round()), save: save),
+          divisions:
+              (WidgetSettings.maxTextScale - WidgetSettings.minTextScale) ~/ 5,
+          onChange: (v, {bool save = true}) =>
+              _change(s.copyWith(textScalePct: v.round()), save: save),
         ),
         divider,
         SettingsChoiceRow(
           label: 'Row spacing',
           value: s.density,
-          options: const {'compact': 'Compact', 'standard': 'Standard', 'roomy': 'Roomy'},
+          options: const {
+            'compact': 'Compact',
+            'standard': 'Standard',
+            'roomy': 'Roomy',
+          },
           onChanged: (v) => _change(s.copyWith(density: v)),
         ),
         divider,
         SettingsChoiceRow(
           label: 'Widget theme',
           value: s.theme,
-          options: const {'system': 'Follow the phone', 'light': 'Light', 'dark': 'Dark'},
+          options: const {
+            'system': 'Follow the phone',
+            'light': 'Light',
+            'dark': 'Dark',
+          },
           onChanged: (v) => _change(s.copyWith(theme: v)),
         ),
         divider,
@@ -1170,17 +1445,33 @@ class _WidgetCardState extends State<_WidgetCard> {
           current: s.backgroundPct.toDouble(),
           min: WidgetSettings.minBackground.toDouble(),
           max: WidgetSettings.maxBackground.toDouble(),
-          divisions: (WidgetSettings.maxBackground - WidgetSettings.minBackground) ~/ 5,
-          onChange: (v, {bool save = true}) => _change(s.copyWith(backgroundPct: v.round()), save: save),
+          divisions:
+              (WidgetSettings.maxBackground - WidgetSettings.minBackground) ~/
+              5,
+          onChange: (v, {bool save = true}) =>
+              _change(s.copyWith(backgroundPct: v.round()), save: save),
         ),
         divider,
-        toggle('Section headings', 'Overdue, Today, Tomorrow…', s.showSections,
-            (v) => s.copyWith(showSections: v)),
+        toggle(
+          'Section headings',
+          'Overdue, Today, Tomorrow…',
+          s.showSections,
+          (v) => s.copyWith(showSections: v),
+        ),
         divider,
-        toggle('Due time and date', 'At the right of each task', s.showDue, (v) => s.copyWith(showDue: v)),
+        toggle(
+          'Due time and date',
+          'At the right of each task',
+          s.showDue,
+          (v) => s.copyWith(showDue: v),
+        ),
         divider,
-        toggle('Completed tasks', 'Keep ticked-off tasks in the list', s.showCompleted,
-            (v) => s.copyWith(showCompleted: v)),
+        toggle(
+          'Completed tasks',
+          'Keep ticked-off tasks in the list',
+          s.showCompleted,
+          (v) => s.copyWith(showCompleted: v),
+        ),
         divider,
         ListTile(
           dense: true,
@@ -1192,7 +1483,9 @@ class _WidgetCardState extends State<_WidgetCard> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: Text(
             'Applies to every Odot widget on this phone. Changes show on the home screen right away.',
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
       ],
@@ -1254,7 +1547,9 @@ class _AccentRow extends StatelessWidget {
                           height: 34,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: entry.key == null ? theme.colorScheme.field : parseHexColor(entry.key),
+                            color: entry.key == null
+                                ? theme.colorScheme.field
+                                : parseHexColor(entry.key),
                             border: Border.all(
                               color: state.accentHex == entry.key
                                   ? theme.colorScheme.onSurface
@@ -1263,10 +1558,18 @@ class _AccentRow extends StatelessWidget {
                             ),
                           ),
                           child: entry.key == null
-                              ? Icon(Icons.auto_awesome_rounded, size: 16, color: theme.colorScheme.onSurfaceVariant)
+                              ? Icon(
+                                  Icons.auto_awesome_rounded,
+                                  size: 16,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                )
                               : state.accentHex == entry.key
-                                  ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-                                  : null,
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                )
+                              : null,
                         ),
                       ),
                     ),
@@ -1279,6 +1582,7 @@ class _AccentRow extends StatelessWidget {
     );
   }
 }
+
 /// turning it off. Every mutating route needs a recent password or code, so the
 /// card asks for one when the server answers `reauth_required`.
 class _AppLockCard extends StatefulWidget {
@@ -1304,18 +1608,25 @@ class _AppLockCardState extends State<_AppLockCard> {
       if (value) {
         if (!await AppLock.instance.canAuthenticate()) {
           if (mounted) {
-            setState(() => _error = 'Set a screen lock on this device first, then try again.');
+            setState(
+              () => _error =
+                  'Set a screen lock on this device first, then try again.',
+            );
           }
           return;
         }
-        final result = await AppLock.instance.authenticate(reason: 'Turn on Odot app lock');
+        final result = await AppLock.instance.authenticate(
+          reason: 'Turn on Odot app lock',
+        );
         if (!result.ok) {
           if (mounted) setState(() => _error = result.error);
           return;
         }
         await widget.state.setAppLockEnabled(true, lock: false);
       } else {
-        final result = await AppLock.instance.authenticate(reason: 'Turn off Odot app lock');
+        final result = await AppLock.instance.authenticate(
+          reason: 'Turn off Odot app lock',
+        );
         if (!result.ok) {
           if (mounted) setState(() => _error = result.error);
           return;
@@ -1342,10 +1653,19 @@ class _AppLockCardState extends State<_AppLockCard> {
               contentPadding: EdgeInsets.zero,
               dense: true,
               secondary: Icon(
-                enabled ? Icons.phonelink_lock_rounded : Icons.phonelink_lock_outlined,
-                color: enabled ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                enabled
+                    ? Icons.phonelink_lock_rounded
+                    : Icons.phonelink_lock_outlined,
+                color: enabled
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
               ),
-              title: Text('App lock', style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+              title: Text(
+                'App lock',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               subtitle: Text(
                 enabled
                     ? 'On — asks after ${widget.state.appLockDelay.inSeconds == 0 ? 'leaving' : '${widget.state.appLockDelay.inSeconds}s'} away, or on a fresh start.'
@@ -1364,13 +1684,16 @@ class _AppLockCardState extends State<_AppLockCard> {
                   '60': '1 minute',
                   '300': '5 minutes',
                 },
-                onChanged: (value) => widget.state.setAppLockDelay(int.parse(value)),
+                onChanged: (value) =>
+                    widget.state.setAppLockDelay(int.parse(value)),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 title: const Text('Hide content in recents'),
-                subtitle: const Text('Uses FLAG_SECURE for the task-switcher thumbnail'),
+                subtitle: const Text(
+                  'Uses FLAG_SECURE for the task-switcher thumbnail',
+                ),
                 value: widget.state.hideRecents,
                 onChanged: widget.state.setHideRecents,
               ),
@@ -1383,11 +1706,18 @@ class _AppLockCardState extends State<_AppLockCard> {
             ],
             Text(
               'This locks the app interface. End-to-end encryption stays unlocked in the background so sync and reminders keep working.',
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
             if (_error != null) ...[
               const SizedBox(height: 6),
-              Text(_error!, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+              Text(
+                _error!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
             ],
           ],
         ),
@@ -1805,10 +2135,17 @@ class _TwoFactorCardState extends State<_TwoFactorCard> {
               Icon(
                 on ? Icons.verified_user_rounded : Icons.shield_outlined,
                 size: 19,
-                color: on ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                color: on
+                    ? theme.colorScheme.primary
+                    : theme.colorScheme.onSurfaceVariant,
               ),
               const SizedBox(width: 9),
-              Expanded(child: Text('Two-factor authentication', style: style?.copyWith(fontWeight: FontWeight.w600))),
+              Expanded(
+                child: Text(
+                  'Two-factor authentication',
+                  style: style?.copyWith(fontWeight: FontWeight.w600),
+                ),
+              ),
               SettingsStatusBadge(text: on ? 'On' : 'Off', good: on),
             ],
           ),
@@ -1820,13 +2157,17 @@ class _TwoFactorCardState extends State<_TwoFactorCard> {
                       '${status.required ? 'The server owner requires it.' : 'Optional for this account.'}'
                 : 'A six-digit code from an authenticator app, asked for after the password. '
                       '${status?.required == true ? 'The server owner requires it.' : 'Optional for this account.'}',
-            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           if (_error != null) ...[
             const SizedBox(height: 6),
             Text(
               _error!,
-              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
             ),
           ],
           const SizedBox(height: 6),
@@ -1841,7 +2182,8 @@ class _TwoFactorCardState extends State<_TwoFactorCard> {
             SettingsAction(
               icon: Icons.password_rounded,
               title: 'New recovery codes',
-              subtitle: 'Replace all ${status!.recoveryCodesRemaining} remaining codes',
+              subtitle:
+                  'Replace all ${status!.recoveryCodesRemaining} remaining codes',
               onTap: _busy ? null : _regenerate,
             ),
             Divider(height: 1, color: theme.colorScheme.cardBorder),
@@ -1865,4 +2207,3 @@ class _TwoFactorCardState extends State<_TwoFactorCard> {
     );
   }
 }
-

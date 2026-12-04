@@ -2,12 +2,14 @@
 // next to the spoken ones, and the highlights the parser hands to the composer.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/quickadd/parse.dart';
-import 'package:otda/src/quickadd_bridge.dart';
-import 'package:otda/src/ui/highlight_controller.dart';
+import 'package:odot/src/quickadd/parse.dart';
+import 'package:odot/src/quickadd_bridge.dart';
+import 'package:odot/src/ui/highlight_controller.dart';
 
-ParseResult at(String line, {String now = '10:00'}) =>
-    parse(line, ParseContext(today: '2026-10-09', now: now, languages: const ['en']));
+ParseResult at(String line, {String now = '10:00'}) => parse(
+  line,
+  ParseContext(today: '2026-10-09', now: now, languages: const ['en']),
+);
 
 void main() {
   group('in <n><unit>', () {
@@ -19,16 +21,33 @@ void main() {
     });
 
     test('spoken minutes and long suffixes read the same', () {
-      for (final line in ['call in 4 minutes', 'call in 4 min', 'call in 4mins', 'call in 4min']) {
-        expect(at(line).due?.toJson(), {'date': '2026-10-09', 'time': '10:04'}, reason: line);
+      for (final line in [
+        'call in 4 minutes',
+        'call in 4 min',
+        'call in 4mins',
+        'call in 4min',
+      ]) {
+        expect(at(line).due?.toJson(), {
+          'date': '2026-10-09',
+          'time': '10:04',
+        }, reason: line);
         expect(at(line).title, 'call', reason: line);
       }
     });
 
     test('hours and large minute counts roll over', () {
-      expect(at('x in 2h').due?.toJson(), {'date': '2026-10-09', 'time': '12:00'});
-      expect(at('x in 90m').due?.toJson(), {'date': '2026-10-09', 'time': '11:30'});
-      expect(at('x in 4m', now: '23:58').due?.toJson(), {'date': '2026-10-10', 'time': '00:02'});
+      expect(at('x in 2h').due?.toJson(), {
+        'date': '2026-10-09',
+        'time': '12:00',
+      });
+      expect(at('x in 90m').due?.toJson(), {
+        'date': '2026-10-09',
+        'time': '11:30',
+      });
+      expect(at('x in 4m', now: '23:58').due?.toJson(), {
+        'date': '2026-10-10',
+        'time': '00:02',
+      });
     });
 
     test('days, weeks, months and years set a date', () {
@@ -69,7 +88,11 @@ void main() {
 
     test('the controller colours only what still matches the text', () {
       final c = HighlightingController(text: 'call in 3d');
-      c.highlights = parseLine(c.text, today: '2026-10-09', now: '10:00').highlights;
+      c.highlights = parseLine(
+        c.text,
+        today: '2026-10-09',
+        now: '10:00',
+      ).highlights;
       expect(c.liveHighlights.map((h) => h.kind), ['date']);
       c.text = 'call in 3d please';
       expect(c.liveHighlights.length, 1);
@@ -82,16 +105,28 @@ void main() {
   group('highlighting controller', () {
     testWidgets('segments rebuild the whole line', (tester) async {
       late BuildContext context;
-      await tester.pumpWidget(Directionality(
-        textDirection: TextDirection.ltr,
-        child: Builder(builder: (c) {
-          context = c;
-          return const SizedBox();
-        }),
-      ));
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
       final c = HighlightingController(text: 'call in 3d now');
-      c.highlights = parseLine(c.text, today: '2026-10-09', now: '10:00').highlights;
-      final span = c.buildTextSpan(context: context, style: const TextStyle(), withComposing: false);
+      c.highlights = parseLine(
+        c.text,
+        today: '2026-10-09',
+        now: '10:00',
+      ).highlights;
+      final span = c.buildTextSpan(
+        context: context,
+        style: const TextStyle(),
+        withComposing: false,
+      );
       final joined = span.children!.map((s) => (s as TextSpan).text).join();
       expect(joined, 'call in 3d now');
       c.dispose();

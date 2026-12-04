@@ -10,11 +10,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('the main manifest grants INTERNET', () {
-    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
     expect(
       manifest.contains('android.permission.INTERNET'),
       isTrue,
-      reason: 'a release build without INTERNET cannot talk to any OpenTodo server',
+      reason:
+          'a release build without INTERNET cannot talk to any OpenTodo server',
     );
   });
 

@@ -56,23 +56,22 @@ class StoredAccount {
     String? userName,
     String? userRole,
     String? dbName,
-  }) =>
-      StoredAccount(
-        serverUrl: serverUrl,
-        jar: jar,
-        method: method,
-        token: token,
-        userId: userId ?? this.userId,
-        userEmail: userEmail ?? this.userEmail,
-        userName: userName ?? this.userName,
-        userRole: userRole ?? this.userRole,
-        dbName: dbName ?? this.dbName,
-      );
+  }) => StoredAccount(
+    serverUrl: serverUrl,
+    jar: jar,
+    method: method,
+    token: token,
+    userId: userId ?? this.userId,
+    userEmail: userEmail ?? this.userEmail,
+    userName: userName ?? this.userName,
+    userRole: userRole ?? this.userRole,
+    dbName: dbName ?? this.dbName,
+  );
 }
 
 class SessionStore {
   SessionStore([FlutterSecureStorage? storage])
-      : _storage = storage ?? const FlutterSecureStorage();
+    : _storage = storage ?? const FlutterSecureStorage();
 
   static const _key = 'otda.account.v1';
   final FlutterSecureStorage _storage;
@@ -104,19 +103,19 @@ class SessionStore {
   }
 
   Future<void> write(StoredAccount account) => _storage.write(
-        key: _key,
-        value: jsonEncode({
-          'serverUrl': account.serverUrl,
-          'cookies': account.jar.toJson(),
-          'method': account.method.name,
-          'token': account.token,
-          'userId': account.userId,
-          'userEmail': account.userEmail,
-          'userName': account.userName,
-          'userRole': account.userRole,
-          'dbName': account.dbName,
-        }),
-      );
+    key: _key,
+    value: jsonEncode({
+      'serverUrl': account.serverUrl,
+      'cookies': account.jar.toJson(),
+      'method': account.method.name,
+      'token': account.token,
+      'userId': account.userId,
+      'userEmail': account.userEmail,
+      'userName': account.userName,
+      'userRole': account.userRole,
+      'dbName': account.dbName,
+    }),
+  );
 
   Future<void> clear() => _storage.delete(key: _key);
 }

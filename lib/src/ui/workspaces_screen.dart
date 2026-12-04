@@ -47,7 +47,10 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
     if (!mounted) return;
     setState(() {
       _workspaces = workspaces;
-      _projects = [for (final project in projects) if (!project.isDeleted) project];
+      _projects = [
+        for (final project in projects)
+          if (!project.isDeleted) project,
+      ];
       _loading = false;
     });
   }
@@ -84,15 +87,17 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
   }
 
   String _explain(ApiException e) => switch (e.code) {
-        'default_workspace' => 'The default workspace cannot be left, shared or renamed.',
-        'owner_must_transfer' => 'Transfer this workspace to another member before leaving it.',
-        'forbidden' => 'Your role in this workspace does not allow that change.',
-        'not_found' => 'That workspace no longer exists.',
-        'limit_reached' => 'The server limit for workspaces is reached.',
-        'workspace_not_empty' => e.message,
-        'network' || 'timeout' => 'Connect to the server to change a workspace.',
-        _ => e.message.isEmpty ? 'That change was not accepted.' : e.message,
-      };
+    'default_workspace' =>
+      'The default workspace cannot be left, shared or renamed.',
+    'owner_must_transfer' =>
+      'Transfer this workspace to another member before leaving it.',
+    'forbidden' => 'Your role in this workspace does not allow that change.',
+    'not_found' => 'That workspace no longer exists.',
+    'limit_reached' => 'The server limit for workspaces is reached.',
+    'workspace_not_empty' => e.message,
+    'network' || 'timeout' => 'Connect to the server to change a workspace.',
+    _ => e.message.isEmpty ? 'That change was not accepted.' : e.message,
+  };
 
   Future<void> _create() async {
     final name = await _askName('New workspace', '');
@@ -128,7 +133,10 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
           onSubmitted: (text) => Navigator.of(context).pop(text.trim()),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(controller.text.trim()),
             child: const Text('Save'),
@@ -154,10 +162,18 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Leave “${workspace.name}”?'),
-        content: const Text('Its projects disappear from this device until you are added back.'),
+        content: const Text(
+          'Its projects disappear from this device until you are added back.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Stay')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Leave')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Stay'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Leave'),
+          ),
         ],
       ),
     );
@@ -171,7 +187,9 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
 
   Future<void> _transfer(Workspace workspace) async {
     if (!workspace.isOwner) return;
-    final others = workspace.members.where((member) => member.userId != widget.state.account?.userId).toList();
+    final others = workspace.members
+        .where((member) => member.userId != widget.state.account?.userId)
+        .toList();
     if (others.isEmpty) {
       _say('Add another member before transferring ownership.');
       return;
@@ -184,8 +202,13 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text('Transfer “${workspace.name}”', style: Theme.of(context).textTheme.titleMedium),
-              subtitle: const Text('The new owner can then remove or change members.'),
+              title: Text(
+                'Transfer “${workspace.name}”',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              subtitle: const Text(
+                'The new owner can then remove or change members.',
+              ),
             ),
             const Divider(height: 1),
             for (final member in others)
@@ -205,29 +228,35 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
     await _run(() => _service.transfer(client, workspace.id, chosen.userId));
   }
 
-  Future<void> _members(Workspace workspace) => showModalBottomSheet<void>(        context: context,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              ListTile(
-                title: Text('Members of “${workspace.name}”', style: Theme.of(context).textTheme.titleMedium),
-                subtitle: Text('${workspace.memberCount} member(s)'),
-              ),
-              const Divider(height: 1),
-              for (final member in workspace.members)
-                ListTile(
-                  leading: CircleAvatar(child: Text(_initials(member.name))),
-                  title: Text(member.name.isEmpty ? member.userId : member.name),
-                  subtitle: Text(member.role),
-                  trailing: member.userId == widget.state.account?.userId ? const Text('You') : null,
-                ),
-            ],
+  Future<void> _members(Workspace workspace) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          ListTile(
+            title: Text(
+              'Members of “${workspace.name}”',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: Text('${workspace.memberCount} member(s)'),
           ),
-        ),
-      );
+          const Divider(height: 1),
+          for (final member in workspace.members)
+            ListTile(
+              leading: CircleAvatar(child: Text(_initials(member.name))),
+              title: Text(member.name.isEmpty ? member.userId : member.name),
+              subtitle: Text(member.role),
+              trailing: member.userId == widget.state.account?.userId
+                  ? const Text('You')
+                  : null,
+            ),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _invite(Workspace workspace) async {
     final client = widget.state.client;
@@ -238,13 +267,25 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
     );
     if (result == null) return;
     await _run(() async {
-      await _service.addMember(client, workspace.id, email: result.email, role: result.role);
+      await _service.addMember(
+        client,
+        workspace.id,
+        email: result.email,
+        role: result.role,
+      );
       final view = await _service.get(client, workspace.id);
       final members = (view['members'] as List?) ?? const [];
-      final added = members.any((raw) => raw is Map && raw['email']?.toString().toLowerCase() == result.email.toLowerCase());
-      _say(added
-          ? 'Added ${result.email} to ${workspace.name}.'
-          : 'Invitation sent to ${result.email}.');
+      final added = members.any(
+        (raw) =>
+            raw is Map &&
+            raw['email']?.toString().toLowerCase() ==
+                result.email.toLowerCase(),
+      );
+      _say(
+        added
+            ? 'Added ${result.email} to ${workspace.name}.'
+            : 'Invitation sent to ${result.email}.',
+      );
     });
   }
 
@@ -266,7 +307,10 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text('Waiting for an answer', style: Theme.of(context).textTheme.titleMedium),
+              title: Text(
+                'Waiting for an answer',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               subtitle: Text(workspace.name),
             ),
             const Divider(height: 1),
@@ -291,43 +335,55 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
   }
 
   Future<void> _groups(Workspace workspace) => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (context) => SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.only(bottom: 16),
-            children: [
-              ListTile(
-                title: Text('Groups in “${workspace.name}”', style: Theme.of(context).textTheme.titleMedium),
-                subtitle: const Text('Groups are used for project grants.'),
-              ),
-              const Divider(height: 1),
-              if (workspace.groups.isEmpty)
-                const ListTile(title: Text('No groups yet.')),
-              for (final group in workspace.groups)
-                ListTile(
-                  leading: const Icon(Icons.groups_outlined),
-                  title: Text(group.name),
-                  subtitle: Text(
-                    group.members.isEmpty
-                        ? 'No members'
-                        : group.members
-                            .map((id) => workspace.members
-                                .where((member) => member.userId == id)
-                                .map((member) => member.name.isEmpty ? id : member.name)
-                                .firstOrNull ??
-                                id)
-                            .join(', '),
-                  ),
-                ),
-            ],
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          ListTile(
+            title: Text(
+              'Groups in “${workspace.name}”',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: const Text('Groups are used for project grants.'),
           ),
-        ),
-      );
+          const Divider(height: 1),
+          if (workspace.groups.isEmpty)
+            const ListTile(title: Text('No groups yet.')),
+          for (final group in workspace.groups)
+            ListTile(
+              leading: const Icon(Icons.groups_outlined),
+              title: Text(group.name),
+              subtitle: Text(
+                group.members.isEmpty
+                    ? 'No members'
+                    : group.members
+                          .map(
+                            (id) =>
+                                workspace.members
+                                    .where((member) => member.userId == id)
+                                    .map(
+                                      (member) => member.name.isEmpty
+                                          ? id
+                                          : member.name,
+                                    )
+                                    .firstOrNull ??
+                                id,
+                          )
+                          .join(', '),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 
   Future<void> _moveProject(Workspace from, Project project) async {
-    final targets = _workspaces.where((workspace) => workspace.id != from.id).toList();
+    final targets = _workspaces
+        .where((workspace) => workspace.id != from.id)
+        .toList();
     if (targets.isEmpty) {
       _say('Create another workspace first.');
       return;
@@ -340,7 +396,10 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text('Move “${project.name}”', style: Theme.of(context).textTheme.titleMedium),
+              title: Text(
+                'Move “${project.name}”',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               subtitle: const Text('Its tasks and sections move with it.'),
             ),
             const Divider(height: 1),
@@ -356,12 +415,14 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
       ),
     );
     if (chosen == null) return;
-    await _run(() => _repo!.setField(
-          'project',
-          project.id,
-          'workspace_id',
-          chosen.isDefault ? null : chosen.id,
-        ));
+    await _run(
+      () => _repo!.setField(
+        'project',
+        project.id,
+        'workspace_id',
+        chosen.isDefault ? null : chosen.id,
+      ),
+    );
   }
 
   @override
@@ -385,11 +446,16 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
               children: [
                 Text(
                   'A workspace groups projects. Tap one to make it the active workspace; its projects and tasks are what the lists show.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 for (final workspace in _workspaces)
-                  if ((workspace.workspaceProjects(_projects, _defaultId)).isEmpty)
+                  if ((workspace.workspaceProjects(
+                    _projects,
+                    _defaultId,
+                  )).isEmpty)
                     _workspaceCard(context, workspace, const [])
                   else
                     _workspaceCard(
@@ -415,7 +481,11 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
     );
   }
 
-  Widget _workspaceCard(BuildContext context, Workspace workspace, List<Project> projects) {
+  Widget _workspaceCard(
+    BuildContext context,
+    Workspace workspace,
+    List<Project> projects,
+  ) {
     final theme = Theme.of(context);
     final accent = parseHexColor(workspace.color) ?? theme.colorScheme.primary;
     final active = workspace.id == widget.activeId;
@@ -439,7 +509,11 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
                       color: accent.withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(workspaceIcon(workspace.icon), size: 19, color: accent),
+                    child: Icon(
+                      workspaceIcon(workspace.icon),
+                      size: 19,
+                      color: accent,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -461,8 +535,9 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
                                 padding: const EdgeInsets.only(left: 6),
                                 child: Text(
                                   'Default',
-                                  style: theme.textTheme.labelSmall
-                                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                           ],
@@ -472,8 +547,9 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
                           '${workspace.role.isEmpty ? 'member' : workspace.role} · ${workspace.memberCount} member'
                           '${workspace.memberCount == 1 ? '' : 's'} · ${projects.length} project'
                           '${projects.length == 1 ? '' : 's'}',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                     ),
@@ -481,7 +557,11 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
                   if (active)
                     Padding(
                       padding: const EdgeInsets.only(top: 9),
-                      child: Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 20),
+                      child: Icon(
+                        Icons.check_circle_rounded,
+                        color: theme.colorScheme.primary,
+                        size: 20,
+                      ),
                     ),
                   SizedBox(
                     width: 36,
@@ -510,18 +590,45 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
                         }
                       },
                       itemBuilder: (context) => [
-                        if (!workspace.isDefault && (workspace.role == 'owner' || workspace.role == 'admin'))
-                          const PopupMenuItem(value: 'rename', child: Text('Rename')),
-                        const PopupMenuItem(value: 'members', child: Text('Members')),
-                        if (!workspace.isDefault && (workspace.role == 'owner' || workspace.role == 'admin'))
-                          const PopupMenuItem(value: 'invite', child: Text('Invite a person…')),
-                        if (!workspace.isDefault && (workspace.role == 'owner' || workspace.role == 'admin'))
-                          const PopupMenuItem(value: 'pending', child: Text('Waiting invitations…')),
-                        const PopupMenuItem(value: 'groups', child: Text('Groups')),
+                        if (!workspace.isDefault &&
+                            (workspace.role == 'owner' ||
+                                workspace.role == 'admin'))
+                          const PopupMenuItem(
+                            value: 'rename',
+                            child: Text('Rename'),
+                          ),
+                        const PopupMenuItem(
+                          value: 'members',
+                          child: Text('Members'),
+                        ),
+                        if (!workspace.isDefault &&
+                            (workspace.role == 'owner' ||
+                                workspace.role == 'admin'))
+                          const PopupMenuItem(
+                            value: 'invite',
+                            child: Text('Invite a person…'),
+                          ),
+                        if (!workspace.isDefault &&
+                            (workspace.role == 'owner' ||
+                                workspace.role == 'admin'))
+                          const PopupMenuItem(
+                            value: 'pending',
+                            child: Text('Waiting invitations…'),
+                          ),
+                        const PopupMenuItem(
+                          value: 'groups',
+                          child: Text('Groups'),
+                        ),
                         if (workspace.isOwner && !workspace.isDefault)
-                          const PopupMenuItem(value: 'transfer', child: Text('Transfer ownership…')),
+                          const PopupMenuItem(
+                            value: 'transfer',
+                            child: Text('Transfer ownership…'),
+                          ),
                         if (!workspace.isDefault)
-                          const PopupMenuItem(value: 'leave', child: Text('Leave workspace')),
+                          const PopupMenuItem(
+                            value: 'leave',
+                            child: Text('Leave workspace'),
+                          ),
                       ],
                     ),
                   ),
@@ -535,8 +642,18 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
               ListTile(
                 dense: true,
                 contentPadding: const EdgeInsets.fromLTRB(54, 0, 4, 0),
-                leading: Icon(Icons.folder_outlined, size: 18, color: parseHexColor(project.color) ?? theme.colorScheme.onSurfaceVariant),
-                title: Text(project.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                leading: Icon(
+                  Icons.folder_outlined,
+                  size: 18,
+                  color:
+                      parseHexColor(project.color) ??
+                      theme.colorScheme.onSurfaceVariant,
+                ),
+                title: Text(
+                  project.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
                 trailing: _workspaces.length < 2
                     ? null
                     : SizedBox(
@@ -549,7 +666,10 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
                           padding: EdgeInsets.zero,
                           onSelected: (_) => _moveProject(workspace, project),
                           itemBuilder: (context) => const [
-                            PopupMenuItem(value: 'move', child: Text('Move to another workspace…')),
+                            PopupMenuItem(
+                              value: 'move',
+                              child: Text('Move to another workspace…'),
+                            ),
                           ],
                         ),
                       ),
@@ -561,10 +681,15 @@ class _WorkspacesScreenState extends State<WorkspacesScreen> {
   }
 
   static String _initials(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
     if (parts.isEmpty) return '?';
     if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
   }
 }
 
@@ -572,9 +697,9 @@ extension on Workspace {
   /// The projects shown under this workspace: its own id, or the default id
   /// when a project has no explicit workspace.
   List<Project> workspaceProjects(List<Project> projects, String defaultId) => [
-        for (final project in projects)
-          if ((project.workspaceId ?? defaultId) == id) project,
-      ];
+    for (final project in projects)
+      if ((project.workspaceId ?? defaultId) == id) project,
+  ];
 }
 
 class _WorkspaceInviteDialog extends StatefulWidget {
@@ -625,14 +750,20 @@ class _WorkspaceInviteDialogState extends State<_WorkspaceInviteDialog> {
             decoration: const InputDecoration(labelText: 'Role'),
             items: const [
               DropdownMenuItem(value: 'member', child: Text('Member')),
-              DropdownMenuItem(value: 'admin', child: Text('Admin — can manage the workspace')),
+              DropdownMenuItem(
+                value: 'admin',
+                child: Text('Admin — can manage the workspace'),
+              ),
             ],
             onChanged: (value) => setState(() => _role = value ?? 'member'),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
         FilledButton(onPressed: _submit, child: const Text('Invite')),
       ],
     );

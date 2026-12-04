@@ -19,7 +19,8 @@ class TaskSheetApp extends StatelessWidget {
   const TaskSheetApp({super.key});
 
   @override
-  Widget build(BuildContext context) => const PopupShell(home: _TaskSheetHost());
+  Widget build(BuildContext context) =>
+      const PopupShell(home: _TaskSheetHost());
 }
 
 class _TaskSheetHost extends StatefulWidget {
@@ -84,7 +85,9 @@ class _TaskSheetHostState extends State<_TaskSheetHost> {
         return;
       }
       repo = _repo ??= await openHeadlessRepo();
-      final task = (await repo.tasks()).where((t) => t.id == taskId && !t.isDeleted).firstOrNull;
+      final task = (await repo.tasks())
+          .where((t) => t.id == taskId && !t.isDeleted)
+          .firstOrNull;
       // Gone since the widget was drawn (deleted on another device, say): nothing to edit.
       if (task == null) return;
       final projects = await repo.projects();
@@ -107,7 +110,10 @@ class _TaskSheetHostState extends State<_TaskSheetHost> {
           try {
             await refreshTaskSurfaces(repo);
           } on Object catch (e) {
-            await DebugLog.add('task sheet refresh FAILED: $e', source: 'popup');
+            await DebugLog.add(
+              'task sheet refresh FAILED: $e',
+              source: 'popup',
+            );
           }
         }
         await SystemBridge.closeTaskSheet();
@@ -116,5 +122,6 @@ class _TaskSheetHostState extends State<_TaskSheetHost> {
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(backgroundColor: Colors.transparent);
+  Widget build(BuildContext context) =>
+      const Scaffold(backgroundColor: Colors.transparent);
 }

@@ -18,12 +18,23 @@ class HomeSyncChip extends StatelessWidget {
         final (label, color) = switch (state) {
           _ when state.e2eeLocked.value => ('Locked', scheme.error),
           _ when state.syncError != null => (
-              state.pending > 0 ? 'Offline · ${state.pending} waiting' : 'Offline',
-              scheme.error,
-            ),
-          _ when state.rejectedCount > 0 => ('${state.rejectedCount} rejected', scheme.error),
-          _ when state.pending > 0 => ('${state.pending} waiting', scheme.tertiary),
-          _ when state.lastSync == null => ('Syncing…', scheme.onSurfaceVariant),
+            state.pending > 0
+                ? 'Offline · ${state.pending} waiting'
+                : 'Offline',
+            scheme.error,
+          ),
+          _ when state.rejectedCount > 0 => (
+            '${state.rejectedCount} rejected',
+            scheme.error,
+          ),
+          _ when state.pending > 0 => (
+            '${state.pending} waiting',
+            scheme.tertiary,
+          ),
+          _ when state.lastSync == null => (
+            'Syncing…',
+            scheme.onSurfaceVariant,
+          ),
           _ => ('Synced ${_relative(state.lastSync!)}', scheme.primary),
         };
         return Semantics(
@@ -44,14 +55,25 @@ class HomeSyncChip extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(width: 7, height: 7, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],

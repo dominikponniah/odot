@@ -7,18 +7,18 @@ extension QuickFilterKindInfo on QuickFilterKind {
   String get id => name;
 
   String get label => switch (this) {
-        QuickFilterKind.quick => 'Quick wins',
-        QuickFilterKind.under30 => 'Under 30 min',
-        QuickFilterKind.over60 => 'Over 1 h',
-        QuickFilterKind.unestimated => 'Unestimated',
-      };
+    QuickFilterKind.quick => 'Quick wins',
+    QuickFilterKind.under30 => 'Under 30 min',
+    QuickFilterKind.over60 => 'Over 1 h',
+    QuickFilterKind.unestimated => 'Unestimated',
+  };
 
   String get description => switch (this) {
-        QuickFilterKind.quick => 'Estimated at 15 minutes or less',
-        QuickFilterKind.under30 => 'Estimated at less than 30 minutes',
-        QuickFilterKind.over60 => 'Estimated at more than one hour',
-        QuickFilterKind.unestimated => 'No estimate yet',
-      };
+    QuickFilterKind.quick => 'Estimated at 15 minutes or less',
+    QuickFilterKind.under30 => 'Estimated at less than 30 minutes',
+    QuickFilterKind.over60 => 'Estimated at more than one hour',
+    QuickFilterKind.unestimated => 'No estimate yet',
+  };
 
   bool matches(Task task) {
     final minutes = task.estimateMinutes;
@@ -58,7 +58,11 @@ QuickFilterKind? quickFilterFromId(String? id) {
 List<QuickFilterEntry> quickFilterLayout(String? raw) {
   final seen = <QuickFilterKind>{};
   final out = <QuickFilterEntry>[];
-  for (final token in (raw ?? '').split(',').map((s) => s.trim()).where((s) => s.isNotEmpty)) {
+  for (final token
+      in (raw ?? '')
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)) {
     final hidden = token.startsWith('-');
     final id = hidden ? token.substring(1) : token;
     final kind = quickFilterFromId(id);
@@ -74,12 +78,17 @@ List<QuickFilterEntry> quickFilterLayout(String? raw) {
 String encodeQuickFilters(List<QuickFilterEntry> entries, String? originalRaw) {
   final known = <String>{for (final kind in QuickFilterKind.values) kind.id};
   final unknown = <String>[];
-  for (final token in (originalRaw ?? '').split(',').map((s) => s.trim()).where((s) => s.isNotEmpty)) {
+  for (final token
+      in (originalRaw ?? '')
+          .split(',')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)) {
     final id = token.startsWith('-') ? token.substring(1) : token;
     if (!known.contains(id)) unknown.add(token);
   }
   final encoded = [
-    for (final entry in entries) entry.shown ? entry.kind.id : '-${entry.kind.id}',
+    for (final entry in entries)
+      entry.shown ? entry.kind.id : '-${entry.kind.id}',
     ...unknown,
   ];
   return encoded.join(',');
@@ -96,8 +105,8 @@ String deadlineBucket(Task task, String today) {
   final tomorrowKey = tomorrow == null
       ? ''
       : '${tomorrow.year.toString().padLeft(4, '0')}-'
-          '${tomorrow.month.toString().padLeft(2, '0')}-'
-          '${tomorrow.day.toString().padLeft(2, '0')}';
+            '${tomorrow.month.toString().padLeft(2, '0')}-'
+            '${tomorrow.day.toString().padLeft(2, '0')}';
   if (deadline == tomorrowKey) return 'Tomorrow';
   return deadline;
 }

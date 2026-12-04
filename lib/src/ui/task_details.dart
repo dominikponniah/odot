@@ -29,10 +29,16 @@ List<Widget> taskDetailChips(
       DetailChip(
         icon: Icons.event_rounded,
         label: friendlyDate(date, today),
-        color: days != null && days < 0 ? scheme.error : detailColor(DetailKind.date),
+        color: days != null && days < 0
+            ? scheme.error
+            : detailColor(DetailKind.date),
       ),
     if (time != null)
-      DetailChip(icon: Icons.schedule_rounded, label: time, color: detailColor(DetailKind.time)),
+      DetailChip(
+        icon: Icons.schedule_rounded,
+        label: time,
+        color: detailColor(DetailKind.time),
+      ),
     if (rule.isNotEmpty)
       DetailChip(
         icon: Icons.repeat_rounded,

@@ -43,10 +43,25 @@ class _Pattern {
   final bool monthly;
 }
 
-const List<String> _weekdayEn = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
-const Map<int, String> _ordinalEn = {1: '1st', 2: '2nd', 3: '3rd', 4: '4th', -1: 'last'};
+const List<String> _weekdayEn = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+];
+const Map<int, String> _ordinalEn = {
+  1: '1st',
+  2: '2nd',
+  3: '3rd',
+  4: '4th',
+  -1: 'last',
+};
 
-Token? _tok(List<Token> tokens, int i) => i >= 0 && i < tokens.length ? tokens[i] : null;
+Token? _tok(List<Token> tokens, int i) =>
+    i >= 0 && i < tokens.length ? tokens[i] : null;
 
 ({int n, String unit})? _recUnitAt(List<Token> tokens, int i, Vocabulary v) {
   for (final unit in ['day', 'week', 'month', 'year']) {
@@ -58,8 +73,14 @@ Token? _tok(List<Token> tokens, int i) => i >= 0 && i < tokens.length ? tokens[i
 
 /// Any unit word at i, including hours and minutes (a number before one is never
 /// an ordinal).
-bool _anyUnitAt(List<Token> tokens, int i, Vocabulary v) => ['minute', 'hour', 'day', 'week', 'month', 'year']
-    .any((u) => phraseAt(tokens, i, v.units[u], '${v.code}:unit:$u') > 0);
+bool _anyUnitAt(List<Token> tokens, int i, Vocabulary v) => [
+  'minute',
+  'hour',
+  'day',
+  'week',
+  'month',
+  'year',
+].any((u) => phraseAt(tokens, i, v.units[u], '${v.code}:unit:$u') > 0);
 
 /// A weekday at i, or its plural after "every": Romance plurals without their
 /// final s ("lundis", "segundas"), hyphenated ones without the s of each part
@@ -70,7 +91,19 @@ int _weekdayPluralAt(List<Token> tokens, int i, Vocabulary v) {
   final t = _tok(tokens, i);
   if (t == null || t.quoted) return -1;
   for (final stem in _pluralStems(t.norm)) {
-    final w = weekdayAt([Token(text: t.text, norm: stem, start: t.start, end: t.end, quoted: t.quoted)], 0, v);
+    final w = weekdayAt(
+      [
+        Token(
+          text: t.text,
+          norm: stem,
+          start: t.start,
+          end: t.end,
+          quoted: t.quoted,
+        ),
+      ],
+      0,
+      v,
+    );
     if (w >= 0) return w;
   }
   return -1;
@@ -79,10 +112,17 @@ int _weekdayPluralAt(List<Token> tokens, int i, Vocabulary v) {
 /// Candidate singular forms of a plural weekday token.
 List<String> _pluralStems(String norm) {
   final out = <String>[];
-  if (norm.length >= 4 && norm.endsWith('s')) out.add(norm.substring(0, norm.length - 1));
-  if (norm.length >= 6 && norm.endsWith('e')) out.add(norm.substring(0, norm.length - 1));
+  if (norm.length >= 4 && norm.endsWith('s'))
+    out.add(norm.substring(0, norm.length - 1));
+  if (norm.length >= 6 && norm.endsWith('e'))
+    out.add(norm.substring(0, norm.length - 1));
   if (norm.contains('-')) {
-    out.add(norm.split('-').map((p) => p.endsWith('s') ? p.substring(0, p.length - 1) : p).join('-'));
+    out.add(
+      norm
+          .split('-')
+          .map((p) => p.endsWith('s') ? p.substring(0, p.length - 1) : p)
+          .join('-'),
+    );
   }
   return out;
 }
@@ -106,21 +146,37 @@ _Pattern? _patternAt(List<Token> tokens, int k, Vocabulary v) {
   if (all != 0) return _Pattern(all, 'weekday', false);
   // [N] unit, and "[N] weeks on <weekdays>" (quick-add-weekday-recurrence D1)
   final tk = _tok(tokens, k);
-  final count = (tk != null && !tk.quoted && RegExp(r'^\d{1,3}$').hasMatch(tk.norm)) ? int.parse(tk.norm) : 0;
+  final count =
+      (tk != null && !tk.quoted && RegExp(r'^\d{1,3}$').hasMatch(tk.norm))
+      ? int.parse(tk.norm)
+      : 0;
   final unit = _recUnitAt(tokens, k + (count != 0 ? 1 : 0), v);
   if (unit != null) {
     final n = (count != 0 ? 1 : 0) + unit.n;
-    final pattern = count != 0 && count != 1 ? '$count ${unit.unit}s' : unit.unit;
+    final pattern = count != 0 && count != 1
+        ? '$count ${unit.unit}s'
+        : unit.unit;
     final on = unit.unit == 'week' ? _weeksOnAt(tokens, k + n, v) : null;
     if (on != null) return _Pattern(n + on.n, '$pattern on ${on.days}', false);
     return _Pattern(n, pattern, false);
   }
-  if (count != 0 && _anyUnitAt(tokens, k + 1, v)) return null; // "every 3 hours": not expressible
+  if (count != 0 && _anyUnitAt(tokens, k + 1, v))
+    return null; // "every 3 hours": not expressible
   // ordinal weekday: "2nd monday", "2e lundis", "segunda segunda-feira"
-  final nth = weekdayOrdinalAt(tokens, k, v, (w) => _weekdayPluralAt(tokens, w, v) >= 0);
+  final nth = weekdayOrdinalAt(
+    tokens,
+    k,
+    v,
+    (w) => _weekdayPluralAt(tokens, w, v) >= 0,
+  );
   if (nth != null) {
     final wd = _weekdayPluralAt(tokens, k + nth.n, v);
-    return _ofAMonth(tokens, k + nth.n + 1, v, _Pattern(nth.n + 1, '${_ordinalEn[nth.value]} ${_weekdayEn[wd]}', true));
+    return _ofAMonth(
+      tokens,
+      k + nth.n + 1,
+      v,
+      _Pattern(nth.n + 1, '${_ordinalEn[nth.value]} ${_weekdayEn[wd]}', true),
+    );
   }
   // ordinal [weekday | day | weekday-collective]
   final ord = _ordinalAt(tokens, k, v);
@@ -128,22 +184,34 @@ _Pattern? _patternAt(List<Token> tokens, int k, Vocabulary v) {
     final j = k + ord.n;
     final wd = _weekdayPluralAt(tokens, j, v);
     if (wd >= 0 && ord.value <= 4) {
-      return _ofAMonth(tokens, j + 1, v, _Pattern(ord.n + 1, '${_ordinalEn[ord.value]} ${_weekdayEn[wd]}', true));
+      return _ofAMonth(
+        tokens,
+        j + 1,
+        v,
+        _Pattern(ord.n + 1, '${_ordinalEn[ord.value]} ${_weekdayEn[wd]}', true),
+      );
     }
     // "1st weekday" … "last weekday": the n-th Monday-to-Friday day of the month.
-    final wall = ord.value <= 4 ? phraseAt(tokens, j, v.weekdayAll, '${v.code}:wdall') : 0;
-    if (wall != 0) return _Pattern(ord.n + wall, '${_ordinalEn[ord.value]} weekday', true);
+    final wall = ord.value <= 4
+        ? phraseAt(tokens, j, v.weekdayAll, '${v.code}:wdall')
+        : 0;
+    if (wall != 0)
+      return _Pattern(ord.n + wall, '${_ordinalEn[ord.value]} weekday', true);
     if (ord.value == -1) {
       final day = phraseAt(tokens, j, v.units.day, '${v.code}:unit:day');
       if (day != 0) return _Pattern(ord.n + day, 'last day', true);
       return null;
     }
     // A bare day of the month ("every 15th"); ordinal words alone mean nothing.
-    if (RegExp(r'^\d').hasMatch(tk!.norm) && ord.value >= 1 && ord.value <= 31) {
+    if (RegExp(r'^\d').hasMatch(tk!.norm) &&
+        ord.value >= 1 &&
+        ord.value <= 31) {
       final value = ord.value;
       final suffix = value % 10 == 1 && value != 11
           ? 'st'
-          : (value % 10 == 2 && value != 12 ? 'nd' : (value % 10 == 3 && value != 13 ? 'rd' : 'th'));
+          : (value % 10 == 2 && value != 12
+                ? 'nd'
+                : (value % 10 == 3 && value != 13 ? 'rd' : 'th'));
       return _Pattern(ord.n, '$value$suffix', true);
     }
     return null;
@@ -153,7 +221,19 @@ _Pattern? _patternAt(List<Token> tokens, int k, Vocabulary v) {
 }
 
 const List<String> _monthEn = [
-  '', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  '',
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
 ];
 
 /// An ordinal weekday followed by a month ("last sunday in march") is yearly:
@@ -161,11 +241,17 @@ const List<String> _monthEn = [
 _Pattern _ofAMonth(List<Token> tokens, int k, Vocabulary v, _Pattern p) {
   final of = phraseAt(tokens, k, v.ordinalOf, '${v.code}:ordof');
   final month = of != 0 ? monthAt(tokens, k + of, v, true) : 0;
-  return month != 0 ? _Pattern(p.n + of + 1, '${p.pattern} of ${_monthEn[month]}', false) : p;
+  return month != 0
+      ? _Pattern(p.n + of + 1, '${p.pattern} of ${_monthEn[month]}', false)
+      : p;
 }
 
 /// A weekday list at k ("Mon, Wed and Fri") as the rule's English list, or null.
-({int n, String days})? _weekdayListAt(List<Token> tokens, int k, Vocabulary v) {
+({int n, String days})? _weekdayListAt(
+  List<Token> tokens,
+  int k,
+  Vocabulary v,
+) {
   final days = <int>[];
   var j = k;
   while (true) {
@@ -179,10 +265,14 @@ _Pattern _ofAMonth(List<Token> tokens, int k, Vocabulary v, _Pattern p) {
       continue;
     }
     // "mon, wed": the comma was folded off by normalize; a following weekday continues the list.
-    if (_tok(tokens, j - 1)!.text.endsWith(',') && _weekdayPluralAt(tokens, j, v) >= 0) continue;
+    if (_tok(tokens, j - 1)!.text.endsWith(',') &&
+        _weekdayPluralAt(tokens, j, v) >= 0)
+      continue;
     break;
   }
-  return days.isNotEmpty ? (n: j - k, days: days.map((d) => _weekdayEn[d]).join(', ')) : null;
+  return days.isNotEmpty
+      ? (n: j - k, days: days.map((d) => _weekdayEn[d]).join(', '))
+      : null;
 }
 
 /// "on Saturday", "am Samstag", "le samedi" after a week count: the weekdays the
@@ -205,7 +295,11 @@ int _countWeekdayAt(List<Token> tokens, int k, Vocabulary v) {
 /// "every other" with a unit or a weekday at token i: "every other week" is every
 /// 2 weeks; "every other friday" is every 2 weeks on Friday. Also the French form
 /// around the noun, "une semaine sur deux", "un vendredi sur deux".
-({int n, String pattern})? _everyOtherAt(List<Token> tokens, int i, Vocabulary v) {
+({int n, String pattern})? _everyOtherAt(
+  List<Token> tokens,
+  int i,
+  Vocabulary v,
+) {
   ({int n, String pattern})? noun(int k) {
     final unit = _recUnitAt(tokens, k, v);
     if (unit != null) return (n: unit.n, pattern: '2 ${unit.unit}s');
@@ -219,11 +313,25 @@ int _countWeekdayAt(List<Token> tokens, int k, Vocabulary v) {
     final m = noun(i + ev);
     return m == null ? null : (n: ev + m.n, pattern: m.pattern);
   }
-  final pre = phraseAt(tokens, i, v.everyOtherAround.before, '${v.code}:otherb');
+  final pre = phraseAt(
+    tokens,
+    i,
+    v.everyOtherAround.before,
+    '${v.code}:otherb',
+  );
   if (pre == 0) return null;
   final m = noun(i + pre);
-  final post = m != null ? phraseAt(tokens, i + pre + m.n, v.everyOtherAround.after, '${v.code}:othera') : 0;
-  return m != null && post != 0 ? (n: pre + m.n + post, pattern: m.pattern) : null;
+  final post = m != null
+      ? phraseAt(
+          tokens,
+          i + pre + m.n,
+          v.everyOtherAround.after,
+          '${v.code}:othera',
+        )
+      : 0;
+  return m != null && post != 0
+      ? (n: pre + m.n + post, pattern: m.pattern)
+      : null;
 }
 
 /// The longest phrase of a vocabulary list at token k across the active languages.
@@ -253,7 +361,8 @@ RecurrenceMatch? matchRecurrenceAt(List<Token> tokens, int i, DateContext ctx) {
   if (t == null || t.quoted) return null;
   var k = i + _anyPhraseAt(tokens, i, ctx, 'repeatWords');
   final lead = _startAt(tokens, k, ctx);
-  if (lead != null) k = lead.to + _anyPhraseAt(tokens, lead.to, ctx, 'repeatWords');
+  if (lead != null)
+    k = lead.to + _anyPhraseAt(tokens, lead.to, ctx, 'repeatWords');
   if (k == i) return _ruleAt(tokens, i, ctx);
   final m = _ruleAt(tokens, k, ctx);
   if (m == null || m.literal) return _ruleAt(tokens, i, ctx);
@@ -308,8 +417,16 @@ RecurrenceMatch? _ruleAt(List<Token> tokens, int i, DateContext ctx) {
         final pre = phraseAt(tokens, k, w.timesWords.before, '${w.code}:tb4');
         final count = countAt(tokens, k + pre, w);
         final countTok = _tok(tokens, k + pre);
-        if (count == null || countTok == null || !RegExp(r'^\d+$').hasMatch(countTok.norm)) continue;
-        final post = phraseAt(tokens, k + pre + count.n, w.timesWords.after, '${w.code}:taft');
+        if (count == null ||
+            countTok == null ||
+            !RegExp(r'^\d+$').hasMatch(countTok.norm))
+          continue;
+        final post = phraseAt(
+          tokens,
+          k + pre + count.n,
+          w.timesWords.after,
+          '${w.code}:taft',
+        );
         if (post != 0 && parseRule('$rule for ${count.count} times').ok) {
           rule += ' for ${count.count} times';
           k += pre + count.n + post;
@@ -321,7 +438,12 @@ RecurrenceMatch? _ruleAt(List<Token> tokens, int i, DateContext ctx) {
     final parsed = parseRule(rule);
     if (!parsed.ok) return;
     if (best == null || k > best!.to) {
-      best = RecurrenceMatch(rule: parsed.canonical!, from: i, to: k, start: start);
+      best = RecurrenceMatch(
+        rule: parsed.canonical!,
+        from: i,
+        to: k,
+        start: start,
+      );
     }
   }
 
@@ -340,11 +462,19 @@ RecurrenceMatch? _ruleAt(List<Token> tokens, int i, DateContext ctx) {
     if (p == null) {
       final literal = _countWeekdayAt(tokens, i + ev, v);
       if (literal != 0 && (best == null || i + ev + literal > best!.to)) {
-        best = RecurrenceMatch(rule: '', from: i, to: i + ev + literal, literal: true);
+        best = RecurrenceMatch(
+          rule: '',
+          from: i,
+          to: i + ev + literal,
+          literal: true,
+        );
       }
       continue;
     }
-    consider(p.pattern, i + ev + p.n + (p.monthly ? ofMonthAt(tokens, i + ev + p.n, ctx) : 0));
+    consider(
+      p.pattern,
+      i + ev + p.n + (p.monthly ? ofMonthAt(tokens, i + ev + p.n, ctx) : 0),
+    );
   }
   return best;
 }

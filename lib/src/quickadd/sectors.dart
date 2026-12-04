@@ -29,10 +29,10 @@ final RegExp _sectorRe = RegExp(r'^(\d{4})-(?:W(\d{2})|(\d{2})|Q(\d))$');
 const int _day = 86400000;
 
 int _toMs(String iso) => DateTime.utc(
-      int.parse(iso.substring(0, 4)),
-      int.parse(iso.substring(5, 7)),
-      int.parse(iso.substring(8, 10)),
-    ).millisecondsSinceEpoch;
+  int.parse(iso.substring(0, 4)),
+  int.parse(iso.substring(5, 7)),
+  int.parse(iso.substring(8, 10)),
+).millisecondsSinceEpoch;
 
 String _toIso(int ms) {
   final d = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
@@ -46,7 +46,8 @@ String _pad2(int n) => n.toString().padLeft(2, '0');
 String _pad4(int n) => n.toString().padLeft(4, '0');
 
 /// ISO weekday: 1 Monday … 7 Sunday (Dart's [DateTime.weekday] already is).
-int isoDow(String iso) => DateTime.fromMillisecondsSinceEpoch(_toMs(iso), isUtc: true).weekday;
+int isoDow(String iso) =>
+    DateTime.fromMillisecondsSinceEpoch(_toMs(iso), isUtc: true).weekday;
 
 /// The ISO week a date falls in.
 ({int year, int week}) isoWeekOf(String iso) {
@@ -74,7 +75,9 @@ Period? parseSector(Object? value) {
   if (year < 2000 || year > 2999) return null;
   if (m[2] != null) {
     final n = int.parse(m[2]!);
-    return n >= 1 && n <= isoWeeksIn(year) ? Period(kind: 'week', year: year, n: n) : null;
+    return n >= 1 && n <= isoWeeksIn(year)
+        ? Period(kind: 'week', year: year, n: n)
+        : null;
   }
   if (m[3] != null) {
     final n = int.parse(m[3]!);
@@ -92,8 +95,12 @@ String formatPeriod(Period p) {
 
 /// The period after `p`, of the same kind.
 Period nextOf(Period p) {
-  final max = p.kind == 'week' ? isoWeeksIn(p.year) : (p.kind == 'month' ? 12 : 4);
-  return p.n < max ? Period(kind: p.kind, year: p.year, n: p.n + 1) : Period(kind: p.kind, year: p.year + 1, n: 1);
+  final max = p.kind == 'week'
+      ? isoWeeksIn(p.year)
+      : (p.kind == 'month' ? 12 : 4);
+  return p.n < max
+      ? Period(kind: p.kind, year: p.year, n: p.n + 1)
+      : Period(kind: p.kind, year: p.year + 1, n: 1);
 }
 
 /// The viewer's current periods (design D3). This week is the ISO week holding the
@@ -109,7 +116,11 @@ Map<String, String> currentPeriods(String localDate, [int weekStart = 1]) {
   final year = int.parse(localDate.substring(0, 4));
   final monthN = int.parse(localDate.substring(5, 7));
   final month = Period(kind: 'month', year: year, n: monthN);
-  final quarter = Period(kind: 'quarter', year: year, n: ((monthN - 1) ~/ 3) + 1);
+  final quarter = Period(
+    kind: 'quarter',
+    year: year,
+    n: ((monthN - 1) ~/ 3) + 1,
+  );
   return {
     'this-week': formatPeriod(week),
     'next-week': formatPeriod(nextOf(week)),
@@ -123,5 +134,7 @@ Map<String, String> currentPeriods(String localDate, [int weekStart = 1]) {
 /// The sector a relative word means on the viewer's date, or null for an unknown word.
 String? resolvePhrase(String word, String localDate, [int weekStart = 1]) {
   final w = word.trim().toLowerCase().replaceAll(RegExp(r'[\s_]+'), '-');
-  return sectorWords.contains(w) ? currentPeriods(localDate, weekStart)[w] : null;
+  return sectorWords.contains(w)
+      ? currentPeriods(localDate, weekStart)[w]
+      : null;
 }

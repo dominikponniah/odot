@@ -66,7 +66,11 @@ class E2eeLifecycle {
     await session.putRecord(client, prepared.record);
     final stored = session.record;
     if (stored == null) {
-      throw const ApiException(500, 'encryption_failed', 'the server did not return the key record');
+      throw const ApiException(
+        500,
+        'encryption_failed',
+        'the server did not return the key record',
+      );
     }
     await session.adoptRecord(stored, prepared.accountKey);
     await db.setMeta(migrationKey, jsonEncode({'mode': 'encrypt'}));
@@ -86,7 +90,9 @@ class E2eeLifecycle {
     if (raw == null || raw.isEmpty) return null;
     try {
       final mode = (jsonDecode(raw) as Map)['mode']?.toString();
-      return mode == 'decrypt' ? E2eeMigrationMode.decrypt : E2eeMigrationMode.encrypt;
+      return mode == 'decrypt'
+          ? E2eeMigrationMode.decrypt
+          : E2eeMigrationMode.encrypt;
     } on Object {
       return null;
     }
@@ -103,7 +109,11 @@ class E2eeLifecycle {
     final rows = await db.allFields();
     final content = [
       for (final row in rows)
-        if (isContentField(row['entity']?.toString() ?? '', row['field']?.toString() ?? '')) row,
+        if (isContentField(
+          row['entity']?.toString() ?? '',
+          row['field']?.toString() ?? '',
+        ))
+          row,
     ];
     var done = 0;
     var sinceDrain = 0;
@@ -146,7 +156,9 @@ class E2eeLifecycle {
           updateLocal = true;
           needsWrite = true;
         }
-      } else if (value is String && value.isNotEmpty && value != '[Cannot decrypt]') {
+      } else if (value is String &&
+          value.isNotEmpty &&
+          value != '[Cannot decrypt]') {
         // The replica already shows plaintext, but the server may still hold
         // ciphertext: every personal content field gets a plaintext overwrite.
         wire = value;
@@ -154,7 +166,14 @@ class E2eeLifecycle {
       }
 
       if (needsWrite && wire != null) {
-        await repo.queueField(entity, id, field, wire, localValue: local, updateLocal: updateLocal);
+        await repo.queueField(
+          entity,
+          id,
+          field,
+          wire,
+          localValue: local,
+          updateLocal: updateLocal,
+        );
         sinceDrain++;
       }
       done++;
@@ -162,11 +181,14 @@ class E2eeLifecycle {
         await _drain();
         sinceDrain = 0;
       }
-      if (done % 50 == 0) onProgress?.call(E2eeMigrationProgress(done, content.length, mode));
+      if (done % 50 == 0)
+        onProgress?.call(E2eeMigrationProgress(done, content.length, mode));
     }
     await _drain();
     await db.deleteMeta(migrationKey);
-    onProgress?.call(E2eeMigrationProgress(content.length, content.length, mode));
+    onProgress?.call(
+      E2eeMigrationProgress(content.length, content.length, mode),
+    );
   }
 
   Future<void> _drain() async {
@@ -184,7 +206,9 @@ class E2eeLifecycle {
   Future<void> _guardFiles({required bool encrypting}) async {
     final files = [
       for (final attachment in await repo.allAttachments())
-        if (!attachment.isLink && (encrypting ? !attachment.encrypted : attachment.encrypted)) attachment,
+        if (!attachment.isLink &&
+            (encrypting ? !attachment.encrypted : attachment.encrypted))
+          attachment,
     ];
     if (files.isEmpty) return;
     throw AttachmentError(
@@ -196,9 +220,15 @@ class E2eeLifecycle {
 
   /// Disabling: delete the record first so no device keeps encrypting, keep the
   /// key, rewrite every field as plaintext, then forget the key.
-  Future<void> disable({void Function(E2eeMigrationProgress)? onProgress}) async {
+  Future<void> disable({
+    void Function(E2eeMigrationProgress)? onProgress,
+  }) async {
     if (!session.unlocked) {
-      throw const ApiException(409, 'locked', 'unlock this device before turning encryption off');
+      throw const ApiException(
+        409,
+        'locked',
+        'unlock this device before turning encryption off',
+      );
     }
     if (attachments == null) {
       await _guardFiles(encrypting: false);
@@ -222,13 +252,17 @@ class E2eeLifecycle {
   /// Removes superseded content operations after encryption is on, so old
   /// plaintext cannot be read from the operation history.
   Future<int> purgeHistory() async {
-    final json = await client.post('/api/v1/encryption/purge-history') as Map<String, dynamic>;
+    final json = await client.post(
+      '/api/v1/encryption/purge-history',
+    ) as Map<String, dynamic>;
     return (json['purged'] as num?)?.toInt() ?? 0;
   }
 
   /// For a device that kept the key but has no record (a disable interrupted
   /// after the server delete): finish the decrypt pass without another DELETE.
-  Future<void> finishDisable({void Function(E2eeMigrationProgress)? onProgress}) async {
+  Future<void> finishDisable({
+    void Function(E2eeMigrationProgress)? onProgress,
+  }) async {
     session.setSealing(false);
     await migrate(mode: E2eeMigrationMode.decrypt, onProgress: onProgress);
     await session.forget();

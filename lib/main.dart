@@ -1,23 +1,22 @@
-import 'package:material_ui/material_ui.dart';
-import 'l10n/app_localizations.dart';
-
 import 'package:home_widget/home_widget.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'src/util/log.dart';
+import 'l10n/app_localizations.dart';
 import 'src/app_state.dart';
 import 'src/headless_action_app.dart';
 import 'src/quick_add_app.dart';
 import 'src/reminder_sheet_app.dart';
-import 'src/task_sheet_app.dart';
 import 'src/reminders/service.dart';
-import 'src/system_bridge.dart';
 import 'src/security/app_lock.dart';
+import 'src/system_bridge.dart';
+import 'src/task_sheet_app.dart';
 import 'src/ui/app_lock_screen.dart';
+import 'src/ui/app_themes.dart';
 import 'src/ui/connect_screen.dart';
 import 'src/ui/home_screen.dart';
 import 'src/ui/mfa_enrolment_screen.dart';
 import 'src/ui/sync_gate_screen.dart';
-import 'src/ui/app_themes.dart';
+import 'src/util/log.dart';
 
 void main() {
   odotLog('--- app start ---');
@@ -86,7 +85,8 @@ class _OdotAppState extends State<OdotApp> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       _state.setForeground(false);
       _leftAt ??= DateTime.now();
       return;
@@ -99,7 +99,8 @@ class _OdotAppState extends State<OdotApp> with WidgetsBindingObserver {
       _state.setForeground(true);
       final left = _leftAt;
       _leftAt = null;
-      if (left != null && DateTime.now().difference(left) > _state.appLockDelay) {
+      if (left != null &&
+          DateTime.now().difference(left) > _state.appLockDelay) {
         AppLock.instance.lockNow();
       }
     }
@@ -140,8 +141,8 @@ class _OdotAppState extends State<OdotApp> with WidgetsBindingObserver {
         final signedIn = _state.mfaEnrolmentRequired
             ? MfaEnrolmentScreen(state: _state)
             : _state.isReady
-                ? HomeScreen(state: _state)
-                : SyncGateScreen(state: _state);
+            ? HomeScreen(state: _state)
+            : SyncGateScreen(state: _state);
         return AnimatedBuilder(
           animation: AppLock.instance,
           builder: (context, _) => MaterialApp(
@@ -167,10 +168,12 @@ class _OdotAppState extends State<OdotApp> with WidgetsBindingObserver {
               );
             },
             home: _state.isRestoring
-                ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                ? const Scaffold(
+                    body: Center(child: CircularProgressIndicator()),
+                  )
                 : !_state.isSignedIn
-                    ? ConnectScreen(state: _state)
-                    : AppLockGate(state: _state, child: signedIn),
+                ? ConnectScreen(state: _state)
+                : AppLockGate(state: _state, child: signedIn),
           ),
         );
       },

@@ -3,12 +3,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -21,10 +21,16 @@ void main() {
   var counter = 0;
 
   Future<(Repo, OdotDb, String)> buildRepo() async {
-    final path = p.join(Directory.systemTemp.path, 'otda_label_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db');
+    final path = p.join(
+      Directory.systemTemp.path,
+      'otda_label_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db',
+    );
     final db = await OdotDb.open(path: path);
     final clock = await HybridClock.load(db);
-    final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
+    final client = ApiClient(
+      baseUrl: Uri.parse('http://127.0.0.1:1'),
+      jar: CookieJar(),
+    );
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();
     return (Repo(db: db, clock: clock, engine: engine), db, path);
@@ -56,7 +62,11 @@ void main() {
 
   test('the names a quick-add line produced become ids', () async {
     final (repo, db, path) = await buildRepo();
-    final ids = await repo.resolveLabelNames(['shop', {'name': 'Errand'}, '']);
+    final ids = await repo.resolveLabelNames([
+      'shop',
+      {'name': 'Errand'},
+      '',
+    ]);
     expect(ids.length, 2);
     final labels = await repo.labels();
     expect(labels.map((l) => l.name), containsAll(['shop', 'Errand']));

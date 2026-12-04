@@ -26,11 +26,13 @@ class _LocalBackupCardState extends State<LocalBackupCard> {
     setState(() => _busy = true);
     try {
       final file = await const LocalBackup().create(db);
-      await SharePlus.instance.share(ShareParams(
-        files: [XFile(file.path, mimeType: 'application/json')],
-        subject: 'Odot local backup',
-        text: 'Keep this file somewhere safe. It is not encrypted by Odot.',
-      ));
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path, mimeType: 'application/json')],
+          subject: 'Odot local backup',
+          text: 'Keep this file somewhere safe. It is not encrypted by Odot.',
+        ),
+      );
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('backup.last', DateTime.now().millisecondsSinceEpoch);
       if (mounted) _say('Backup created. Store it somewhere safe.');
@@ -49,16 +51,26 @@ class _LocalBackupCardState extends State<LocalBackupCard> {
       allowedExtensions: const ['json'],
     );
     if (picked == null || !mounted) return;
-    final bytes = picked.path == null ? null : await File(picked.path!).readAsBytes();
+    final bytes = picked.path == null
+        ? null
+        : await File(picked.path!).readAsBytes();
     if (bytes == null || !mounted) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Restore this backup?'),
-        content: const Text('Everything currently on this device will be replaced by the backup.'),
+        content: const Text(
+          'Everything currently on this device will be replaced by the backup.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Restore')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Restore'),
+          ),
         ],
       ),
     );
@@ -90,13 +102,22 @@ class _LocalBackupCardState extends State<LocalBackupCard> {
           dense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           leading: const Icon(Icons.backup_rounded, size: 20),
-          title: Text(local ? 'Back up local data' : 'Back up this device',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
-          subtitle: Text(local
-              ? 'No server copy exists. Keep this file somewhere safe.'
-              : 'A local JSON copy, separate from the server export'),
+          title: Text(
+            local ? 'Back up local data' : 'Back up this device',
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontSize: 13),
+          ),
+          subtitle: Text(
+            local
+                ? 'No server copy exists. Keep this file somewhere safe.'
+                : 'A local JSON copy, separate from the server export',
+          ),
           trailing: _busy
-              ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
               : const Icon(Icons.chevron_right_rounded, size: 18),
           onTap: _busy ? null : _backup,
         ),
@@ -104,8 +125,11 @@ class _LocalBackupCardState extends State<LocalBackupCard> {
           dense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 16),
           leading: const Icon(Icons.restore_rounded, size: 20),
-          title: Text('Restore from backup',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 13)),
+          title: Text(
+            'Restore from backup',
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontSize: 13),
+          ),
           subtitle: const Text('Replaces the local replica with a backup file'),
           onTap: _busy ? null : _restore,
         ),

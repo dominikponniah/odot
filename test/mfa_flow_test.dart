@@ -12,19 +12,32 @@ library;
 // second factor.
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/auth/auth_service.dart';
-import 'package:otda/src/auth/mfa_service.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/auth/auth_service.dart';
+import 'package:odot/src/auth/mfa_service.dart';
 
-const server = String.fromEnvironment('OT_SERVER', defaultValue: 'http://127.0.0.1:18081');
-const email = String.fromEnvironment('OT_EMAIL', defaultValue: 'perf@example.com');
-const password = String.fromEnvironment('OT_PASSWORD', defaultValue: 'perf-password-10k');
+const server = String.fromEnvironment(
+  'OT_SERVER',
+  defaultValue: 'http://127.0.0.1:18081',
+);
+const email = String.fromEnvironment(
+  'OT_EMAIL',
+  defaultValue: 'perf@example.com',
+);
+const password = String.fromEnvironment(
+  'OT_PASSWORD',
+  defaultValue: 'perf-password-10k',
+);
 
 void main() {
   test('the second factor can be enrolled, inspected and turned off', () async {
     final client = ApiClient(baseUrl: Uri.parse(server), jar: CookieJar());
-    final outcome = await const AuthService().login(client, email: email, password: password);
+    final outcome = await const AuthService().login(
+      client,
+      email: email,
+      password: password,
+    );
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
     const mfa = MfaService();
 
@@ -76,7 +89,8 @@ String _totp(String base32Secret) {
   }
   final digest = Hmac(sha1, key).convert(message).bytes;
   final offset = digest.last & 0x0f;
-  final value = ((digest[offset] & 0x7f) << 24) |
+  final value =
+      ((digest[offset] & 0x7f) << 24) |
       ((digest[offset + 1] & 0xff) << 16) |
       ((digest[offset + 2] & 0xff) << 8) |
       (digest[offset + 3] & 0xff);

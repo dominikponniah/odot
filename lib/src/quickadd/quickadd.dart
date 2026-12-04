@@ -58,7 +58,8 @@ LabelRef? findLabel(String name, List<LabelRef> labels) {
     return best;
   }
 
-  return pick((l) => labelNameKey(l.name) == key) ?? pick((l) => fold(l.name) == fold(name));
+  return pick((l) => labelNameKey(l.name) == key) ??
+      pick((l) => fold(l.name) == fold(name));
 }
 
 /// What the app gets back: the title, the task fields the line set (the shape
@@ -108,7 +109,8 @@ Map<String, Object?> toTaskInput(
     out['day_part'] = r.dayPart;
   }
   if (r.recurrence != null) out['recurrence'] = r.recurrence;
-  if (r.reminders.isNotEmpty) out['reminders'] = [for (final x in r.reminders) x.toJson()];
+  if (r.reminders.isNotEmpty)
+    out['reminders'] = [for (final x in r.reminders) x.toJson()];
   if (r.projectId != null) out['project_id'] = r.projectId;
   if (r.labels.isNotEmpty) {
     final ids = <String>[];
@@ -181,7 +183,8 @@ QuickAddResult parseQuickAdd(
 /// text ends the line (ignoring trailing spaces) and the caret is at the very end
 /// with no selection. Otherwise -1, and Backspace edits text as usual.
 int chipAtCaret(List<Chip> chips, String value, int? selStart, int? selEnd) {
-  if (chips.isEmpty || selStart != value.length || selEnd != value.length) return -1;
+  if (chips.isEmpty || selStart != value.length || selEnd != value.length)
+    return -1;
   final end = value.trimRight().length;
   var last = -1;
   var lastEnd = -1;
@@ -199,7 +202,10 @@ int chipAtCaret(List<Chip> chips, String value, int? selStart, int? selEnd) {
 List<Span> dismissChip(List<Span> dismissed, Chip chip) {
   final out = [...dismissed];
   for (final s in chip.spans) {
-    if (!out.any((d) => d.start == s.start && d.end == s.end && d.text == s.text)) out.add(s);
+    if (!out.any(
+      (d) => d.start == s.start && d.end == s.end && d.text == s.text,
+    ))
+      out.add(s);
   }
   return out;
 }
@@ -207,7 +213,11 @@ List<Span> dismissChip(List<Span> dismissed, Chip chip) {
 /// The words a chip reads in the preview. Mirrors `chipText` in
 /// web/src/app/ParseChips.tsx, without its translations and long date words: the
 /// app-level view can translate; this is enough to render a preview line.
-String chipLabel(Chip chip, {List<ProjectRef> projects = const [], List<LabelRef> labels = const []}) {
+String chipLabel(
+  Chip chip, {
+  List<ProjectRef> projects = const [],
+  List<LabelRef> labels = const [],
+}) {
   final value = chip.value;
   switch (chip.kind) {
     case 'due':

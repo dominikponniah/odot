@@ -24,7 +24,8 @@ String? upcomingDay(Task task, List<Task> all, String today) {
 }
 
 /// Whether the task repeats at all, for the task sheet and the row.
-bool isRecurring(Task task) => (task.raw['recurrence']?.toString() ?? '').isNotEmpty;
+bool isRecurring(Task task) =>
+    (task.raw['recurrence']?.toString() ?? '').isNotEmpty;
 
 /// The stored rule, for display: canonical where it parses, as stored otherwise.
 String recurrenceLabel(Task task) {

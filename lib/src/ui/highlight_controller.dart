@@ -24,7 +24,8 @@ const Map<String, Color> highlightColors = {
   'spent': Color(0xFFD4A017),
 };
 
-Color highlightColor(String kind) => highlightColors[kind] ?? const Color(0xFF64748B);
+Color highlightColor(String kind) =>
+    highlightColors[kind] ?? const Color(0xFF64748B);
 
 /// A text controller that paints the phrases the quick-add parser understood, the way
 /// TickTick does: each kind in its own colour, live as the line is typed.
@@ -50,23 +51,43 @@ class HighlightingController extends TextEditingController {
     final t = text;
     return [
       for (final h in _highlights)
-        if (h.start >= 0 && h.end <= t.length && h.start < h.end && t.substring(h.start, h.end) == h.text) h,
+        if (h.start >= 0 &&
+            h.end <= t.length &&
+            h.start < h.end &&
+            t.substring(h.start, h.end) == h.text)
+          h,
     ];
   }
 
   @override
-  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
     final live = liveHighlights;
-    final composing = withComposing && value.composing.isValid && !value.composing.isCollapsed ? value.composing : null;
-    if (live.isEmpty) return super.buildTextSpan(context: context, style: style, withComposing: withComposing);
+    final composing =
+        withComposing && value.composing.isValid && !value.composing.isCollapsed
+        ? value.composing
+        : null;
+    if (live.isEmpty)
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
 
     final t = text;
     final cuts = <int>{0, t.length};
     for (final h in live) {
-      cuts..add(h.start)..add(h.end);
+      cuts
+        ..add(h.start)
+        ..add(h.end);
     }
     if (composing != null) {
-      cuts..add(composing.start.clamp(0, t.length))..add(composing.end.clamp(0, t.length));
+      cuts
+        ..add(composing.start.clamp(0, t.length))
+        ..add(composing.end.clamp(0, t.length));
     }
     final points = cuts.toList()..sort();
 

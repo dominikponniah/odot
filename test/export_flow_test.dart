@@ -11,20 +11,33 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/auth/auth_service.dart';
-import 'package:otda/src/data/export_service.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/auth/auth_service.dart';
+import 'package:odot/src/data/export_service.dart';
 import 'package:path/path.dart' as p;
 
-const server = String.fromEnvironment('OT_SERVER', defaultValue: 'http://127.0.0.1:18081');
-const email = String.fromEnvironment('OT_EMAIL', defaultValue: 'perf@example.com');
-const password = String.fromEnvironment('OT_PASSWORD', defaultValue: 'perf-password-10k');
+const server = String.fromEnvironment(
+  'OT_SERVER',
+  defaultValue: 'http://127.0.0.1:18081',
+);
+const email = String.fromEnvironment(
+  'OT_EMAIL',
+  defaultValue: 'perf@example.com',
+);
+const password = String.fromEnvironment(
+  'OT_PASSWORD',
+  defaultValue: 'perf-password-10k',
+);
 
 void main() {
   test('JSON and ZIP exports download from the server', () async {
     final client = ApiClient(baseUrl: Uri.parse(server), jar: CookieJar());
-    final outcome = await const AuthService().login(client, email: email, password: password);
+    final outcome = await const AuthService().login(
+      client,
+      email: email,
+      password: password,
+    );
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
 
     final dir = Directory(p.join('.tmp', 'export-flow'));
@@ -33,7 +46,9 @@ void main() {
     final service = ExportService(directory: () async => dir);
 
     final json = await service.download(client, format: ExportFormat.json);
-    final document = jsonDecode(await File(json.path).readAsString()) as Map<String, dynamic>;
+    final document = jsonDecode(
+      await File(json.path).readAsString(),
+    ) as Map<String, dynamic>;
     expect(document['format'], 'opentodo-export');
     expect(document['userId'], isNotEmpty);
     expect(document['tasks'], isA<List>());

@@ -16,7 +16,9 @@ class FailureMeter {
       return failure.message;
     }
     _unreachable++;
-    return _unreachable >= 2 ? 'Offline — your changes are saved on this phone' : null;
+    return _unreachable >= 2
+        ? 'Offline — your changes are saved on this phone'
+        : null;
   }
 
   /// A successful exchange clears the streak.

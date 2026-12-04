@@ -14,7 +14,12 @@ const _darkCard = Color(0xFF1A1A20);
 /// theme format exposes. The app uses these when the person has not picked an
 /// accent of their own.
 class OdotPalette {
-  const OdotPalette({required this.accent, required this.page, required this.card, required this.text});
+  const OdotPalette({
+    required this.accent,
+    required this.page,
+    required this.card,
+    required this.text,
+  });
 
   final Color accent;
   final Color page;
@@ -24,7 +29,8 @@ class OdotPalette {
   static OdotPalette fromSeeds(Map<String, dynamic> seeds) {
     Color? color(String key) {
       final value = seeds[key]?.toString() ?? '';
-      if (!value.startsWith('#') || (value.length != 7 && value.length != 9)) return null;
+      if (!value.startsWith('#') || (value.length != 7 && value.length != 9))
+        return null;
       final parsed = int.tryParse(value.substring(1), radix: 16);
       if (parsed == null) return null;
       return Color(value.length == 9 ? parsed : 0xFF000000 | parsed);
@@ -55,55 +61,76 @@ extension OdotColors on ColorScheme {
 
   /// A fill for inputs and unselected controls, slightly off the card.
   Color get field => Color.alphaBlend(
-        (_isDark ? Colors.white : Colors.black).withValues(alpha: _isDark ? 0.06 : 0.035),
-        card,
-      );
+    (_isDark ? Colors.white : Colors.black).withValues(
+      alpha: _isDark ? 0.06 : 0.035,
+    ),
+    card,
+  );
 
   /// The outline that separates a card from the page.
   Color get cardBorder => _isDark
-      ? (_isDark && surface == Colors.black ? const Color(0xFF232329) : const Color(0xFF2A2A33))
+      ? (_isDark && surface == Colors.black
+            ? const Color(0xFF232329)
+            : const Color(0xFF2A2A33))
       : const Color(0xFFE7E7EE);
 
   /// A soft lift for cards; dark surfaces separate by outline alone.
   List<BoxShadow> get softShadow => _isDark
       ? const []
       : const [
-          BoxShadow(color: Color(0x0D1B1B3A), blurRadius: 14, offset: Offset(0, 4)),
-          BoxShadow(color: Color(0x08000000), blurRadius: 2, offset: Offset(0, 1)),
+          BoxShadow(
+            color: Color(0x0D1B1B3A),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 2,
+            offset: Offset(0, 1),
+          ),
         ];
 
   /// The brand wash used on the logo, avatars and the workspace tile.
   LinearGradient get brandGradient => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [primary, Color.lerp(primary, tertiary, 0.75)!],
-      );
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [primary, Color.lerp(primary, tertiary, 0.75)!],
+  );
 }
 
 /// Priority colours: P1 red, P2 amber, P3 blue, P4 neutral. Fixed hues so a
 /// priority reads the same in every theme.
 Color priorityColor(int priority, ColorScheme scheme) => switch (priority) {
-      1 => const Color(0xFFE5484D),
-      2 => const Color(0xFFF08A24),
-      3 => const Color(0xFF3E8BE0),
-      _ => scheme.outline,
-    };
+  1 => const Color(0xFFE5484D),
+  2 => const Color(0xFFF08A24),
+  3 => const Color(0xFF3E8BE0),
+  _ => scheme.outline,
+};
 
 /// What a task detail is, so each kind keeps one colour everywhere: a date reads
 /// as a date at a glance, without reading the chip.
-enum DetailKind { date, time, repeat, deadline, start, estimate, energy, labels }
+enum DetailKind {
+  date,
+  time,
+  repeat,
+  deadline,
+  start,
+  estimate,
+  energy,
+  labels,
+}
 
 /// Fixed hues, like the priority colours, so a kind looks the same in every theme.
 Color detailColor(DetailKind kind) => switch (kind) {
-      DetailKind.date => const Color(0xFF4C93F0),
-      DetailKind.time => const Color(0xFF22B8A8),
-      DetailKind.repeat => const Color(0xFFA070E8),
-      DetailKind.deadline => const Color(0xFFF0803C),
-      DetailKind.start => const Color(0xFF6C78F0),
-      DetailKind.estimate => const Color(0xFF4DB872),
-      DetailKind.energy => const Color(0xFFD9A81E),
-      DetailKind.labels => const Color(0xFFE05C9F),
-    };
+  DetailKind.date => const Color(0xFF4C93F0),
+  DetailKind.time => const Color(0xFF22B8A8),
+  DetailKind.repeat => const Color(0xFFA070E8),
+  DetailKind.deadline => const Color(0xFFF0803C),
+  DetailKind.start => const Color(0xFF6C78F0),
+  DetailKind.estimate => const Color(0xFF4DB872),
+  DetailKind.energy => const Color(0xFFD9A81E),
+  DetailKind.labels => const Color(0xFFE05C9F),
+};
 
 /// The bundled faces a person can choose from. A null family is the
 /// platform's own font.
@@ -118,9 +145,16 @@ ThemeData buildTheme(
   VisualDensity? density,
 }) {
   final dark = brightness == Brightness.dark;
-  final base = ColorScheme.fromSeed(seedColor: palette?.accent ?? seed ?? _seed, brightness: brightness);
-  final surface = palette?.page ?? (!dark ? _lightPage : (amoled ? const Color(0xFF000000) : _darkPage));
-  final cardColor = palette?.card ?? (!dark ? _lightCard : (amoled ? const Color(0xFF0A0A0A) : _darkCard));
+  final base = ColorScheme.fromSeed(
+    seedColor: palette?.accent ?? seed ?? _seed,
+    brightness: brightness,
+  );
+  final surface =
+      palette?.page ??
+      (!dark ? _lightPage : (amoled ? const Color(0xFF000000) : _darkPage));
+  final cardColor =
+      palette?.card ??
+      (!dark ? _lightCard : (amoled ? const Color(0xFF0A0A0A) : _darkCard));
   final scheme = base.copyWith(
     surface: surface,
     onSurface: palette?.text ?? base.onSurface,
@@ -130,7 +164,9 @@ ThemeData buildTheme(
     surfaceContainerLow: cardColor,
     surfaceContainer: cardColor,
     surfaceContainerHigh: cardColor,
-    surfaceContainerHighest: dark ? Color.alphaBlend(Colors.white.withValues(alpha: 0.06), cardColor) : const Color(0xFFEDEDF3),
+    surfaceContainerHighest: dark
+        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.06), cardColor)
+        : const Color(0xFFEDEDF3),
   );
   final radius = BorderRadius.circular(14);
   final cardShape = RoundedRectangleBorder(
@@ -138,20 +174,41 @@ ThemeData buildTheme(
     side: BorderSide(color: scheme.cardBorder),
   );
 
-  OutlineInputBorder fieldBorder([Color color = Colors.transparent, double width = 1]) =>
-      OutlineInputBorder(borderRadius: radius, borderSide: BorderSide(color: color, width: width));
+  OutlineInputBorder fieldBorder([
+    Color color = Colors.transparent,
+    double width = 1,
+  ]) => OutlineInputBorder(
+    borderRadius: radius,
+    borderSide: BorderSide(color: color, width: width),
+  );
 
   // Start from the stock sizes, coloured from this scheme, then tune weights.
   // The family has to be on the ThemeData the text theme is derived from: a
   // `textTheme:` passed in explicitly wins over `ThemeData.fontFamily`, so
   // building these styles without it is why choosing Allo changed nothing.
-  final text = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: fontFamily).textTheme;
+  final text = ThemeData(
+    colorScheme: scheme,
+    useMaterial3: true,
+    fontFamily: fontFamily,
+  ).textTheme;
   final textTheme = text.copyWith(
-    headlineMedium: text.headlineMedium?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.8),
-    titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w700, letterSpacing: -0.4),
-    titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.2),
+    headlineMedium: text.headlineMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.8,
+    ),
+    titleLarge: text.titleLarge?.copyWith(
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.4,
+    ),
+    titleMedium: text.titleMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+      letterSpacing: -0.2,
+    ),
     bodyLarge: text.bodyLarge?.copyWith(letterSpacing: -0.1),
-    labelLarge: text.labelLarge?.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0),
+    labelLarge: text.labelLarge?.copyWith(
+      fontWeight: FontWeight.w600,
+      letterSpacing: 0,
+    ),
     labelMedium: text.labelMedium?.copyWith(fontWeight: FontWeight.w600),
   );
 
@@ -177,7 +234,9 @@ ThemeData buildTheme(
       filled: true,
       fillColor: scheme.field,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      hintStyle: TextStyle(color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
+      hintStyle: TextStyle(
+        color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
+      ),
       prefixIconColor: scheme.onSurfaceVariant,
       border: fieldBorder(),
       enabledBorder: fieldBorder(),
@@ -196,7 +255,10 @@ ThemeData buildTheme(
       selectedColor: scheme.primary,
       selectedTileColor: scheme.primary.withValues(alpha: 0.12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      titleTextStyle: textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w500, color: scheme.onSurface),
+      titleTextStyle: textTheme.bodyLarge?.copyWith(
+        fontWeight: FontWeight.w500,
+        color: scheme.onSurface,
+      ),
     ),
     drawerTheme: DrawerThemeData(
       backgroundColor: scheme.card,
@@ -213,7 +275,9 @@ ThemeData buildTheme(
       labelStyle: textTheme.labelLarge,
       unselectedLabelStyle: textTheme.labelLarge,
       dividerColor: scheme.hairline,
-      overlayColor: WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.06)),
+      overlayColor: WidgetStatePropertyAll(
+        scheme.primary.withValues(alpha: 0.06),
+      ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: scheme.primary),
     filledButtonTheme: FilledButtonThemeData(
@@ -261,15 +325,25 @@ ThemeData buildTheme(
       backgroundColor: scheme.card,
       surfaceTintColor: Colors.transparent,
       indicatorColor: scheme.primary.withValues(alpha: 0.14),
-      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      labelTextStyle: WidgetStateProperty.resolveWith((states) => textTheme.labelMedium?.copyWith(
-            fontSize: 12,
-            color: states.contains(WidgetState.selected) ? scheme.primary : scheme.onSurfaceVariant,
-          )),
-      iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
-            size: 24,
-            color: states.contains(WidgetState.selected) ? scheme.primary : scheme.onSurfaceVariant,
-          )),
+      indicatorShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith(
+        (states) => textTheme.labelMedium?.copyWith(
+          fontSize: 12,
+          color: states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
+      iconTheme: WidgetStateProperty.resolveWith(
+        (states) => IconThemeData(
+          size: 24,
+          color: states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.onSurfaceVariant,
+        ),
+      ),
     ),
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: scheme.card,
@@ -277,7 +351,9 @@ ThemeData buildTheme(
       modalBackgroundColor: scheme.card,
       showDragHandle: true,
       dragHandleColor: scheme.outlineVariant,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: scheme.card,
@@ -294,7 +370,11 @@ ThemeData buildTheme(
         side: BorderSide(color: scheme.cardBorder),
       ),
     ),
-    dividerTheme: DividerThemeData(color: scheme.hairline, thickness: 1, space: 1),
+    dividerTheme: DividerThemeData(
+      color: scheme.hairline,
+      thickness: 1,
+      space: 1,
+    ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

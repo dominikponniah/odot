@@ -3,13 +3,14 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 
 import 'api/api_client.dart';
 import 'api/api_exception.dart';
 import 'api/cookie_jar.dart';
+import 'appearance_controller.dart';
 import 'auth/auth_service.dart';
 import 'auth/mfa_service.dart';
 import 'auth/session_store.dart';
@@ -17,16 +18,15 @@ import 'data/clock.dart';
 import 'data/db.dart';
 import 'data/failure_meter.dart';
 import 'data/instance_theme.dart';
-import 'data/server_history.dart';
 import 'data/repo.dart';
+import 'data/server_history.dart';
+import 'data/sync_engine.dart';
 import 'e2ee/session.dart';
-import 'appearance_controller.dart';
 import 'prefs.dart';
 import 'reminders/service.dart';
 import 'security/app_lock.dart';
-import 'system_bridge.dart';
-import 'data/sync_engine.dart';
 import 'sync_controller.dart';
+import 'system_bridge.dart';
 import 'util/log.dart';
 
 /// What the first copy of the account is doing. The home screen is only shown
@@ -46,14 +46,15 @@ enum LocalLoginChoice {
 /// plus the local replica and the sync loop behind it.
 class AppState extends ChangeNotifier {
   AppState({AuthService? auth, SessionStore? store})
-      : _auth = auth ?? const AuthService(),
-        _store = store ?? SessionStore() {
+    : _auth = auth ?? const AuthService(),
+      _store = store ?? SessionStore() {
     appearance.addListener(notifyListeners);
     _syncController = SyncController(
       sync: _syncQuietly,
       canPoll: () => _engine != null && !_engine!.localOnly,
       failed: () => _syncError != null,
-      onStartLive: () => unawaited(_engine?.startLive() ?? Future<void>.value()),
+      onStartLive: () =>
+          unawaited(_engine?.startLive() ?? Future<void>.value()),
       onStopLive: () => _engine?.stopLive(),
     );
   }
@@ -79,7 +80,8 @@ class AppState extends ChangeNotifier {
   int _quarantineCount = 0;
   String _rejectionReason = '';
   int get rejectedCount => _rejectedCount;
-  String? get latestRejectedReason => _rejectionReason.isEmpty ? null : _rejectionReason;
+  String? get latestRejectedReason =>
+      _rejectionReason.isEmpty ? null : _rejectionReason;
   int get quarantineCount => _quarantineCount;
   String get rejectionReason => _rejectionReason;
 
@@ -187,13 +189,16 @@ class AppState extends ChangeNotifier {
       return;
     }
     try {
-      await E2eeSession.instance.fetchRecord(client).timeout(const Duration(seconds: 5));
+      await E2eeSession.instance
+          .fetchRecord(client)
+          .timeout(const Duration(seconds: 5));
     } on Object catch (e) {
       // Offline, or the route is missing: the cached copy decides. This must never
       // abort opening the replica, or nothing syncs at all.
       odotLog('ODOT/e2ee: record fetch failed: $e');
     }
-    e2eeLocked.value = E2eeSession.instance.enabled && !E2eeSession.instance.unlocked;
+    e2eeLocked.value =
+        E2eeSession.instance.enabled && !E2eeSession.instance.unlocked;
   }
 
   /// Called after a successful unlock: the key is in the keystore, so the next
@@ -214,6 +219,7 @@ class AppState extends ChangeNotifier {
     await syncNow();
     unawaited(afterDataChanged());
   }
+
   StoredAccount? get account => _account;
   ServerInfo? get server => _server;
   Repo? get repo => _repo;
@@ -260,7 +266,8 @@ class AppState extends ChangeNotifier {
   /// an API token cannot step up.
   Future<void> reauth({String? password, String? code}) async {
     final client = _client;
-    if (client == null) throw const ApiException(0, 'not_signed_in', 'sign in first');
+    if (client == null)
+      throw const ApiException(0, 'not_signed_in', 'sign in first');
     await _auth.reauth(client, password: password, code: code);
   }
 
@@ -287,7 +294,10 @@ class AppState extends ChangeNotifier {
   Future<void> _rememberServer(String url) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final list = rememberServer(prefs.getStringList(_serversPref) ?? const [], url);
+      final list = rememberServer(
+        prefs.getStringList(_serversPref) ?? const [],
+        url,
+      );
       await prefs.setStringList(_serversPref, list);
     } on Object {
       // remembering is a convenience, never a failure
@@ -336,7 +346,7 @@ class AppState extends ChangeNotifier {
     final account = _account;
     if (client == null || account == null) return;
     try {
-      final profile = await AuthService().me(client);
+      final profile = await const AuthService().me(client);
       final raw = profile['avatarVersion'];
       final version = raw is num ? raw.toInt() : 0;
       final id = Uri.encodeComponent(account.userId);
@@ -356,7 +366,8 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setThemeChoice(String choice) => appearance.setThemeChoice(choice);
+  Future<void> setThemeChoice(String choice) =>
+      appearance.setThemeChoice(choice);
 
   /// `dark` or `amoled`, independent of whether the app is in light or dark.
   Future<void> setDarkStyle(String style) => appearance.setDarkStyle(style);
@@ -368,7 +379,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> setRowDetails(String value) => appearance.setRowDetails(value);
 
-  Future<void> setShowWeekStats(bool value) => appearance.setShowWeekStats(value);
+  Future<void> setShowWeekStats(bool value) =>
+      appearance.setShowWeekStats(value);
 
   /// Turns the UI lock on or off. Enabling from Settings passes `lock: false`
   /// because the user just authenticated; a cold start locks it.
@@ -376,7 +388,7 @@ class AppState extends ChangeNotifier {
     _appLockEnabled = value;
     AppLock.instance.setEnabled(value, lock: lock);
     notifyListeners();
-    await BoolPref(appLockPref).write(value);
+    await const BoolPref(appLockPref).write(value);
   }
 
   /// Seconds the app may stay in the background before asking again. 0 locks on
@@ -384,20 +396,21 @@ class AppState extends ChangeNotifier {
   Future<void> setAppLockDelay(int seconds) async {
     _appLockDelay = seconds.clamp(0, 300);
     notifyListeners();
-    await IntPref(appLockDelayPref).write(_appLockDelay);
+    await const IntPref(appLockDelayPref).write(_appLockDelay);
   }
 
   Future<void> setHideRecents(bool value) async {
     _hideRecents = value;
     notifyListeners();
     await SystemBridge.setSecureScreen(value);
-    await BoolPref(hideRecentsPref).write(value);
+    await const BoolPref(hideRecentsPref).write(value);
   }
 
   /// The accent colour (`#rrggbb`), or null to follow the instance default.
   Future<void> setAccent(String? hex) => appearance.setAccent(hex);
 
-  Future<void> _setPref(String key, String value) => StringPref(key).write(value);
+  Future<void> _setPref(String key, String value) =>
+      StringPref(key).write(value);
 
   /// Reads the instance theme and keeps the seeds of its default light/dark
   /// theme. Only `instance:<id>` defaults are used; a built-in default keeps
@@ -406,7 +419,8 @@ class AppState extends ChangeNotifier {
     final client = _client;
     if (client == null) return;
     try {
-      final json = await client.get('/api/v1/themes/instance') as Map<String, dynamic>;
+      final json =
+          await client.get('/api/v1/themes/instance') as Map<String, dynamic>;
       final seeds = instanceThemeSeeds(json);
       _instanceLightSeeds = seeds.light;
       _instanceDarkSeeds = seeds.dark;
@@ -422,14 +436,17 @@ class AppState extends ChangeNotifier {
 
   Future<void> setUseAllo(bool value) => appearance.setUseAllo(value);
 
-  StoredAccount _localAccount({required String dbName, String userName = 'Odot'}) => StoredAccount(
-        serverUrl: '',
-        jar: CookieJar(),
-        method: AuthMethod.local,
-        userId: 'local',
-        userName: userName,
-        dbName: dbName,
-      );
+  StoredAccount _localAccount({
+    required String dbName,
+    String userName = 'Odot',
+  }) => StoredAccount(
+    serverUrl: '',
+    jar: CookieJar(),
+    method: AuthMethod.local,
+    userId: 'local',
+    userName: userName,
+    dbName: dbName,
+  );
 
   String _replicaName(StoredAccount account) {
     if (account.dbName != null) return account.dbName!;
@@ -458,7 +475,9 @@ class AppState extends ChangeNotifier {
     await _closeReplica();
     final local = _localAccount(
       dbName: name,
-      userName: account?.userName.isNotEmpty == true ? account!.userName : 'Odot',
+      userName: account?.userName.isNotEmpty == true
+          ? account!.userName
+          : 'Odot',
     );
     await _store.write(local);
     await E2eeSession.instance.forget();
@@ -595,20 +614,36 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  ApiClient newClient(Uri server) => ApiClient(baseUrl: server, jar: CookieJar());
+  ApiClient newClient(Uri server) =>
+      ApiClient(baseUrl: server, jar: CookieJar());
 
   Future<ServerInfo> probe(ApiClient client) => _auth.health(client);
 
-  Future<LoginOutcome> signInWithPassword(ApiClient client, String email, String password) async {
+  Future<LoginOutcome> signInWithPassword(
+    ApiClient client,
+    String email,
+    String password,
+  ) async {
     final outcome = await _auth.login(client, email: email, password: password);
-    if (outcome.signedIn != null) await _adopt(client, outcome.signedIn!, AuthMethod.session);
+    if (outcome.signedIn != null)
+      await _adopt(client, outcome.signedIn!, AuthMethod.session);
     return outcome;
   }
 
-  Future<void> finishMfa(ApiClient client, String challenge,
-      {String? code, String? recoveryCode, bool remember = false}) async {
-    final signed = await _auth.submitMfa(client,
-        challenge: challenge, code: code, recoveryCode: recoveryCode, remember: remember);
+  Future<void> finishMfa(
+    ApiClient client,
+    String challenge, {
+    String? code,
+    String? recoveryCode,
+    bool remember = false,
+  }) async {
+    final signed = await _auth.submitMfa(
+      client,
+      challenge: challenge,
+      code: code,
+      recoveryCode: recoveryCode,
+      remember: remember,
+    );
     await _adopt(client, signed, AuthMethod.session);
   }
 
@@ -617,7 +652,11 @@ class AppState extends ChangeNotifier {
     await _adopt(client, signed, AuthMethod.token);
   }
 
-  Future<void> _adopt(ApiClient client, SignedIn signed, AuthMethod method) async {
+  Future<void> _adopt(
+    ApiClient client,
+    SignedIn signed,
+    AuthMethod method,
+  ) async {
     if (isLocalOnly) {
       _pendingClient?.close();
       _pendingClient = client;
@@ -649,7 +688,9 @@ class AppState extends ChangeNotifier {
     odotLog('auth: server ${_server?.version}, reading the second factor');
     await refreshMfaStatus();
     if (mfaEnrolmentRequired) {
-      odotLog('auth: the server requires two-factor enrolment before anything else');
+      odotLog(
+        'auth: the server requires two-factor enrolment before anything else',
+      );
       notifyListeners();
       return;
     }
@@ -658,7 +699,9 @@ class AppState extends ChangeNotifier {
     // passphrase now, and an ordinary account answers 404 and carries on unchanged.
     _encryptionReady = loadEncryption();
     await _encryptionReady;
-    odotLog('auth: encrypted=${E2eeSession.instance.enabled} unlocked=${E2eeSession.instance.unlocked}');
+    odotLog(
+      'auth: encrypted=${E2eeSession.instance.enabled} unlocked=${E2eeSession.instance.unlocked}',
+    );
     await _openReplica();
     // The instance theme is decoration: it never delays opening the app.
     unawaited(loadInstanceTheme());
@@ -682,7 +725,12 @@ class AppState extends ChangeNotifier {
     // reminder plan, so nothing has to remember to call the refresh itself.
     db.onWrite = _scheduleAfterChange;
     final clock = await HybridClock.load(db);
-    final engine = SyncEngine(db: db, client: client, clock: clock, localOnly: local);
+    final engine = SyncEngine(
+      db: db,
+      client: client,
+      clock: clock,
+      localOnly: local,
+    );
     await engine.open();
     odotLog('replica: engine open');
     _db = db;
@@ -760,12 +808,19 @@ class AppState extends ChangeNotifier {
         return;
       }
       odotLog('replica: first copy starting at cursor ${engine.cursorForTest}');
-      final result = await engine.exchange(fullSync: true, onProgress: (progress) {
-        _gateProgress = progress;
-        notifyListeners();
-      });
+      final result = await engine.exchange(
+        fullSync: true,
+        onProgress: (progress) {
+          _gateProgress = progress;
+          notifyListeners();
+        },
+      );
       if (!engine.fullSyncDone) {
-        throw const ApiException(0, 'sync_incomplete', 'the first sync did not reach the end');
+        throw const ApiException(
+          0,
+          'sync_incomplete',
+          'the first sync did not reach the end',
+        );
       }
       _gate = SyncGate.ready;
       _lastSync = DateTime.now();
@@ -776,8 +831,10 @@ class AppState extends ChangeNotifier {
         _quarantineCount = await _db!.quarantineCount();
         _rejectionReason = await _db!.latestRejectedReason() ?? '';
       }
-      odotLog('replica: first copy done: ${result.pulled} op(s) in ${result.pages} page(s), '
-          '${DateTime.now().difference(_gateStarted ?? DateTime.now()).inMilliseconds} ms');
+      odotLog(
+        'replica: first copy done: ${result.pulled} op(s) in ${result.pages} page(s), '
+        '${DateTime.now().difference(_gateStarted ?? DateTime.now()).inMilliseconds} ms',
+      );
       _startSyncLoop();
     } on E2eeLockedException {
       _gate = SyncGate.locked;
@@ -817,14 +874,17 @@ class AppState extends ChangeNotifier {
   /// A failure sentence for the gate, where there is no status line to explain
   /// a raw socket error.
   String _gateMessage(ApiException e) => switch (e.code) {
-        'network' || 'timeout' =>
-          'Could not reach the server. Check your connection, then try again.',
-        'mfa_enrolment_required' =>
-          'This server requires two-factor authentication. Set it up in Settings first.',
-        'reauth_required' => 'Confirm your password to continue.',
-        'invalid_credentials' => 'The server did not accept this session. Sign in again.',
-        _ => e.message.isEmpty ? 'The server could not finish the first sync.' : e.message,
-      };
+    'network' || 'timeout' =>
+      'Could not reach the server. Check your connection, then try again.',
+    'mfa_enrolment_required' => 'This server requires two-factor authentication. Set it up in Settings first.',
+    'reauth_required' => 'Confirm your password to continue.',
+    'invalid_credentials' =>
+      'The server did not accept this session. Sign in again.',
+    _ =>
+      e.message.isEmpty
+          ? 'The server could not finish the first sync.'
+          : e.message,
+  };
 
   /// What a failed exchange is worth saying.
   ///
@@ -890,7 +950,9 @@ class AppState extends ChangeNotifier {
 
   /// Runs an exchange and folds the outcome into the UI state.
   Future<SyncResult?> syncNow() async {
-    odotLog('ODOT/sync: asked (engine=${_engine != null} client=${_client != null})');
+    odotLog(
+      'ODOT/sync: asked (engine=${_engine != null} client=${_client != null})',
+    );
     final engine = _engine;
     if (engine == null || engine.localOnly) return null;
     // The first copy belongs to the gate; a timer or a wake-up must not race it.
@@ -905,7 +967,9 @@ class AppState extends ChangeNotifier {
     try {
       odotLog('ODOT/sync: exchanging');
       final result = await engine.exchange();
-      odotLog('ODOT/sync: done applied=${result.applied} pulled=${result.pulled} pending=${result.pending} pages=${result.pages}');
+      odotLog(
+        'ODOT/sync: done applied=${result.applied} pulled=${result.pulled} pending=${result.pending} pages=${result.pages}',
+      );
       _lastSync = DateTime.now();
       _syncError = null;
       _sessionExpired = false;
@@ -964,7 +1028,7 @@ class AppState extends ChangeNotifier {
   Future<void> _syncQuietly() async {
     try {
       await syncNow();
-    } catch (_) {
+    } on Object catch (_) {
       // the status line already carries the error
     }
   }

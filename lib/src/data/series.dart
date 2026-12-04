@@ -23,7 +23,9 @@ String occurrenceDateOf(Task series, String today) => series.dueDate ?? today;
 /// the web's `occurrenceId`): sha256 of `occurrence:<seriesId>:<date>` cut to a
 /// version-8 UUID, so every client lands on the same row.
 String occurrenceIdOf(String seriesId, String date) {
-  final bytes = [...sha256.convert(utf8.encode('occurrence:$seriesId:$date')).bytes].sublist(0, 16);
+  final bytes = [
+    ...sha256.convert(utf8.encode('occurrence:$seriesId:$date')).bytes,
+  ].sublist(0, 16);
   bytes[6] = (bytes[6] & 0x0f) | 0x80;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;
   final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
@@ -35,7 +37,11 @@ String occurrenceIdOf(String seriesId, String date) {
 String addDays(String day, int days) {
   final parsed = DateTime.tryParse(day);
   if (parsed == null) return day;
-  final moved = DateTime.utc(parsed.year, parsed.month, parsed.day).add(Duration(days: days));
+  final moved = DateTime.utc(
+    parsed.year,
+    parsed.month,
+    parsed.day,
+  ).add(Duration(days: days));
   return '${moved.year.toString().padLeft(4, '0')}-'
       '${moved.month.toString().padLeft(2, '0')}-'
       '${moved.day.toString().padLeft(2, '0')}';
@@ -47,7 +53,11 @@ String shiftDate(String date, String from, String to) {
   final f = DateTime.tryParse(from);
   final t = DateTime.tryParse(to);
   if (d == null || f == null || t == null) return date;
-  final moved = DateTime.utc(d.year, d.month, d.day).add(Duration(days: t.difference(f).inDays));
+  final moved = DateTime.utc(
+    d.year,
+    d.month,
+    d.day,
+  ).add(Duration(days: t.difference(f).inDays));
   return '${moved.year.toString().padLeft(4, '0')}-'
       '${moved.month.toString().padLeft(2, '0')}-'
       '${moved.day.toString().padLeft(2, '0')}';
@@ -69,7 +79,10 @@ Map<String, Object?> movedDates(Task series, String next, String today) {
   for (final key in const ['deadline', 'start']) {
     final value = series.raw[key];
     if (value is Map && value['date'] != null) {
-      out[key] = {...value.cast<String, Object?>(), 'date': shiftDate(value['date'].toString(), from, next)};
+      out[key] = {
+        ...value.cast<String, Object?>(),
+        'date': shiftDate(value['date'].toString(), from, next),
+      };
     } else if (value is String && value.isNotEmpty && value != 'someday') {
       out[key] = shiftDate(value, from, next);
     }
@@ -79,7 +92,12 @@ Map<String, Object?> movedDates(Task series, String next, String today) {
 
 /// The record that stands for one finished occurrence: the series' fields on that
 /// date, without the rule.
-Map<String, Object?> occurrenceFields(Task series, String date, int now, String today) {
+Map<String, Object?> occurrenceFields(
+  Task series,
+  String date,
+  int now,
+  String today,
+) {
   final raw = series.raw;
   final fields = <String, Object?>{...movedDates(series, date, today)};
   for (final key in const [
@@ -123,22 +141,32 @@ class SeriesRecord {
 List<SeriesRecord> recordsOf(String seriesId, Iterable<Task> tasks) {
   final out = <SeriesRecord>[];
   for (final task in tasks) {
-    if (task.isDeleted || task.raw['series_id']?.toString() != seriesId) continue;
+    if (task.isDeleted || task.raw['series_id']?.toString() != seriesId)
+      continue;
     final date = task.raw['occurrence_date']?.toString();
     if (date == null || date.isEmpty) continue;
-    final state = !task.isCompleted ? 'open' : (task.skipped ? 'skipped' : 'done');
+    final state = !task.isCompleted
+        ? 'open'
+        : (task.skipped ? 'skipped' : 'done');
     out.add(SeriesRecord(task, date, state));
   }
   return out;
 }
 
 /// The exception dates of a series: every date a record stands for.
-Set<String> exceptionDatesOf(String seriesId, Iterable<Task> tasks) =>
-    {for (final record in recordsOf(seriesId, tasks)) record.date};
+Set<String> exceptionDatesOf(String seriesId, Iterable<Task> tasks) => {
+  for (final record in recordsOf(seriesId, tasks)) record.date,
+};
 
 /// What `for N times` has used, and which dates are exceptions.
 class SeriesBudget {
-  SeriesBudget({required this.taken, required this.done, required this.open, required this.except, required this.own});
+  SeriesBudget({
+    required this.taken,
+    required this.done,
+    required this.open,
+    required this.except,
+    required this.own,
+  });
 
   /// Occurrences used before the series' current one.
   final int taken;
@@ -156,7 +184,11 @@ class SeriesBudget {
 ///
 /// shortcut: series splits (one series continuing as another) are not modelled, so
 /// a split made in the web app counts as an ordinary series here.
-SeriesBudget seriesBudget(Task series, Iterable<Task> tasks, {String? exceptDate}) {
+SeriesBudget seriesBudget(
+  Task series,
+  Iterable<Task> tasks, {
+  String? exceptDate,
+}) {
   var done = 0;
   var open = 0;
   final except = <String>{};
@@ -171,13 +203,25 @@ SeriesBudget seriesBudget(Task series, Iterable<Task> tasks, {String? exceptDate
       open++;
     }
   }
-  return SeriesBudget(taken: done + open, done: done, open: open, except: except, own: own);
+  return SeriesBudget(
+    taken: done + open,
+    done: done,
+    open: open,
+    except: except,
+    own: own,
+  );
 }
 
 /// The next occurrence after finishing the one in front of you, or null when the
 /// series is over (`count` used up, or past `until`). The web's
 /// `followingOccurrence`.
-String? followingOccurrence(String rule, String? due, String today, String completedOn, int taken) {
+String? followingOccurrence(
+  String rule,
+  String? due,
+  String today,
+  String completedOn,
+  int taken,
+) {
   final parsed = rules.parseRule(rule);
   if (!parsed.ok) return null;
   final r = parsed.rule!;
@@ -194,11 +238,24 @@ String? followingOccurrence(String rule, String? due, String today, String compl
 }
 
 /// The next occurrence that is not an exception date.
-String? nextFree(String rule, String? due, String today, String completedOn, int taken, Set<String> except) {
+String? nextFree(
+  String rule,
+  String? due,
+  String today,
+  String completedOn,
+  int taken,
+  Set<String> except,
+) {
   var next = followingOccurrence(rule, due, today, completedOn, taken);
   for (var guard = 0; next != null && except.contains(next); guard++) {
     if (guard == 3700) return null;
-    next = followingOccurrence(rule, next, today, rule.contains('after completion') ? next : today, taken);
+    next = followingOccurrence(
+      rule,
+      next,
+      today,
+      rule.contains('after completion') ? next : today,
+      taken,
+    );
   }
   return next;
 }
@@ -223,7 +280,14 @@ String? nextOccurrenceAfter(Task series, List<Task> tasks, String today) {
   final rule = series.raw['recurrence']?.toString() ?? '';
   if (!rules.parseRule(rule).ok) return null;
   final budget = seriesBudget(series, tasks);
-  var next = nextFree(rule, series.dueDate, today, today, budget.taken, budget.except);
+  var next = nextFree(
+    rule,
+    series.dueDate,
+    today,
+    today,
+    budget.taken,
+    budget.except,
+  );
   for (var guard = 0; next != null && next.compareTo(today) <= 0; guard++) {
     if (guard == 3700) return null;
     next = nextFree(rule, next, today, today, budget.taken, budget.except);

@@ -174,7 +174,7 @@ The product overview stays here. The engineering notes live in the docs:
 | [Sign-in](docs/sign-in.md) | Sessions, API tokens and the platform keystore. |
 | [Testing](docs/testing.md) | Local commands, test groups and the integration server. |
 | [Releasing](docs/releasing.md) | CI, the release workflow and the signing secrets. |
-| [API spec](docs/api-spec.md) | Regenerating spec/API.md and the filtered OpenAPI file. |
+| [API spec](docs/api-spec.md) | Regenerating the API notes; the generated `spec/` materials live on the `docs` branch. |
 | [OpenTodo impact history](docs/IMPACT.md) | Every upstream release, compatibility status and remaining gaps. |
 
 ## Install

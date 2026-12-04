@@ -5,9 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../app_state.dart';
 import '../data/sync_engine.dart';
 import 'e2ee_unlock_sheet.dart';
-import 'widgets.dart';
-
 import 'sign_out_dialog.dart';
+import 'widgets.dart';
 
 /// The first copy of the account, before the task list exists.
 ///

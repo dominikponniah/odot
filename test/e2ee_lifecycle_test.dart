@@ -3,14 +3,14 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
-import 'package:otda/src/e2ee/lifecycle.dart';
-import 'package:otda/src/e2ee/session.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
+import 'package:odot/src/e2ee/lifecycle.dart';
+import 'package:odot/src/e2ee/session.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -35,22 +35,34 @@ void main() {
       baseUrl: Uri.parse('https://test.invalid'),
       jar: CookieJar(),
       httpClient: MockClient((request) async {
-        if (request.method == 'PUT' && request.url.path == '/api/v1/encryption/keys') {
+        if (request.method == 'PUT' &&
+            request.url.path == '/api/v1/encryption/keys') {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
-          return http.Response(jsonEncode({'keys': body}), 201, headers: {'content-type': 'application/json'});
+          return http.Response(
+            jsonEncode({'keys': body}),
+            201,
+            headers: {'content-type': 'application/json'},
+          );
         }
         if (request.method == 'POST' && request.url.path == '/api/v1/sync') {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           for (final op in (body['ops'] as List?) ?? const []) {
-            if (op is Map) wire['${op['entity']}:${op['entityId']}:${op['field']}'] = op['value'];
+            if (op is Map)
+              wire['${op['entity']}:${op['entityId']}:${op['field']}'] =
+                  op['value'];
           }
-          return http.Response('{"cursor":1,"ops":[],"applied":0,"rejected":[]}', 200);
+          return http.Response(
+            '{"cursor":1,"ops":[],"applied":0,"rejected":[]}',
+            200,
+          );
         }
-        if (request.method == 'DELETE' && request.url.path == '/api/v1/encryption/keys') {
+        if (request.method == 'DELETE' &&
+            request.url.path == '/api/v1/encryption/keys') {
           deletes++;
           return http.Response('', 204);
         }
-        if (request.method == 'POST' && request.url.path == '/api/v1/encryption/purge-history') {
+        if (request.method == 'POST' &&
+            request.url.path == '/api/v1/encryption/purge-history') {
           return http.Response('{"purged":3,"notice":"history purged"}', 200);
         }
         return http.Response('', 204);
@@ -67,7 +79,10 @@ void main() {
       extra: {'description': 'a note'},
     );
     final sharedProject = await repo.createProject('Shared');
-    final sharedTask = await repo.createTask('Shared title', projectId: sharedProject.id);
+    final sharedTask = await repo.createTask(
+      'Shared title',
+      projectId: sharedProject.id,
+    );
     await db.setMeta(
       'sync.memberships',
       jsonEncode([
@@ -91,8 +106,14 @@ void main() {
     expect(E2eeSession.instance.unlocked, isTrue);
 
     String titleWire(String id) => wire['task:$id:title']?.toString() ?? '';
-    expect(await _rawField(db, 'task', personalTask.id, 'title'), 'Private title');
-    expect(await _rawField(db, 'task', personalTask.id, 'description'), 'a note');
+    expect(
+      await _rawField(db, 'task', personalTask.id, 'title'),
+      'Private title',
+    );
+    expect(
+      await _rawField(db, 'task', personalTask.id, 'description'),
+      'a note',
+    );
     expect(titleWire(personalTask.id), startsWith('enc:v1:'));
     expect(wire['task:${personalTask.id}:description'], startsWith('enc:v1:'));
     expect(await _rawField(db, 'task', sharedTask.id, 'title'), 'Shared title');
@@ -103,8 +124,14 @@ void main() {
     await lifecycle.disable();
     expect(deletes, 1);
     expect(E2eeSession.instance.enabled, isFalse);
-    expect(await _rawField(db, 'task', personalTask.id, 'title'), 'Private title');
-    expect(await _rawField(db, 'task', personalTask.id, 'description'), 'a note');
+    expect(
+      await _rawField(db, 'task', personalTask.id, 'title'),
+      'Private title',
+    );
+    expect(
+      await _rawField(db, 'task', personalTask.id, 'description'),
+      'a note',
+    );
     expect(await _rawField(db, 'task', sharedTask.id, 'title'), 'Shared title');
     expect(titleWire(personalTask.id), 'Private title');
 
@@ -131,13 +158,21 @@ void main() {
     await engine.open();
     final repo = Repo(db: db, clock: clock, engine: engine);
     final lifecycle = E2eeLifecycle(repo: repo, client: client, engine: engine);
-    await expectLater(lifecycle.enable(lifecycle.prepare('a long passphrase')), throwsA(isA<Object>()));
+    await expectLater(
+      lifecycle.enable(lifecycle.prepare('a long passphrase')),
+      throwsA(isA<Object>()),
+    );
     expect(E2eeSession.instance.enabled, isFalse);
     await db.close();
   });
 }
 
-Future<Object?> _rawField(OdotDb db, String entity, String id, String field) async {
+Future<Object?> _rawField(
+  OdotDb db,
+  String entity,
+  String id,
+  String field,
+) async {
   final row = (await db.allFields()).firstWhere(
     (r) => r['entity'] == entity && r['entity_id'] == id && r['field'] == field,
   );

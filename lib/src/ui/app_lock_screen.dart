@@ -58,7 +58,9 @@ class _AppLockScreenState extends State<AppLockScreen> {
       _busy = true;
       _error = null;
     });
-    final result = await AppLock.instance.authenticate(reason: 'Unlock Odot to see your tasks');
+    final result = await AppLock.instance.authenticate(
+      reason: 'Unlock Odot to see your tasks',
+    );
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -71,10 +73,18 @@ class _AppLockScreenState extends State<AppLockScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Sign out instead?'),
-        content: const Text('You can sign back in later. Your tasks stay on the server.'),
+        content: const Text(
+          'You can sign back in later. Your tasks stay on the server.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Sign out')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sign out'),
+          ),
         ],
       ),
     );
@@ -104,26 +114,36 @@ class _AppLockScreenState extends State<AppLockScreen> {
                       color: scheme.primary.withValues(alpha: 0.12),
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(Icons.lock_rounded, size: 36, color: scheme.primary),
+                    child: Icon(
+                      Icons.lock_rounded,
+                      size: 36,
+                      color: scheme.primary,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   Text(
                     'Odot is locked',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Unlock with your fingerprint, face or device PIN to see your tasks.',
                     textAlign: TextAlign.center,
-                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 14),
                     Text(
                       _error!,
                       textAlign: TextAlign.center,
-                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 24),

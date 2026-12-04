@@ -10,19 +10,28 @@ library;
 // events in the three shared projects. A personal task never reaches the feed,
 // but its own activity and history do.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/auth/auth_service.dart';
-import 'package:otda/src/data/activity_feed.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/auth/auth_service.dart';
+import 'package:odot/src/data/activity_feed.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-const server = String.fromEnvironment('OT_SERVER', defaultValue: 'http://127.0.0.1:18081');
-const email = String.fromEnvironment('OT_EMAIL', defaultValue: 'perf@example.com');
-const password = String.fromEnvironment('OT_PASSWORD', defaultValue: 'perf-password-10k');
+const server = String.fromEnvironment(
+  'OT_SERVER',
+  defaultValue: 'http://127.0.0.1:18081',
+);
+const email = String.fromEnvironment(
+  'OT_EMAIL',
+  defaultValue: 'perf@example.com',
+);
+const password = String.fromEnvironment(
+  'OT_PASSWORD',
+  defaultValue: 'perf-password-10k',
+);
 
 void main() {
   setUpAll(() {
@@ -32,17 +41,28 @@ void main() {
 
   test('the feed pages, and a personal task keeps its own activity and history', () async {
     final client = ApiClient(baseUrl: Uri.parse(server), jar: CookieJar());
-    final outcome = await const AuthService().login(client, email: email, password: password);
+    final outcome = await const AuthService().login(
+      client,
+      email: email,
+      password: password,
+    );
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
 
     const feed = ActivityService();
     final first = await feed.feed(client, limit: 2);
-    expect(first.events, isNotEmpty, reason: 'the seeded shared projects should have activity');
+    expect(
+      first.events,
+      isNotEmpty,
+      reason: 'the seeded shared projects should have activity',
+    );
     expect(first.events.length, lessThanOrEqualTo(2));
     expect(first.events.first.id, isNotEmpty);
     if (first.more) {
       final second = await feed.feed(client, cursor: first.cursor, limit: 2);
-      expect(second.events.map((e) => e.id), isNot(contains(first.events.first.id)));
+      expect(
+        second.events.map((e) => e.id),
+        isNot(contains(first.events.first.id)),
+      );
     }
 
     final db = await OdotDb.open(path: inMemoryDatabasePath);
@@ -50,12 +70,15 @@ void main() {
     final engine = SyncEngine(db: db, client: client, clock: clock);
     await engine.open();
     final repo = Repo(db: db, clock: clock, engine: engine);
-    final head = await client.post('/api/v1/sync', body: {
-      'device': engine.device,
-      'cursor': 0,
-      'ops': const <Object>[],
-      'features': const ['push_only'],
-    }) as Map<String, dynamic>;
+    final head = await client.post(
+      '/api/v1/sync',
+      body: {
+        'device': engine.device,
+        'cursor': 0,
+        'ops': const <Object>[],
+        'features': const ['push_only'],
+      },
+    ) as Map<String, dynamic>;
     await db.setMetaInt('sync.cursor', (head['cursor'] as num).toInt());
     await db.setMetaInt('sync.full', 1);
     await engine.open();
@@ -71,7 +94,10 @@ void main() {
 
     final history = await const HistoryService().task(client, task.id);
     expect(history.changeSets, isNotEmpty);
-    final fields = [for (final set in history.changeSets) for (final change in set.changes) change.field];
+    final fields = [
+      for (final set in history.changeSets)
+        for (final change in set.changes) change.field,
+    ];
     expect(fields, containsAll(['title', 'completed_at']));
 
     final taskActivity = await feed.forTask(client, task.id);
@@ -85,7 +111,9 @@ void main() {
     // Cleaning up the task also cleans its activity/history.
     await repo.trash(task);
     await engine.exchange();
-    await repo.purgeTask((await repo.trashedTasks()).firstWhere((t) => t.id == task.id));
+    await repo.purgeTask(
+      (await repo.trashedTasks()).firstWhere((t) => t.id == task.id),
+    );
 
     await db.close();
     client.close();

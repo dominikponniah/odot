@@ -12,10 +12,15 @@ Future<bool> confirmSignOut(BuildContext context, AppState state) async {
     context: context,
     builder: (context) => AlertDialog(
       title: const Text('Unsynced changes'),
-      content: Text('$count not reached the server yet. Sync first, or sign out anyway; '
-          'the changes stay on this device but will not reach another account.'),
+      content: Text(
+        '$count not reached the server yet. Sync first, or sign out anyway; '
+        'the changes stay on this device but will not reach another account.',
+      ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
           child: const Text('Sign out anyway'),

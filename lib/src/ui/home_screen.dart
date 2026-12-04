@@ -1,46 +1,56 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/services.dart' show HapticFeedback, SystemNavigator;
 
-import '../app_state.dart';
+import '../../l10n/app_localizations.dart';
 import '../api/api_exception.dart';
+import '../app_state.dart';
 import '../data/list_options.dart';
 import '../data/models.dart';
+import '../data/occurrences.dart';
+import '../data/recurrence.dart';
+import '../data/stats.dart';
 import '../data/views.dart';
 import '../e2ee/session.dart';
+import '../reminders/service.dart';
+import '../util/log.dart';
 import 'activity_screen.dart';
+import 'calendar_month.dart';
 import 'e2ee_unlock_sheet.dart';
+import 'format.dart';
+import 'home/sync_chip.dart';
+import 'invitations_screen.dart';
+import 'list_options_sheet.dart';
 import 'new_task_sheet.dart';
 import 'notification_onboarding.dart';
-import 'invitations_screen.dart';
 import 'project_sharing_screen.dart';
 import 'public_links_screen.dart';
 import 'settings_screen.dart';
-import 'stats_screen.dart';
 import 'sign_out_dialog.dart';
+import 'stats_screen.dart';
 import 'task_sheet.dart';
-import 'trash_screen.dart';
-import 'workspaces_screen.dart';
-import 'calendar_month.dart';
-import '../data/occurrences.dart';
-import '../reminders/service.dart';
-import '../data/recurrence.dart';
-import '../data/stats.dart';
-import '../../l10n/app_localizations.dart';
-import 'format.dart';
-import 'home/sync_chip.dart';
-import 'list_options_sheet.dart';
-import '../util/log.dart';
 import 'theme.dart';
+import 'trash_screen.dart';
 import 'widgets.dart';
 import 'workspace_icon.dart';
+import 'workspaces_screen.dart';
 
 /// Where the shell is showing. The first four are the bottom bar; the rest come
 /// from the sidebar, and none of them highlights a tab.
-enum TaskView { inbox, today, upcoming, search, calendar, anytime, someday, history, project }
+enum TaskView {
+  inbox,
+  today,
+  upcoming,
+  search,
+  calendar,
+  anytime,
+  someday,
+  history,
+  project,
+}
 
 /// The task list over the local replica: readable and editable with no network.
 class HomeScreen extends StatefulWidget {
@@ -133,9 +143,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     widget.state.e2eeLocked.addListener(_askForPassphrase);
     widget.state.addListener(_onLocalSettingsChanged);
     _showWeekStats = widget.state.showWeekStats;
-    PackageInfo.fromPlatform().then((info) {
-      if (mounted) setState(() => _appVersion = info.version);
-    }).catchError((Object _) {});
+    PackageInfo.fromPlatform()
+        .then((info) {
+          if (mounted) setState(() => _appVersion = info.version);
+        })
+        .catchError((Object _) {});
     // The account can already be locked when this screen is built (the record is
     // read during sign-in, before the shell exists). Listening alone would wait for
     // a change that already happened, so ask on the first frame.
@@ -173,16 +185,22 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (last != 0 && age < const Duration(days: 30).inMilliseconds) return;
     _backupNudgeShown = true;
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: const Text('This device has no server backup. Back up your local data?'),
-      duration: const Duration(seconds: 8),
-      action: SnackBarAction(
-        label: 'Back up',
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => SettingsScreen(state: widget.state)),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text(
+          'This device has no server backup. Back up your local data?',
+        ),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Back up',
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => SettingsScreen(state: widget.state),
+            ),
+          ),
         ),
       ),
-    ));
+    );
   }
 
   void _onLocalSettingsChanged() {
@@ -246,9 +264,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         // until the vault is unlocked or the app is signed out.
         ScaffoldMessenger.of(context).showMaterialBanner(
           MaterialBanner(
-            content: const Text('Encryption locked: nothing syncs until you unlock.'),
+            content: const Text(
+              'Encryption locked: nothing syncs until you unlock.',
+            ),
             actions: [
-              TextButton(onPressed: _askForPassphrase, child: const Text('Unlock')),
+              TextButton(
+                onPressed: _askForPassphrase,
+                child: const Text('Unlock'),
+              ),
             ],
           ),
         );
@@ -273,7 +296,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(value == null ? 'Starting…' : 'Decrypting ${(value * 100).round()}%'),
+              Text(
+                value == null
+                    ? 'Starting…'
+                    : 'Decrypting ${(value * 100).round()}%',
+              ),
               const SizedBox(height: 12),
               LinearProgressIndicator(value: value),
             ],
@@ -320,32 +347,46 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // A task completed on another device must lose its local pin too.
     final livePinned = {
       for (final id in pinned)
-        if (tasks.any((task) => task.id == id && !task.isCompleted && !task.isDeleted)) id,
+        if (tasks.any(
+          (task) => task.id == id && !task.isCompleted && !task.isDeleted,
+        ))
+          id,
     };
     if (livePinned.length != pinned.length) {
       await repo.replacePinned(livePinned);
       pinned = livePinned;
     }
-    final defaultWorkspace = workspaces.where((w) => w.isDefault).map((w) => w.id).firstOrNull ??
+    final defaultWorkspace =
+        workspaces.where((w) => w.isDefault).map((w) => w.id).firstOrNull ??
         workspaces.map((w) => w.id).firstOrNull;
     final todayNow = _today;
-    odotLog('list: ${tasks.length} task(s), '
-        'finishedToday=${tasks.where((t) => _finishedToday(t, todayNow)).length}, '
-        'records=${tasks.where((t) => t.raw['series_id'] != null).length}');
+    odotLog(
+      'list: ${tasks.length} task(s), '
+      'finishedToday=${tasks.where((t) => _finishedToday(t, todayNow)).length}, '
+      'records=${tasks.where((t) => t.raw['series_id'] != null).length}',
+    );
     final byParent = <String, List<Task>>{};
     for (final task in tasks) {
       final parent = task.parentId;
-      if (parent != null && parent.isNotEmpty) byParent.putIfAbsent(parent, () => []).add(task);
+      if (parent != null && parent.isNotEmpty)
+        byParent.putIfAbsent(parent, () => []).add(task);
     }
     setState(() {
       _tasks = tasks;
-      _collapsed = (collapsedRaw ?? '').split(',').where((id) => id.isNotEmpty).toSet();
+      _collapsed = (collapsedRaw ?? '')
+          .split(',')
+          .where((id) => id.isNotEmpty)
+          .toSet();
       _subtaskProgress = {
         for (final entry in byParent.entries)
-          entry.key: '${entry.value.where((t) => t.isCompleted).length}/${entry.value.length}',
+          entry.key:
+              '${entry.value.where((t) => t.isCompleted).length}/${entry.value.length}',
       };
       _weekStats = computeStats(
-        tasks: [for (final task in tasks) if (_isMyTask(task)) task],
+        tasks: [
+          for (final task in tasks)
+            if (_isMyTask(task)) task,
+        ],
         projects: projects,
         labels: const [],
         period: periodFor(StatsPeriodKind.thisWeek, _today),
@@ -367,19 +408,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!workspaces.any((workspace) => workspace.id == _workspaceId)) {
         _workspaceId = defaultWorkspace;
       }
-      final activeWorkspace = workspaces.where((w) => w.id == _workspaceId).firstOrNull;
+      final activeWorkspace = workspaces
+          .where((w) => w.id == _workspaceId)
+          .firstOrNull;
       _workspaceFeatures = activeWorkspace?.features ?? const {};
-      if (_view == TaskView.calendar && !_calendarEnabled) _view = TaskView.today;
+      if (_view == TaskView.calendar && !_calendarEnabled)
+        _view = TaskView.today;
       // A project without a workspace belongs to the account's default one.
       bool here(Project p) =>
-          (p.workspaceId ?? defaultWorkspace) == _workspaceId || _workspaceId == null;
+          (p.workspaceId ?? defaultWorkspace) == _workspaceId ||
+          _workspaceId == null;
       _projectNames = {
         for (final p in projects)
           if (!p.isDeleted && here(p)) p.id: p.name,
       };
       _projectColors = {
         for (final p in projects)
-          if (!p.isDeleted && here(p) && parseHexColor(p.color) != null) p.id: parseHexColor(p.color)!,
+          if (!p.isDeleted && here(p) && parseHexColor(p.color) != null)
+            p.id: parseHexColor(p.color)!,
       };
       _projectIcons = {
         for (final p in projects)
@@ -402,7 +448,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool get _reviewsEnabled => _workspaceFeatures['reviews'] != false;
 
   bool get _isPersonalView =>
-      _view == TaskView.today || _view == TaskView.upcoming || _view == TaskView.anytime || _view == TaskView.someday;
+      _view == TaskView.today ||
+      _view == TaskView.upcoming ||
+      _view == TaskView.anytime ||
+      _view == TaskView.someday;
 
   /// A personal view shows unassigned tasks and tasks assigned to me; the
   /// account can opt back into seeing other people's tasks.
@@ -426,11 +475,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case TaskView.today:
         // What is due, plus what was finished today: ticking one off moves it down
         // into "Done today" instead of vanishing.
-        return _tasks.where((t) => _isMine(t) && (inToday(t.raw, today) || _finishedToday(t, today))).toList()
+        return _tasks
+            .where(
+              (t) =>
+                  _isMine(t) &&
+                  (inToday(t.raw, today) || _finishedToday(t, today)),
+            )
+            .toList()
           ..sort((a, b) {
             if (a.isCompleted != b.isCompleted) return a.isCompleted ? 1 : -1;
-            final ak = '${a.dueDate ?? a.deadline ?? '9999'}${a.dueTime ?? '99:99'}';
-            final bk = '${b.dueDate ?? b.deadline ?? '9999'}${b.dueTime ?? '99:99'}';
+            final ak =
+                '${a.dueDate ?? a.deadline ?? '9999'}${a.dueTime ?? '99:99'}';
+            final bk =
+                '${b.dueDate ?? b.deadline ?? '9999'}${b.dueTime ?? '99:99'}';
             return ak.compareTo(bk);
           });
       case TaskView.inbox:
@@ -438,7 +495,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         // schedule state. Completed-today rows come first, then the sections are
         // assembled in _entries().
         return _tasks
-            .where((t) => !t.isDeleted && (!t.isCompleted || _finishedToday(t, today)))
+            .where(
+              (t) =>
+                  !t.isDeleted && (!t.isCompleted || _finishedToday(t, today)),
+            )
             .toList()
           ..sort((a, b) {
             if (a.isCompleted != b.isCompleted) return a.isCompleted ? -1 : 1;
@@ -451,39 +511,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         // Upcoming is every open task with a day ahead of today, plus a repeating
         // task whose stored due has passed: it is shown on its next occurrence, so
         // a monthly or daily task does not sit in the past and vanish from here.
-        final dated = <(String, Task)>[
-          for (final t in _tasks)
-            if (upcomingDay(t, _tasks, today) case final day? when _isMine(t)) (day, t),
-        ]..sort((a, b) => '${a.$1}${a.$2.dueTime ?? '99:99'}'
-            .compareTo('${b.$1}${b.$2.dueTime ?? '99:99'}'));
+        final dated =
+            <(String, Task)>[
+              for (final t in _tasks)
+                if (upcomingDay(t, _tasks, today) case final day?
+                    when _isMine(t))
+                  (day, t),
+            ]..sort(
+              (a, b) => '${a.$1}${a.$2.dueTime ?? '99:99'}'.compareTo(
+                '${b.$1}${b.$2.dueTime ?? '99:99'}',
+              ),
+            );
         _upcomingDays = {for (final e in dated) e.$2.id: e.$1};
         // Everything with no date at all comes last, under Anytime, so the view
         // that answers "what is coming" also lists what has no day yet.
-        final anytime = _tasks.where((t) => _isMine(t) && inAnytime(t.raw, today)).toList()
-          ..sort((a, b) => _position(a).compareTo(_position(b)));
+        final anytime =
+            _tasks.where((t) => _isMine(t) && inAnytime(t.raw, today)).toList()
+              ..sort((a, b) => _position(a).compareTo(_position(b)));
         return [for (final e in dated) e.$2, ...anytime];
       case TaskView.history:
         // The occurrence records: what was actually done or skipped, and when.
-        final records = [
-          for (final task in _tasks)
-            if (task.raw['series_id'] != null &&
-                (task.raw['occurrence_date']?.toString().isNotEmpty ?? false))
-              task,
-        ]..sort((a, b) => (b.raw['occurrence_date']?.toString() ?? '')
-            .compareTo(a.raw['occurrence_date']?.toString() ?? ''));
+        final records =
+            [
+              for (final task in _tasks)
+                if (task.raw['series_id'] != null &&
+                    (task.raw['occurrence_date']?.toString().isNotEmpty ??
+                        false))
+                  task,
+            ]..sort(
+              (a, b) => (b.raw['occurrence_date']?.toString() ?? '').compareTo(
+                a.raw['occurrence_date']?.toString() ?? '',
+              ),
+            );
         return records;
       case TaskView.search:
         final needle = _query.trim().toLowerCase();
         if (needle.isEmpty) return const [];
         return _tasks.where((t) {
-          if (t.isDeleted) return false;
-          if (t.title.toLowerCase().contains(needle)) return true;
-          final notes = t.raw['description']?.toString().toLowerCase() ?? '';
-          return notes.contains(needle);
-        }).toList()
+            if (t.isDeleted) return false;
+            if (t.title.toLowerCase().contains(needle)) return true;
+            final notes = t.raw['description']?.toString().toLowerCase() ?? '';
+            return notes.contains(needle);
+          }).toList()
           // Most recent first: a search is nearly always for something just made.
           ..sort((a, b) {
-            final open = (a.isCompleted ? 1 : 0).compareTo(b.isCompleted ? 1 : 0);
+            final open = (a.isCompleted ? 1 : 0).compareTo(
+              b.isCompleted ? 1 : 0,
+            );
             if (open != 0) return open;
             return (b.createdAt ?? 0).compareTo(a.createdAt ?? 0);
           });
@@ -491,14 +565,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return [
           for (final entry in _calendarOccurrences)
             if (entry.$1 == _calendarDay) entry.$2,
-        ]..sort((a, b) => (a.dueTime ?? '99:99').compareTo(b.dueTime ?? '99:99'));
+        ]..sort(
+          (a, b) => (a.dueTime ?? '99:99').compareTo(b.dueTime ?? '99:99'),
+        );
       case TaskView.project:
         return _tasks
-            .where((t) => !t.isCompleted && !t.isDeleted && t.projectId == _projectId)
+            .where(
+              (t) =>
+                  !t.isCompleted && !t.isDeleted && t.projectId == _projectId,
+            )
             .toList()
           ..sort((a, b) => _position(a).compareTo(_position(b)));
       case TaskView.anytime:
-        return _tasks.where((t) => _isMine(t) && inAnytime(t.raw, today)).toList()
+        return _tasks
+            .where((t) => _isMine(t) && inAnytime(t.raw, today))
+            .toList()
           ..sort((a, b) => _position(a).compareTo(_position(b)));
       case TaskView.someday:
         return _tasks.where((t) => _isMine(t) && inSomedayView(t.raw)).toList()
@@ -514,7 +595,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final deadline = task.raw['deadline']?.toString() ?? '';
     if (deadline.compareTo(today) > 0) return deadline;
     final start = task.raw['start']?.toString() ?? '';
-    if (start.isNotEmpty && start != 'someday' && start.compareTo(today) > 0) return start;
+    if (start.isNotEmpty && start != 'someday' && start.compareTo(today) > 0)
+      return start;
     return null;
   }
 
@@ -523,13 +605,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final millis = task.completedAt;
     if (millis == null || task.isDeleted) return false;
     final when = DateTime.fromMillisecondsSinceEpoch(millis);
-    final day = '${when.year.toString().padLeft(4, '0')}-'
+    final day =
+        '${when.year.toString().padLeft(4, '0')}-'
         '${when.month.toString().padLeft(2, '0')}-'
         '${when.day.toString().padLeft(2, '0')}';
     return day == today;
   }
 
-  static double _position(Task task) => (task.raw['position'] as num?)?.toDouble() ?? 0;
+  static double _position(Task task) =>
+      (task.raw['position'] as num?)?.toDouble() ?? 0;
 
   Future<void> _toggle(Task task) async {
     // In Upcoming a done repeating task is listed on its next occurrence, which
@@ -538,9 +622,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       final day = _upcomingDays[task.id];
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(day == null ? 'Already done for now.' : 'Done for now — it comes round again on ${friendlyDate(day, _today)}.'),
-        ));
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              day == null
+                  ? 'Already done for now.'
+                  : 'Done for now — it comes round again on ${friendlyDate(day, _today)}.',
+            ),
+          ),
+        );
       return;
     }
     final repo = widget.state.repo;
@@ -558,17 +648,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         if (siblings.every((s) => s.isCompleted) && mounted) {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-              content: Text('All subtasks done: “${parent.title}” is still open.'),
-              action: SnackBarAction(
-                label: 'Complete parent',
-                onPressed: () async {
-                  await repo.setCompleted(parent, true);
-                  await refreshTaskSurfaces(repo);
-                  await _load();
-                },
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  'All subtasks done: “${parent.title}” is still open.',
+                ),
+                action: SnackBarAction(
+                  label: 'Complete parent',
+                  onPressed: () async {
+                    await repo.setCompleted(parent, true);
+                    await refreshTaskSurfaces(repo);
+                    await _load();
+                  },
+                ),
               ),
-            ));
+            );
         }
       }
     }
@@ -576,7 +670,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _swipeBackground(
-      BuildContext context, Alignment alignment, IconData icon, String label, Color color) {
+    BuildContext context,
+    Alignment alignment,
+    IconData icon,
+    String label,
+    Color color,
+  ) {
     return Container(
       color: color.withValues(alpha: 0.16),
       alignment: alignment,
@@ -586,7 +685,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         children: [
           Icon(icon, color: color, size: 22),
           const SizedBox(width: 8),
-          Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+          Text(
+            label,
+            style: TextStyle(color: color, fontWeight: FontWeight.w700),
+          ),
         ],
       ),
     );
@@ -604,50 +706,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(wasDone ? 'Marked “${task.title}” not done' : 'Completed “${task.title}”'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () async {
-              await repo.setCompleted(task, wasDone);
-              await refreshTaskSurfaces(repo);
-              await _load();
-            },
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              wasDone
+                  ? 'Marked “${task.title}” not done'
+                  : 'Completed “${task.title}”',
+            ),
+            action: SnackBarAction(
+              label: 'Undo',
+              onPressed: () async {
+                await repo.setCompleted(task, wasDone);
+                await refreshTaskSurfaces(repo);
+                await _load();
+              },
+            ),
           ),
-        ));
+        );
       return;
     }
     if (task.isCompleted) {
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(content: Text('Reopen the task before rescheduling it.')));
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Reopen the task before rescheduling it.'),
+          ),
+        );
       return;
     }
     final oldDue = task.raw['due'];
     final tomorrow = DateTime.now().add(const Duration(days: 1));
-    final due = <String, Object?>{
-      if (oldDue is Map) ...Map<String, Object?>.from(oldDue),
-    }..['date'] = '${tomorrow.year.toString().padLeft(4, '0')}-'
-        '${tomorrow.month.toString().padLeft(2, '0')}-'
-        '${tomorrow.day.toString().padLeft(2, '0')}';
+    final due =
+        <String, Object?>{
+            if (oldDue is Map) ...Map<String, Object?>.from(oldDue),
+          }
+          ..['date'] =
+              '${tomorrow.year.toString().padLeft(4, '0')}-'
+              '${tomorrow.month.toString().padLeft(2, '0')}-'
+              '${tomorrow.day.toString().padLeft(2, '0')}';
     await repo.setField('task', task.id, 'due', due);
     await refreshTaskSurfaces(repo);
     await _load();
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('“${task.title}” moved to tomorrow'),
-        action: SnackBarAction(
-          label: 'Undo',
-          onPressed: () async {
-            await repo.setField('task', task.id, 'due', oldDue);
-            await refreshTaskSurfaces(repo);
-            await _load();
-          },
+      ..showSnackBar(
+        SnackBar(
+          content: Text('“${task.title}” moved to tomorrow'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await repo.setField('task', task.id, 'due', oldDue);
+              await refreshTaskSurfaces(repo);
+              await _load();
+            },
+          ),
         ),
-      ));
+      );
   }
 
   Future<void> _toggleCollapse(String id) async {
@@ -676,16 +793,32 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: Text(task.title.isEmpty ? 'Untitled' : task.title,
-                  style: Theme.of(context).textTheme.titleSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: task.parentId == null ? const Text('Top level') : const Text('Subtask'),
+              title: Text(
+                task.title.isEmpty ? 'Untitled' : task.title,
+                style: Theme.of(context).textTheme.titleSmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: task.parentId == null
+                  ? const Text('Top level')
+                  : const Text('Subtask'),
             ),
             const Divider(height: 1),
             if (!task.isCompleted)
               ListTile(
-                leading: Icon(_pinned.contains(task.id) ? Icons.push_pin : Icons.push_pin_outlined),
-                title: Text(_pinned.contains(task.id) ? 'Unpin from top' : 'Pin to top'),
-                subtitle: Text(_pinned.contains(task.id) ? 'Remove the Pinned section' : 'Stay above every other section'),
+                leading: Icon(
+                  _pinned.contains(task.id)
+                      ? Icons.push_pin
+                      : Icons.push_pin_outlined,
+                ),
+                title: Text(
+                  _pinned.contains(task.id) ? 'Unpin from top' : 'Pin to top',
+                ),
+                subtitle: Text(
+                  _pinned.contains(task.id)
+                      ? 'Remove the Pinned section'
+                      : 'Stay above every other section',
+                ),
                 onTap: () => Navigator.of(context).pop('pin'),
               ),
             ListTile(
@@ -705,8 +838,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 onTap: () => Navigator.of(context).pop('promote'),
               ),
             ListTile(
-              leading: Icon(Icons.delete_outline_rounded, color: Theme.of(context).colorScheme.error),
-              title: Text('Delete', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              leading: Icon(
+                Icons.delete_outline_rounded,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                'Delete',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
               onTap: () => Navigator.of(context).pop('delete'),
             ),
             const SizedBox(height: 8),
@@ -728,7 +867,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           await _load();
         } on Object catch (e) {
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorText(e))));
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(_errorText(e))));
           }
         }
       case 'delete':
@@ -736,10 +876,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           context: context,
           builder: (context) => AlertDialog(
             title: const Text('Move to the Trash?'),
-            content: Text('“${task.title}”${task.parentId == null ? ' and its subtasks' : ''} can be restored from Settings → Lists → Trash.'),
+            content: Text(
+              '“${task.title}”${task.parentId == null ? ' and its subtasks' : ''} can be restored from Settings → Lists → Trash.',
+            ),
             actions: [
-              TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep')),
-              FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Delete')),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Keep'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Delete'),
+              ),
             ],
           ),
         );
@@ -760,7 +908,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (_) => NewTaskSheet(repo: repo, projects: projects, initialParent: parent),
+      builder: (_) =>
+          NewTaskSheet(repo: repo, projects: projects, initialParent: parent),
     );
     if (saved != true) return;
     // Show the new row where it belongs, even if the parent was folded.
@@ -799,27 +948,41 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       isScrollControlled: true,
       builder: (context) => SafeArea(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.7),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
           child: ListView(
             shrinkWrap: true,
             children: [
               ListTile(
                 leading: const Icon(Icons.vertical_align_top_rounded),
                 title: const Text('Top level'),
-                trailing: task.parentId == null ? const Icon(Icons.check_rounded) : null,
+                trailing: task.parentId == null
+                    ? const Icon(Icons.check_rounded)
+                    : null,
                 onTap: () => Navigator.of(context).pop('__top'),
               ),
               const Divider(height: 1),
               if (candidates.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('No other task in this project can be the parent.'),
+                  child: Text(
+                    'No other task in this project can be the parent.',
+                  ),
                 ),
               for (final candidate in candidates)
                 ListTile(
-                  title: Text(candidate.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: candidate.parentId == null ? null : const Text('Subtask'),
-                  trailing: task.parentId == candidate.id ? const Icon(Icons.check_rounded) : null,
+                  title: Text(
+                    candidate.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: candidate.parentId == null
+                      ? null
+                      : const Text('Subtask'),
+                  trailing: task.parentId == candidate.id
+                      ? const Icon(Icons.check_rounded)
+                      : null,
                   onTap: () => Navigator.of(context).pop(candidate.id),
                 ),
               const SizedBox(height: 8),
@@ -837,12 +1000,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       await _load();
     } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorText(e))));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_errorText(e))));
       }
     }
   }
 
-  String _errorText(Object error) => error is ApiException ? error.message : 'That move was not possible.';
+  String _errorText(Object error) =>
+      error is ApiException ? error.message : 'That move was not possible.';
 
   Future<void> _open(Task task) async {
     final repo = widget.state.repo;
@@ -872,7 +1037,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (_) => NewTaskSheet(repo: repo, projects: projects, initialProjectId: projectId),
+      builder: (_) => NewTaskSheet(
+        repo: repo,
+        projects: projects,
+        initialProjectId: projectId,
+      ),
     );
     if (created == true) await _load();
   }
@@ -914,25 +1083,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.schedule_rounded),
                 title: const Text('Last sync'),
-                trailing: Text(state.lastSync == null ? 'Never' : _relative(state.lastSync!)),
+                trailing: Text(
+                  state.lastSync == null ? 'Never' : _relative(state.lastSync!),
+                ),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.report_gmailerrorred_rounded, color: theme.colorScheme.error),
+                leading: Icon(
+                  Icons.report_gmailerrorred_rounded,
+                  color: theme.colorScheme.error,
+                ),
                 title: const Text('Rejected changes'),
-                subtitle: state.latestRejectedReason == null ? null : Text(state.latestRejectedReason!),
+                subtitle: state.latestRejectedReason == null
+                    ? null
+                    : Text(state.latestRejectedReason!),
                 trailing: Text('${state.rejectedCount}'),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.inventory_2_outlined),
                 title: const Text('Quarantined ops'),
-                subtitle: const Text('Kept locally for diagnosis; never uploaded.'),
+                subtitle: const Text(
+                  'Kept locally for diagnosis; never uploaded.',
+                ),
                 trailing: Text('${state.quarantineCount}'),
               ),
               if (state.syncError != null) ...[
                 const SizedBox(height: 8),
-                Text(state.syncError!, style: TextStyle(color: theme.colorScheme.error)),
+                Text(
+                  state.syncError!,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
               ],
               const SizedBox(height: 16),
               FilledButton.icon(
@@ -960,16 +1141,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _openStats() async {
     if (!_reviewsEnabled) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => StatsScreen(state: widget.state)),
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => StatsScreen(state: widget.state)));
     await _load();
   }
 
   Future<void> _createProject(Map<String, Object?> fields) async {
     final repo = widget.state.repo;
     if (repo == null) return;
-    final active = _workspaces.where((workspace) => workspace.id == _workspaceId).firstOrNull;
+    final active = _workspaces
+        .where((workspace) => workspace.id == _workspaceId)
+        .firstOrNull;
     final created = await repo.createProject(
       fields['name'] as String? ?? '',
       color: fields['color'] as String?,
@@ -993,7 +1176,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Future<void> _shareProject(String id) async {    await Navigator.of(context).push(
+  Future<void> _shareProject(String id) async {
+    await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ProjectSharingScreen(
           state: widget.state,
@@ -1005,7 +1189,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await _load();
   }
 
-  Future<void> _updateProject(String id, Map<String, Object?> fields) async {    final repo = widget.state.repo;
+  Future<void> _updateProject(String id, Map<String, Object?> fields) async {
+    final repo = widget.state.repo;
     if (repo == null) return;
     await repo.updateProject(id, fields);
     await _load();
@@ -1027,14 +1212,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _setShowAssignedToOthers(bool value) async {
-    await widget.state.repo?.setUserPref('today_assignees', value ? 'all' : 'mine');
+    await widget.state.repo?.setUserPref(
+      'today_assignees',
+      value ? 'all' : 'mine',
+    );
     if (!mounted) return;
     setState(() => _showAssignedToOthers = value);
     await _load();
   }
 
   bool get _canGroupByDeadline =>
-      _view == TaskView.inbox || _view == TaskView.today || _view == TaskView.project;
+      _view == TaskView.inbox ||
+      _view == TaskView.today ||
+      _view == TaskView.project;
 
   bool get _canViewOptions =>
       _view == TaskView.inbox ||
@@ -1076,11 +1266,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           setState(() {
             _quickFilterRaw = raw;
             _quickFilterLayout = entries;
-            if (_quickFilter != null && !entries.any((e) => e.kind == _quickFilter && e.shown)) {
+            if (_quickFilter != null &&
+                !entries.any((e) => e.kind == _quickFilter && e.shown)) {
               _quickFilter = null;
             }
           });
-          if (_quickFilter == null) await repo.db.setMeta('ui.quick_filter', '');
+          if (_quickFilter == null)
+            await repo.db.setMeta('ui.quick_filter', '');
         },
         onAssignment: _setShowAssignedToOthers,
       ),
@@ -1088,7 +1280,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _go(TaskView view, {String? projectId}) {
-    final target = view == TaskView.calendar && !_calendarEnabled ? TaskView.today : view;
+    final target = view == TaskView.calendar && !_calendarEnabled
+        ? TaskView.today
+        : view;
     setState(() {
       _view = target;
       _projectId = projectId ?? _projectId;
@@ -1096,7 +1290,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _searchField.clear();
         _query = '';
       }
-      if (target == TaskView.calendar && _calendarDay.isEmpty) _calendarDay = _today;
+      if (target == TaskView.calendar && _calendarDay.isEmpty)
+        _calendarDay = _today;
     });
     // Close the sidebar when it is what navigated; never pop the screen itself.
     _scaffoldKey.currentState?.closeDrawer();
@@ -1107,7 +1302,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // renaming, members, groups, leaving and transferring live there too.
     final chosen = await Navigator.of(context).push<String>(
       MaterialPageRoute(
-        builder: (_) => WorkspacesScreen(state: widget.state, activeId: _workspaceId),
+        builder: (_) =>
+            WorkspacesScreen(state: widget.state, activeId: _workspaceId),
       ),
     );
     if (!mounted) return;
@@ -1126,8 +1322,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     TaskView.history: 'History',
   };
 
-  String get _title =>
-      _view == TaskView.project ? (_projectNames[_projectId] ?? 'Project') : _titles[_view]!;
+  String get _title => _view == TaskView.project
+      ? (_projectNames[_projectId] ?? 'Project')
+      : _titles[_view]!;
 
   /// Today's list splits into what slipped and what is due now; Upcoming groups
   /// by day and ends with Anytime. Inside each group a task whose parent is also
@@ -1135,7 +1332,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// at the top level, with no write.
   List<Object> _entries(List<Task> tasks) {
     final today = _today;
-    final canPin = _view == TaskView.inbox ||
+    final canPin =
+        _view == TaskView.inbox ||
         _view == TaskView.today ||
         _view == TaskView.upcoming ||
         _view == TaskView.anytime ||
@@ -1152,19 +1350,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
     final rest = pinned.isEmpty
         ? tasks
-        : [for (final task in tasks) if (!pinned.any((p) => p.id == task.id)) task];
+        : [
+            for (final task in tasks)
+              if (!pinned.any((p) => p.id == task.id)) task,
+          ];
     final prefix = <Object>[
       if (pinned.isNotEmpty) ...['Pinned', ..._nest(pinned)],
     ];
     if (_groupByDeadline &&
-        (_view == TaskView.inbox || _view == TaskView.today || _view == TaskView.project)) {
+        (_view == TaskView.inbox ||
+            _view == TaskView.today ||
+            _view == TaskView.project)) {
       return [...prefix, ..._deadlineEntries(rest, today)];
     }
     if (_view == TaskView.inbox) {
-      final done = rest
-          .where((t) => t.isCompleted && _finishedToday(t, today))
-          .toList()
-        ..sort((a, b) => (b.completedAt ?? 0).compareTo(a.completedAt ?? 0));
+      final done =
+          rest.where((t) => t.isCompleted && _finishedToday(t, today)).toList()
+            ..sort(
+              (a, b) => (b.completedAt ?? 0).compareTo(a.completedAt ?? 0),
+            );
       final open = rest.where((t) => !t.isCompleted).toList();
       final todayTasks = <Task>[];
       final upcoming = <(String?, Task)>[];
@@ -1189,8 +1393,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }
       }
       todayTasks.sort((a, b) {
-        final ak = '${a.dueDate ?? a.deadline ?? '9999'}${a.dueTime ?? '99:99'}';
-        final bk = '${b.dueDate ?? b.deadline ?? '9999'}${b.dueTime ?? '99:99'}';
+        final ak =
+            '${a.dueDate ?? a.deadline ?? '9999'}${a.dueTime ?? '99:99'}';
+        final bk =
+            '${b.dueDate ?? b.deadline ?? '9999'}${b.dueTime ?? '99:99'}';
         return ak.compareTo(bk);
       });
       upcoming.sort((a, b) {
@@ -1205,7 +1411,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return [
         ...prefix,
         if (todayTasks.isNotEmpty) ...['Today', ..._nest(todayTasks)],
-        if (upcoming.isNotEmpty) ...['Upcoming', ..._nest([for (final entry in upcoming) entry.$2])],
+        if (upcoming.isNotEmpty) ...[
+          'Upcoming',
+          ..._nest([for (final entry in upcoming) entry.$2]),
+        ],
         if (anytime.isNotEmpty) ...['Anytime', ..._nest(anytime)],
         if (someday.isNotEmpty) ...['Someday', ..._nest(someday)],
         if (done.isNotEmpty) ...['Done today', ..._nest(done)],
@@ -1214,7 +1423,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_view == TaskView.today) {
       final open = rest.where((t) => !t.isCompleted).toList();
       final done = rest.where((t) => t.isCompleted).toList();
-      final overdue = open.where((t) => (t.dueDate ?? '9999').compareTo(today) < 0).toList();
+      final overdue = open
+          .where((t) => (t.dueDate ?? '9999').compareTo(today) < 0)
+          .toList();
       final remaining = open.where((t) => !overdue.contains(t)).toList();
       return [
         ...prefix,
@@ -1237,7 +1448,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       }
       final anytime = [
         for (final task in rest)
-          if (_upcomingDays[task.id] == null && inAnytime(task.raw, today)) task,
+          if (_upcomingDays[task.id] == null && inAnytime(task.raw, today))
+            task,
       ];
       if (anytime.isNotEmpty) {
         out.add('Anytime');
@@ -1252,17 +1464,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// deadline, with completed-today rows first. The group order is Earlier,
   /// Today, Tomorrow, later dates and No deadline.
   List<Object> _deadlineEntries(List<Task> tasks, String today) {
-    final done = tasks.where((t) => t.isCompleted && _finishedToday(t, today)).toList()
-      ..sort((a, b) => (b.completedAt ?? 0).compareTo(a.completedAt ?? 0));
+    final done =
+        tasks.where((t) => t.isCompleted && _finishedToday(t, today)).toList()
+          ..sort((a, b) => (b.completedAt ?? 0).compareTo(a.completedAt ?? 0));
     final groups = <String, List<Task>>{};
     for (final task in tasks) {
       if (task.isCompleted) continue;
       groups.putIfAbsent(deadlineBucket(task, today), () => []).add(task);
     }
-    final labels = groups.keys.toList()..sort((a, b) => compareDeadlineBuckets(a, b, today));
+    final labels = groups.keys.toList()
+      ..sort((a, b) => compareDeadlineBuckets(a, b, today));
     for (final list in groups.values) {
       list.sort((a, b) {
-        final byDeadline = (a.deadline ?? '9999').compareTo(b.deadline ?? '9999');
+        final byDeadline = (a.deadline ?? '9999').compareTo(
+          b.deadline ?? '9999',
+        );
         if (byDeadline != 0) return byDeadline;
         final byTime = (a.dueTime ?? '99:99').compareTo(b.dueTime ?? '99:99');
         return byTime != 0 ? byTime : _position(a).compareTo(_position(b));
@@ -1270,7 +1486,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
     return [
       for (final label in labels) ...[
-        label == 'Earlier' || label == 'Today' || label == 'Tomorrow' || label == 'No deadline'
+        label == 'Earlier' ||
+                label == 'Today' ||
+                label == 'Tomorrow' ||
+                label == 'No deadline'
             ? label
             : friendlyDate(label, today),
         ..._nest(groups[label]!),
@@ -1361,155 +1580,179 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _go(TaskView.today);
       },
       child: Scaffold(
-      key: _scaffoldKey,
-      drawer: _AppDrawer(
-        appVersion: _appVersion,
-        state: widget.state,
-        view: _view,
-        workspaces: _workspaces,
-        workspaceId: _workspaceId,
-        projects: _projectNames,
-        projectColors: _projectColors,
-        projectIcons: _projectIcons,
-        projectCounts: {
-          for (final project in _projectNames.keys)
-            project: _tasks.where((t) => !t.isCompleted && !t.isDeleted && t.projectId == project).length,
-        },
-        projectId: _projectId,
-        onOpen: _go,
-        onProject: (id) => _go(TaskView.project, projectId: id),
-        onCreateProject: _createProject,
-        onUpdateProject: _updateProject,
-        onShareProject: _shareProject,
-        onPublicLinks: _publicLinks,
-        sharedProjects: _sharedProjects,
-        onDeleteProjects: _deleteProjects,
-        onWorkspace: _chooseWorkspace,
-        showCalendar: _calendarEnabled,
-        showReviews: _reviewsEnabled,
-      ),
-      body: RefreshIndicator(
-        notificationPredicate: (_) => !widget.state.isLocalOnly,
-        onRefresh: _refresh,
-        child: CustomScrollView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              title: _view == TaskView.search
-                  ? TextField(
-                      controller: _searchField,
-                      autofocus: true,
-                      textInputAction: TextInputAction.search,
-                      decoration: const InputDecoration(
-                        hintText: 'Search tasks',
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
+        key: _scaffoldKey,
+        drawer: _AppDrawer(
+          appVersion: _appVersion,
+          state: widget.state,
+          view: _view,
+          workspaces: _workspaces,
+          workspaceId: _workspaceId,
+          projects: _projectNames,
+          projectColors: _projectColors,
+          projectIcons: _projectIcons,
+          projectCounts: {
+            for (final project in _projectNames.keys)
+              project: _tasks
+                  .where(
+                    (t) =>
+                        !t.isCompleted &&
+                        !t.isDeleted &&
+                        t.projectId == project,
+                  )
+                  .length,
+          },
+          projectId: _projectId,
+          onOpen: _go,
+          onProject: (id) => _go(TaskView.project, projectId: id),
+          onCreateProject: _createProject,
+          onUpdateProject: _updateProject,
+          onShareProject: _shareProject,
+          onPublicLinks: _publicLinks,
+          sharedProjects: _sharedProjects,
+          onDeleteProjects: _deleteProjects,
+          onWorkspace: _chooseWorkspace,
+          showCalendar: _calendarEnabled,
+          showReviews: _reviewsEnabled,
+        ),
+        body: RefreshIndicator(
+          notificationPredicate: (_) => !widget.state.isLocalOnly,
+          onRefresh: _refresh,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                title: _view == TaskView.search
+                    ? TextField(
+                        controller: _searchField,
+                        autofocus: true,
+                        textInputAction: TextInputAction.search,
+                        decoration: const InputDecoration(
+                          hintText: 'Search tasks',
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          filled: false,
+                        ),
+                        style: theme.textTheme.titleMedium,
+                      )
+                    : Text(
+                        _title,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                        ),
                       ),
-                      style: theme.textTheme.titleMedium,
-                    )
-                  : Text(
-                      _title,
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.6,
+                actions: [
+                  if (!widget.state.isLocalOnly)
+                    HomeSyncChip(state: widget.state, onTap: _showSyncDetails),
+                  if (_canViewOptions)
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: IconButton(
+                        tooltip: 'View options',
+                        onPressed: _showListOptions,
+                        icon: Icon(
+                          _hasViewOptions
+                              ? Icons.filter_alt
+                              : Icons.filter_alt_outlined,
+                          color: _hasViewOptions ? scheme.primary : null,
+                        ),
                       ),
                     ),
-              actions: [
-                if (!widget.state.isLocalOnly) HomeSyncChip(state: widget.state, onTap: _showSyncDetails),
-                if (_canViewOptions)
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: IconButton(
-                      tooltip: 'View options',
-                      onPressed: _showListOptions,
-                      icon: Icon(
-                        _hasViewOptions ? Icons.filter_alt : Icons.filter_alt_outlined,
-                        color: _hasViewOptions ? scheme.primary : null,
-                      ),
-                    ),
-                  ),
-                // The actions sit in equal 48px boxes so the icons are evenly
-                // spaced, and the spinner takes the same box instead of nudging
-                // its neighbour while a sync runs.
-                if (!widget.state.isLocalOnly)
-                  SizedBox(
-                    width: 48,
-                    height: 48,
-                    child: widget.state.isSyncing
-                        ? const Center(
-                            child: SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                  // The actions sit in equal 48px boxes so the icons are evenly
+                  // spaced, and the spinner takes the same box instead of nudging
+                  // its neighbour while a sync runs.
+                  if (!widget.state.isLocalOnly)
+                    SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: widget.state.isSyncing
+                          ? const Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : IconButton(
+                              tooltip: 'Sync now',
+                              onPressed: _refresh,
+                              icon: const Icon(Icons.sync_rounded),
                             ),
-                          )
-                        : IconButton(
-                            tooltip: 'Sync now',
-                            onPressed: _refresh,
-                            icon: const Icon(Icons.sync_rounded),
-                          ),
+                    ),
+                  IconButton(
+                    tooltip: 'Settings',
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => SettingsScreen(state: widget.state),
+                      ),
+                    ),
+                    icon: const Icon(Icons.tune_rounded),
                   ),
-                IconButton(
-                  tooltip: 'Settings',
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => SettingsScreen(state: widget.state)),
-                  ),
-                  icon: const Icon(Icons.tune_rounded),
-                ),
-                const SizedBox(width: 4),
-              ],
-            ),
-            SliverToBoxAdapter(
-              child: _Header(
-                subtitle: _view == TaskView.today
-                    ? longToday(DateTime.now())
-                    : (_view == TaskView.calendar
-                        ? friendlyDate(_calendarDay, _today)
-                        : (_view == TaskView.inbox ? 'Everything, in one place' : null)),
-                state: widget.state,
-                shown: _isPersonalView ? tasks.where(_isMyTask).length : tasks.length,
-                showSync: _syncFlash && !widget.state.isLocalOnly,
+                  const SizedBox(width: 4),
+                ],
               ),
-            ),
-            if (_view == TaskView.today && _reviewsEnabled && _showWeekStats && _weekStats != null)
               SliverToBoxAdapter(
-                child: _WeekCard(stats: _weekStats!, onTap: _openStats),
-              ),
-            if (_view == TaskView.calendar)
-              SliverToBoxAdapter(
-                child: MonthCalendar(
-                  // A repeating task appears once per occurrence, so the grid's
-                  // dots count what actually falls on each day.
-                  tasks: [
-                    for (final entry in _calendarOccurrences)
-                      Task(entry.$2.id, {
-                        ...entry.$2.raw,
-                        'due': {'date': entry.$1},
-                      }),
-                  ],
-                  initialMonth: DateTime.now(),
-                  onDaySelected: (day) => setState(() {
-                    _calendarDay = '${day.year.toString().padLeft(4, '0')}-'
-                        '${day.month.toString().padLeft(2, '0')}-'
-                        '${day.day.toString().padLeft(2, '0')}';
-                  }),
+                child: _Header(
+                  subtitle: _view == TaskView.today
+                      ? longToday(DateTime.now())
+                      : (_view == TaskView.calendar
+                            ? friendlyDate(_calendarDay, _today)
+                            : (_view == TaskView.inbox
+                                  ? 'Everything, in one place'
+                                  : null)),
+                  state: widget.state,
+                  shown: _isPersonalView
+                      ? tasks.where(_isMyTask).length
+                      : tasks.length,
+                  showSync: _syncFlash && !widget.state.isLocalOnly,
                 ),
               ),
-            if (_loading)
-              const SliverFillRemaining(
-                hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (tasks.isEmpty)
-              SliverFillRemaining(hasScrollBody: false, child: _EmptyState(view: _view))
-            else ...[
-              SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
+              if (_view == TaskView.today &&
+                  _reviewsEnabled &&
+                  _showWeekStats &&
+                  _weekStats != null)
+                SliverToBoxAdapter(
+                  child: _WeekCard(stats: _weekStats!, onTap: _openStats),
+                ),
+              if (_view == TaskView.calendar)
+                SliverToBoxAdapter(
+                  child: MonthCalendar(
+                    // A repeating task appears once per occurrence, so the grid's
+                    // dots count what actually falls on each day.
+                    tasks: [
+                      for (final entry in _calendarOccurrences)
+                        Task(entry.$2.id, {
+                          ...entry.$2.raw,
+                          'due': {'date': entry.$1},
+                        }),
+                    ],
+                    initialMonth: DateTime.now(),
+                    onDaySelected: (day) => setState(() {
+                      _calendarDay =
+                          '${day.year.toString().padLeft(4, '0')}-'
+                          '${day.month.toString().padLeft(2, '0')}-'
+                          '${day.day.toString().padLeft(2, '0')}';
+                    }),
+                  ),
+                ),
+              if (_loading)
+                const SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (tasks.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: _EmptyState(view: _view),
+                )
+              else ...[
+                SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
                     final entry = entries[index];
                     if (entry is String) {
                       return SectionLabel(
@@ -1527,69 +1770,89 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       key: ValueKey('swipe-${task.id}-${row.depth}'),
                       // A completed row can only be swiped back open; rescheduling
                       // something already done made it disappear from Done Today.
-                      direction: task.isCompleted ? DismissDirection.startToEnd : DismissDirection.horizontal,
+                      direction: task.isCompleted
+                          ? DismissDirection.startToEnd
+                          : DismissDirection.horizontal,
                       background: _swipeBackground(
-                          context,
-                          Alignment.centerLeft,
-                          task.isCompleted ? Icons.undo_rounded : Icons.check_rounded,
-                          task.isCompleted ? 'Reopen' : 'Complete',
-                          scheme.primary),
+                        context,
+                        Alignment.centerLeft,
+                        task.isCompleted
+                            ? Icons.undo_rounded
+                            : Icons.check_rounded,
+                        task.isCompleted ? 'Reopen' : 'Complete',
+                        scheme.primary,
+                      ),
                       secondaryBackground: _swipeBackground(
-                          context, Alignment.centerRight, Icons.event_rounded, 'Tomorrow', scheme.secondary),
-                      onDismissed: (direction) => unawaited(_swipeTask(
-                        task,
-                        direction == DismissDirection.startToEnd ? _SwipeAction.complete : _SwipeAction.schedule,
-                      )),
+                        context,
+                        Alignment.centerRight,
+                        Icons.event_rounded,
+                        'Tomorrow',
+                        scheme.secondary,
+                      ),
+                      onDismissed: (direction) => unawaited(
+                        _swipeTask(
+                          task,
+                          direction == DismissDirection.startToEnd
+                              ? _SwipeAction.complete
+                              : _SwipeAction.schedule,
+                        ),
+                      ),
                       child: _TaskRow(
-                      key: ValueKey(task.id),
-                      task: task,
-                      today: _today,
-                      depth: row.depth,
-                      hasChildren: row.hasChildren,
-                      collapsed: row.collapsed,
-                      progress: _subtaskProgress[task.id],
-                      details: widget.state.rowDetails,
-                      compact: widget.state.compact,
-                      recurrenceRule: recurrenceRule,
-                      // Inside a project every row is in it; naming it again is noise.
-                      projectName: task.projectId == null || _view == TaskView.project
-                          ? null
-                          : _projectNames[task.projectId],
-                      projectColor: task.projectId == null ? null : _projectColors[task.projectId],
-                      dueOverride: switch (_view) {
-                        TaskView.upcoming => _upcomingDays[task.id],
-                        TaskView.inbox => _inboxDays[task.id],
-                        TaskView.calendar => _calendarDay,
-                        _ => null,
-                      },
-                      // Upcoming lists a repeating task on its next occurrence, which
-                      // is not done even though today's was.
-                      showDone: !(_view == TaskView.upcoming && recurrenceRule.isNotEmpty),
-                      showTodayLabel: _view != TaskView.today,
-                      parentTitle: row.depth == 0 ? _orphanParentTitle(task) : null,
-                      onToggle: () => _toggle(task),
-                      onOpen: () => _open(task),
-                      onMenu: () => _taskMenu(task),
-                      onToggleCollapse: () => _toggleCollapse(task.id),
-                    ),
+                        key: ValueKey(task.id),
+                        task: task,
+                        today: _today,
+                        depth: row.depth,
+                        hasChildren: row.hasChildren,
+                        collapsed: row.collapsed,
+                        progress: _subtaskProgress[task.id],
+                        details: widget.state.rowDetails,
+                        compact: widget.state.compact,
+                        recurrenceRule: recurrenceRule,
+                        // Inside a project every row is in it; naming it again is noise.
+                        projectName:
+                            task.projectId == null || _view == TaskView.project
+                            ? null
+                            : _projectNames[task.projectId],
+                        projectColor: task.projectId == null
+                            ? null
+                            : _projectColors[task.projectId],
+                        dueOverride: switch (_view) {
+                          TaskView.upcoming => _upcomingDays[task.id],
+                          TaskView.inbox => _inboxDays[task.id],
+                          TaskView.calendar => _calendarDay,
+                          _ => null,
+                        },
+                        // Upcoming lists a repeating task on its next occurrence, which
+                        // is not done even though today's was.
+                        showDone:
+                            !(_view == TaskView.upcoming &&
+                                recurrenceRule.isNotEmpty),
+                        showTodayLabel: _view != TaskView.today,
+                        parentTitle: row.depth == 0
+                            ? _orphanParentTitle(task)
+                            : null,
+                        onToggle: () => _toggle(task),
+                        onOpen: () => _open(task),
+                        onMenu: () => _taskMenu(task),
+                        onToggleCollapse: () => _toggleCollapse(task.id),
+                      ),
                     );
-                  },
-                  childCount: entries.length,
+                  }, childCount: entries.length),
                 ),
-              ),
-              // Room for the add button to clear the last row.
-              const SliverToBoxAdapter(child: SizedBox(height: 96)),
+                // Room for the add button to clear the last row.
+                const SliverToBoxAdapter(child: SizedBox(height: 96)),
+              ],
             ],
-          ],
+          ),
         ),
+        floatingActionButton: FloatingActionButton(
+          onPressed: _add,
+          tooltip: AppLocalizations.of(context).newTask,
+          child: const Icon(Icons.add_rounded, size: 28),
+        ),
+        bottomNavigationBar: _BottomBar(view: _view, onSelect: _go),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _add,
-        tooltip: AppLocalizations.of(context).newTask,
-        child: const Icon(Icons.add_rounded, size: 28),
-      ),
-      bottomNavigationBar: _BottomBar(view: _view, onSelect: _go),
-    ));
+    );
   }
 }
 
@@ -1624,8 +1887,12 @@ class _WeekCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        stats.completed == 1 ? '1 task done this week' : '${stats.completed} tasks done this week',
-                        style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        stats.completed == 1
+                            ? '1 task done this week'
+                            : '${stats.completed} tasks done this week',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       SizedBox(
@@ -1640,9 +1907,14 @@ class _WeekCard extends StatelessWidget {
                                   child: Container(
                                     height: day.count == 0
                                         ? 2
-                                        : 4 + (14 * day.count / (busiest == 0 ? 1 : busiest)),
+                                        : 4 +
+                                              (14 *
+                                                  day.count /
+                                                  (busiest == 0 ? 1 : busiest)),
                                     decoration: BoxDecoration(
-                                      color: day.count == 0 ? scheme.surfaceContainerHighest : scheme.primary,
+                                      color: day.count == 0
+                                          ? scheme.surfaceContainerHighest
+                                          : scheme.primary,
                                       borderRadius: BorderRadius.circular(2),
                                     ),
                                   ),
@@ -1654,7 +1926,11 @@ class _WeekCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
               ],
             ),
           ),
@@ -1706,7 +1982,9 @@ class _Header extends StatelessWidget {
             Row(
               children: [
                 Icon(
-                  error != null ? Icons.cloud_off_rounded : Icons.cloud_done_outlined,
+                  error != null
+                      ? Icons.cloud_off_rounded
+                      : Icons.cloud_done_outlined,
                   size: 14,
                   color: error != null ? scheme.error : scheme.onSurfaceVariant,
                 ),
@@ -1717,7 +1995,9 @@ class _Header extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: error != null ? scheme.error : scheme.onSurfaceVariant,
+                      color: error != null
+                          ? scheme.error
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
                 ),
@@ -1748,15 +2028,47 @@ class _EmptyState extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final (icon, title, hint) = switch (view) {
-      TaskView.today => (Icons.wb_sunny_outlined, 'Nothing due today', 'Enjoy the quiet, or add something with +.'),
-      TaskView.inbox => (Icons.inbox_outlined, 'No tasks yet', 'Every task from every project will show up here.'),
-      TaskView.upcoming => (Icons.date_range_outlined, 'Nothing coming up', 'Tasks with a future date show up here.'),
-      TaskView.search => (Icons.search, 'Search your tasks', 'Type above to look through titles and notes.'),
-      TaskView.calendar => (Icons.calendar_month_outlined, 'Nothing this day', 'Pick another day above.'),
-      TaskView.project => (Icons.folder_open_outlined, 'Nothing open here', 'This project has no open tasks.'),
-      TaskView.anytime => (Icons.layers_outlined, 'Nothing waiting', 'Tasks with no date show up here.'),
-      TaskView.someday => (Icons.bedtime_outlined, 'Nothing in Someday', 'Park ideas here for later.'),
-    TaskView.history => (
+      TaskView.today => (
+        Icons.wb_sunny_outlined,
+        'Nothing due today',
+        'Enjoy the quiet, or add something with +.',
+      ),
+      TaskView.inbox => (
+        Icons.inbox_outlined,
+        'No tasks yet',
+        'Every task from every project will show up here.',
+      ),
+      TaskView.upcoming => (
+        Icons.date_range_outlined,
+        'Nothing coming up',
+        'Tasks with a future date show up here.',
+      ),
+      TaskView.search => (
+        Icons.search,
+        'Search your tasks',
+        'Type above to look through titles and notes.',
+      ),
+      TaskView.calendar => (
+        Icons.calendar_month_outlined,
+        'Nothing this day',
+        'Pick another day above.',
+      ),
+      TaskView.project => (
+        Icons.folder_open_outlined,
+        'Nothing open here',
+        'This project has no open tasks.',
+      ),
+      TaskView.anytime => (
+        Icons.layers_outlined,
+        'Nothing waiting',
+        'Tasks with no date show up here.',
+      ),
+      TaskView.someday => (
+        Icons.bedtime_outlined,
+        'Nothing in Someday',
+        'Park ideas here for later.',
+      ),
+      TaskView.history => (
         Icons.history_rounded,
         'Nothing done yet',
         'Occurrences you finish or skip show up here.',
@@ -1772,14 +2084,19 @@ class _EmptyState extends StatelessWidget {
             width: 104,
             height: 104,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: scheme.primary.withValues(alpha: 0.06), shape: BoxShape.circle),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.06),
+              shape: BoxShape.circle,
+            ),
             child: Container(
               width: 76,
               height: 76,
               decoration: BoxDecoration(
                 color: scheme.primary.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
-                border: Border.all(color: scheme.primary.withValues(alpha: 0.18)),
+                border: Border.all(
+                  color: scheme.primary.withValues(alpha: 0.18),
+                ),
               ),
               child: Icon(icon, size: 32, color: scheme.primary),
             ),
@@ -1787,7 +2104,12 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(title, style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text(hint, style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          Text(
+            hint,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );
@@ -1889,9 +2211,14 @@ class _TaskRow extends StatelessWidget {
           ? (task.dueTime ?? (showTodayLabel ? 'Today' : null))
           : [friendlyDate(date, today), ?task.dueTime].join(' ');
     }
-    final dateColor = done ? muted : (overdue ? scheme.error : (days == 0 ? scheme.primary : muted));
+    final dateColor = done
+        ? muted
+        : (overdue ? scheme.error : (days == 0 ? scheme.primary : muted));
 
-    final small = theme.textTheme.labelSmall?.copyWith(color: muted, fontWeight: FontWeight.w600);
+    final small = theme.textTheme.labelSmall?.copyWith(
+      color: muted,
+      fontWeight: FontWeight.w600,
+    );
     final facts = <Widget>[
       if (progress != null && details != 'minimal') ...[
         Icon(Icons.account_tree_outlined, size: 12, color: muted),
@@ -1911,9 +2238,19 @@ class _TaskRow extends StatelessWidget {
                   width: 7,
                   height: 7,
                   margin: const EdgeInsets.only(right: 4),
-                  decoration: BoxDecoration(color: projectColor ?? scheme.primary, shape: BoxShape.circle),
+                  decoration: BoxDecoration(
+                    color: projectColor ?? scheme.primary,
+                    shape: BoxShape.circle,
+                  ),
                 ),
-                Flexible(child: Text(projectName!, maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
+                Flexible(
+                  child: Text(
+                    projectName!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: small,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1942,110 +2279,138 @@ class _TaskRow extends StatelessWidget {
                     top: 0,
                     bottom: 0,
                     width: 2,
-                    child: ColoredBox(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+                    child: ColoredBox(
+                      color: scheme.outlineVariant.withValues(alpha: 0.7),
+                    ),
                   ),
                 Padding(
-              padding: EdgeInsets.fromLTRB(leftInset, vertical, 16, vertical),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 48),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    TaskCheck(done: done, priority: task.priority, onChanged: onToggle),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              task.title,
-                              maxLines: compact ? 1 : 2,
-                              // Next to the fold arrow a long title fades out
-                              // instead of running into it.
-                              overflow: hasChildren ? TextOverflow.fade : TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: depth > 0 ? 15 : null,
-                                fontWeight: FontWeight.w500,
-                                decoration: done ? TextDecoration.lineThrough : null,
-                                decorationColor: muted,
-                                color: done ? muted : scheme.onSurface,
-                              ),
-                            ),
-                            if (parentTitle != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 1),
-                                child: Row(
-                                  children: [
-                                    Icon(Icons.subdirectory_arrow_right_rounded, size: 13, color: muted),
-                                    const SizedBox(width: 3),
-                                    Flexible(
-                                      child: Text(
-                                        parentTitle!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: small,
-                                      ),
+                  padding: EdgeInsets.fromLTRB(
+                    leftInset,
+                    vertical,
+                    16,
+                    vertical,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        TaskCheck(
+                          done: done,
+                          priority: task.priority,
+                          onChanged: onToggle,
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  task.title,
+                                  maxLines: compact ? 1 : 2,
+                                  // Next to the fold arrow a long title fades out
+                                  // instead of running into it.
+                                  overflow: hasChildren
+                                      ? TextOverflow.fade
+                                      : TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontSize: depth > 0 ? 15 : null,
+                                    fontWeight: FontWeight.w500,
+                                    decoration: done
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                    decorationColor: muted,
+                                    color: done ? muted : scheme.onSurface,
+                                  ),
+                                ),
+                                if (parentTitle != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 1),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons
+                                              .subdirectory_arrow_right_rounded,
+                                          size: 13,
+                                          color: muted,
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Flexible(
+                                          child: Text(
+                                            parentTitle!,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: small,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (hasChildren)
-                      SizedBox(
-                        width: 32,
-                        height: 32,
-                        child: IconButton(
-                          tooltip: collapsed ? 'Show subtasks' : 'Hide subtasks',
-                          padding: EdgeInsets.zero,
-                          iconSize: 22,
-                          icon: Icon(
-                            collapsed ? Icons.chevron_right_rounded : Icons.expand_more_rounded,
-                            color: muted,
+                                  ),
+                              ],
+                            ),
                           ),
-                          onPressed: onToggleCollapse,
                         ),
-                      ),
-                    if (hasDetails) ...[
-                      SizedBox(width: hasChildren ? 4 : 12),
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 150),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            if (dateLabel != null)
-                              Text(
-                                dateLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: dateColor,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        if (hasChildren)
+                          SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: IconButton(
+                              tooltip: collapsed
+                                  ? 'Show subtasks'
+                                  : 'Hide subtasks',
+                              padding: EdgeInsets.zero,
+                              iconSize: 22,
+                              icon: Icon(
+                                collapsed
+                                    ? Icons.chevron_right_rounded
+                                    : Icons.expand_more_rounded,
+                                color: muted,
                               ),
-                            if (facts.isNotEmpty)
-                              Padding(
-                                padding: EdgeInsets.only(top: dateLabel != null ? 2 : 0),
-                                child: Wrap(
-                                  alignment: WrapAlignment.end,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 6,
-                                  runSpacing: 2,
-                                  children: facts,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ],
+                              onPressed: onToggleCollapse,
+                            ),
+                          ),
+                        if (hasDetails) ...[
+                          SizedBox(width: hasChildren ? 4 : 12),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 150),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (dateLabel != null)
+                                  Text(
+                                    dateLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: dateColor,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
+                                if (facts.isNotEmpty)
+                                  Padding(
+                                    padding: EdgeInsets.only(
+                                      top: dateLabel != null ? 2 : 0,
+                                    ),
+                                    child: Wrap(
+                                      alignment: WrapAlignment.end,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 6,
+                                      runSpacing: 2,
+                                      children: facts,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
               ],
             ),
           ),
@@ -2056,7 +2421,6 @@ class _TaskRow extends StatelessWidget {
 }
 
 const _sidebarRowPadding = EdgeInsets.symmetric(horizontal: 16);
-
 
 /// The sidebar: the workspace at the top (tap to switch), then the destinations
 /// the bottom bar has no room for, then this workspace's projects.
@@ -2100,7 +2464,8 @@ class _AppDrawer extends StatelessWidget {
   final void Function(TaskView) onOpen;
   final void Function(String projectId) onProject;
   final void Function(Map<String, Object?> fields) onCreateProject;
-  final void Function(String projectId, Map<String, Object?> fields) onUpdateProject;
+  final void Function(String projectId, Map<String, Object?> fields)
+  onUpdateProject;
   final void Function(String projectId) onShareProject;
   final void Function(String projectId) onPublicLinks;
   final Set<String> sharedProjects;
@@ -2126,30 +2491,37 @@ class _AppDrawer extends StatelessWidget {
     final rowMinPadding = state.compact ? 2.0 : 6.0;
 
     // Rows are inset from the drawer edge and highlighted as rounded pills.
-    Widget inset(Widget child) =>
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1), child: child);
+    Widget inset(Widget child) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
+      child: child,
+    );
 
     // Every leading is the same 24px box: a project dot, a project icon, a
     // destination icon and the selection checkbox then all start their title at
     // the same x.
-    Widget mark(Widget child) => SizedBox(width: 24, height: 24, child: Center(child: child));
+    Widget mark(Widget child) =>
+        SizedBox(width: 24, height: 24, child: Center(child: child));
 
     Widget destination(TaskView target, IconData icon, String label) {
       final selected = view == target;
-      return inset(ListTile(
-        dense: true,
-        visualDensity: rowDensity,
-        contentPadding: _sidebarRowPadding,
-        minVerticalPadding: rowMinPadding,
-        leading: mark(Icon(icon, size: 20)),
-        title: Text(
-          label,
-          style: TextStyle(fontWeight: selected ? FontWeight.w700 : FontWeight.w500),
+      return inset(
+        ListTile(
+          dense: true,
+          visualDensity: rowDensity,
+          contentPadding: _sidebarRowPadding,
+          minVerticalPadding: rowMinPadding,
+          leading: mark(Icon(icon, size: 20)),
+          title: Text(
+            label,
+            style: TextStyle(
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+          selected: selected,
+          selectedColor: scheme.primary,
+          onTap: () => onOpen(target),
         ),
-        selected: selected,
-        selectedColor: scheme.primary,
-        onTap: () => onOpen(target),
-      ));
+      );
     }
 
     const rule = Divider(height: 8, indent: 20, endIndent: 20);
@@ -2165,32 +2537,48 @@ class _AppDrawer extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 12, 16, 10),
                 child: Row(
                   children: [
-                    Builder(builder: (context) {
-                      // The owner picks an icon and a colour for each workspace;
-                      // show theirs rather than one generic glyph.
-                      final accent = parseHexColor(current?.color) ?? scheme.primary;
-                      return Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(workspaceIcon(current?.icon ?? ''), size: 18, color: accent),
-                      );
-                    }),
+                    Builder(
+                      builder: (context) {
+                        // The owner picks an icon and a colour for each workspace;
+                        // show theirs rather than one generic glyph.
+                        final accent =
+                            parseHexColor(current?.color) ?? scheme.primary;
+                        return Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            workspaceIcon(current?.icon ?? ''),
+                            size: 18,
+                            color: accent,
+                          ),
+                        );
+                      },
+                    ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         workspaceName,
-                        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     Container(
                       padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(color: scheme.field, shape: BoxShape.circle),
-                      child: Icon(Icons.expand_more_rounded, size: 20, color: scheme.onSurfaceVariant),
+                      decoration: BoxDecoration(
+                        color: scheme.field,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.expand_more_rounded,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -2198,9 +2586,17 @@ class _AppDrawer extends StatelessWidget {
             ),
             rule,
             destination(TaskView.search, Icons.search, 'Search'),
-            destination(TaskView.upcoming, Icons.date_range_outlined, 'Upcoming'),
+            destination(
+              TaskView.upcoming,
+              Icons.date_range_outlined,
+              'Upcoming',
+            ),
             if (showCalendar)
-              destination(TaskView.calendar, Icons.calendar_month_outlined, 'Calendar'),
+              destination(
+                TaskView.calendar,
+                Icons.calendar_month_outlined,
+                'Calendar',
+              ),
             rule,
             Expanded(
               child: ListView(
@@ -2222,96 +2618,148 @@ class _AppDrawer extends StatelessWidget {
                     inset: inset,
                     compact: state.compact,
                   ),
-                  destination(TaskView.anytime, Icons.layers_outlined, 'Anytime'),
-                  destination(TaskView.someday, Icons.bedtime_outlined, 'Someday'),
-                  destination(TaskView.history, Icons.history_rounded, 'History'),
+                  destination(
+                    TaskView.anytime,
+                    Icons.layers_outlined,
+                    'Anytime',
+                  ),
+                  destination(
+                    TaskView.someday,
+                    Icons.bedtime_outlined,
+                    'Someday',
+                  ),
+                  destination(
+                    TaskView.history,
+                    Icons.history_rounded,
+                    'History',
+                  ),
                 ],
               ),
             ),
             rule,
-            inset(ListTile(
-              dense: true,
-              visualDensity: rowDensity,
-              contentPadding: _sidebarRowPadding,
-              minVerticalPadding: rowMinPadding,
-              leading: mark(const Icon(Icons.timeline_rounded, size: 20)),
-              title: const Text('Activity', style: TextStyle(fontWeight: FontWeight.w500)),
-              onTap: () {
-                final navigator = Navigator.of(context);
-                navigator.pop();
-                navigator.push(MaterialPageRoute(builder: (_) => ActivityScreen(state: state)));
-              },
-            )),
-            inset(ListTile(
-              dense: true,
-              visualDensity: rowDensity,
-              contentPadding: _sidebarRowPadding,
-              minVerticalPadding: rowMinPadding,
-              leading: mark(const Icon(Icons.mail_outline_rounded, size: 20)),
-              title: const Text('Invitations', style: TextStyle(fontWeight: FontWeight.w500)),
-              onTap: () {
-                final navigator = Navigator.of(context);
-                navigator.pop();
-                navigator.push(MaterialPageRoute(builder: (_) => InvitationsScreen(state: state)));
-              },
-            )),
-            if (showReviews)
-              inset(ListTile(
+            inset(
+              ListTile(
                 dense: true,
                 visualDensity: rowDensity,
                 contentPadding: _sidebarRowPadding,
                 minVerticalPadding: rowMinPadding,
-                leading: mark(const Icon(Icons.insights_rounded, size: 20)),
-                title: const Text('Statistics', style: TextStyle(fontWeight: FontWeight.w500)),
+                leading: mark(const Icon(Icons.timeline_rounded, size: 20)),
+                title: const Text(
+                  'Activity',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
                 onTap: () {
                   final navigator = Navigator.of(context);
                   navigator.pop();
-                  navigator.push(MaterialPageRoute(builder: (_) => StatsScreen(state: state)));
-                },
-              )),
-            inset(ListTile(
-              dense: true,
-              visualDensity: rowDensity,
-              contentPadding: _sidebarRowPadding,
-              minVerticalPadding: rowMinPadding,
-              leading: mark(const Icon(Icons.delete_outline_rounded, size: 20)),
-              title: const Text('Trash', style: TextStyle(fontWeight: FontWeight.w500)),
-              onTap: () {
-                final navigator = Navigator.of(context);
-                navigator.pop();
-                navigator.push(MaterialPageRoute(builder: (_) => TrashScreen(state: state)));
-              },
-            )),
-            const Divider(height: 18, indent: 20, endIndent: 20),
-            inset(ListTile(
-              dense: true,
-              visualDensity: rowDensity,
-              contentPadding: _sidebarRowPadding,
-              minVerticalPadding: rowMinPadding,
-              leading: AccountAvatar(state: state, size: 30),
-              title: Text(
-                state.account?.displayName ?? 'Signed in',
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(
-                state.isLocalOnly
-                    ? (appVersion.isEmpty ? 'Odot' : 'Odot $appVersion')
-                    : 'OpenTodo ${_versionLabel(state.server?.version)}',
-              ),
-              trailing: state.isLocalOnly
-                  ? null
-                  : IconButton(
-                      tooltip: 'Sign out',
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.logout_rounded, size: 20),
-                      onPressed: () async {
-                        if (!await confirmSignOut(context, state)) return;
-                        if (!context.mounted) return;
-                        Navigator.of(context).pop();
-                        await state.signOut();
-                      },
+                  navigator.push(
+                    MaterialPageRoute(
+                      builder: (_) => ActivityScreen(state: state),
                     ),
-            )),
+                  );
+                },
+              ),
+            ),
+            inset(
+              ListTile(
+                dense: true,
+                visualDensity: rowDensity,
+                contentPadding: _sidebarRowPadding,
+                minVerticalPadding: rowMinPadding,
+                leading: mark(const Icon(Icons.mail_outline_rounded, size: 20)),
+                title: const Text(
+                  'Invitations',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  navigator.push(
+                    MaterialPageRoute(
+                      builder: (_) => InvitationsScreen(state: state),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (showReviews)
+              inset(
+                ListTile(
+                  dense: true,
+                  visualDensity: rowDensity,
+                  contentPadding: _sidebarRowPadding,
+                  minVerticalPadding: rowMinPadding,
+                  leading: mark(const Icon(Icons.insights_rounded, size: 20)),
+                  title: const Text(
+                    'Statistics',
+                    style: TextStyle(fontWeight: FontWeight.w500),
+                  ),
+                  onTap: () {
+                    final navigator = Navigator.of(context);
+                    navigator.pop();
+                    navigator.push(
+                      MaterialPageRoute(
+                        builder: (_) => StatsScreen(state: state),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            inset(
+              ListTile(
+                dense: true,
+                visualDensity: rowDensity,
+                contentPadding: _sidebarRowPadding,
+                minVerticalPadding: rowMinPadding,
+                leading: mark(
+                  const Icon(Icons.delete_outline_rounded, size: 20),
+                ),
+                title: const Text(
+                  'Trash',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  navigator.push(
+                    MaterialPageRoute(
+                      builder: (_) => TrashScreen(state: state),
+                    ),
+                  );
+                },
+              ),
+            ),
+            const Divider(height: 18, indent: 20, endIndent: 20),
+            inset(
+              ListTile(
+                dense: true,
+                visualDensity: rowDensity,
+                contentPadding: _sidebarRowPadding,
+                minVerticalPadding: rowMinPadding,
+                leading: AccountAvatar(state: state, size: 30),
+                title: Text(
+                  state.account?.displayName ?? 'Signed in',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  state.isLocalOnly
+                      ? (appVersion.isEmpty ? 'Odot' : 'Odot $appVersion')
+                      : 'OpenTodo ${_versionLabel(state.server?.version)}',
+                ),
+                trailing: state.isLocalOnly
+                    ? null
+                    : IconButton(
+                        tooltip: 'Sign out',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.logout_rounded, size: 20),
+                        onPressed: () async {
+                          if (!await confirmSignOut(context, state)) return;
+                          if (!context.mounted) return;
+                          Navigator.of(context).pop();
+                          await state.signOut();
+                        },
+                      ),
+              ),
+            ),
             const SizedBox(height: 12),
           ],
         ),
@@ -2336,7 +2784,12 @@ class _BottomBar extends StatelessWidget {
     final items = [
       (TaskView.inbox, Icons.inbox_outlined, Icons.inbox, l10n.navInbox),
       (TaskView.today, Icons.wb_sunny_outlined, Icons.wb_sunny, l10n.navToday),
-      (TaskView.upcoming, Icons.date_range_outlined, Icons.date_range, l10n.navUpcoming),
+      (
+        TaskView.upcoming,
+        Icons.date_range_outlined,
+        Icons.date_range,
+        l10n.navUpcoming,
+      ),
       (TaskView.search, Icons.search_outlined, Icons.search, 'Search'),
     ];
 
@@ -2376,15 +2829,21 @@ class _BottomBar extends StatelessWidget {
                             child: Icon(
                               view == item.$1 ? item.$3 : item.$2,
                               size: 22,
-                              color: view == item.$1 ? scheme.primary : scheme.onSurfaceVariant,
+                              color: view == item.$1
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             item.$4,
                             style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: view == item.$1 ? FontWeight.w700 : FontWeight.w500,
-                              color: view == item.$1 ? scheme.primary : scheme.onSurfaceVariant,
+                              fontWeight: view == item.$1
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: view == item.$1
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -2447,12 +2906,22 @@ class _ProjectSectionState extends State<_ProjectSection> {
   /// A palette rather than a colour wheel: enough to tell projects apart, and the
   /// same names the web app uses.
   static const _palette = [
-    '#64748b', '#3b82f6', '#6366f1', '#8b5cf6', '#ec4899',
-    '#ef4444', '#f59e0b', '#10b981', '#14b8a6', '#0ea5e9',
+    '#64748b',
+    '#3b82f6',
+    '#6366f1',
+    '#8b5cf6',
+    '#ec4899',
+    '#ef4444',
+    '#f59e0b',
+    '#10b981',
+    '#14b8a6',
+    '#0ea5e9',
   ];
 
   Future<void> _edit({String? id}) async {
-    final hue = id == null ? _palette[1] : _hexOf(widget.colors[id]) ?? _palette[1];
+    final hue = id == null
+        ? _palette[1]
+        : _hexOf(widget.colors[id]) ?? _palette[1];
     final result = await showModalBottomSheet<Map<String, Object?>>(
       context: context,
       isScrollControlled: true,
@@ -2505,7 +2974,9 @@ class _ProjectSectionState extends State<_ProjectSection> {
             ListTile(
               leading: const Icon(Icons.public_rounded),
               title: const Text('Public link…'),
-              subtitle: const Text('A read-only page for people without an account'),
+              subtitle: const Text(
+                'A read-only page for people without an account',
+              ),
               onTap: () => Navigator.of(context).pop('public'),
             ),
             ListTile(
@@ -2547,12 +3018,24 @@ class _ProjectSectionState extends State<_ProjectSection> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(names.length == 1 ? 'Delete this project?' : 'Delete ${names.length} projects?'),
-        content: Text('$shown$more', style: Theme.of(context).textTheme.bodyMedium),
+        title: Text(
+          names.length == 1
+              ? 'Delete this project?'
+              : 'Delete ${names.length} projects?',
+        ),
+        content: Text(
+          '$shown$more',
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep'),
+          ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Delete'),
           ),
@@ -2568,8 +3051,8 @@ class _ProjectSectionState extends State<_ProjectSection> {
   }
 
   void _toggle(String id) => setState(() {
-        if (!_selected.remove(id)) _selected.add(id);
-      });
+    if (!_selected.remove(id)) _selected.add(id);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2603,10 +3086,15 @@ class _ProjectSectionState extends State<_ProjectSection> {
                 onPressed: widget.projects.isEmpty
                     ? null
                     : () => setState(() {
-                          _selecting = !_selecting;
-                          _selected.clear();
-                        }),
-                icon: Icon(_selecting ? Icons.close_rounded : Icons.delete_outline_rounded, size: 18),
+                        _selecting = !_selecting;
+                        _selected.clear();
+                      }),
+                icon: Icon(
+                  _selecting
+                      ? Icons.close_rounded
+                      : Icons.delete_outline_rounded,
+                  size: 18,
+                ),
               ),
               IconButton(
                 tooltip: 'New project',
@@ -2632,65 +3120,79 @@ class _ProjectSectionState extends State<_ProjectSection> {
             ),
           ),
         for (final entry in widget.projects.entries)
-          widget.inset(ListTile(
-            dense: true,
-            visualDensity: rowDensity,
-            contentPadding: _sidebarRowPadding,
-            minVerticalPadding: widget.compact ? 2.0 : 6.0,
-            selected: !_selecting && widget.currentId == entry.key,
-            leading: _selecting
-                ? SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: Center(
-                      child: Transform.scale(
-                        scale: 0.85,
-                        child: Checkbox(
-                          value: _selected.contains(entry.key),
-                          onChanged: (_) => _toggle(entry.key),
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          widget.inset(
+            ListTile(
+              dense: true,
+              visualDensity: rowDensity,
+              contentPadding: _sidebarRowPadding,
+              minVerticalPadding: widget.compact ? 2.0 : 6.0,
+              selected: !_selecting && widget.currentId == entry.key,
+              leading: _selecting
+                  ? SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Center(
+                        child: Transform.scale(
+                          scale: 0.85,
+                          child: Checkbox(
+                            value: _selected.contains(entry.key),
+                            onChanged: (_) => _toggle(entry.key),
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ),
+                    )
+                  : SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: Center(
+                        child: _ProjectMark(
+                          color: widget.colors[entry.key] ?? scheme.primary,
+                          icon: widget.icons[entry.key] ?? '',
                         ),
                       ),
                     ),
-                  )
-                : SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: Center(
-                      child: _ProjectMark(
-                        color: widget.colors[entry.key] ?? scheme.primary,
-                        icon: widget.icons[entry.key] ?? '',
-                      ),
-                    ),
-                  ),
-            title: Text(
-              entry.value,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: widget.currentId == entry.key ? FontWeight.w700 : FontWeight.w500,
+              title: Text(
+                entry.value,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontWeight: widget.currentId == entry.key
+                      ? FontWeight.w700
+                      : FontWeight.w500,
+                ),
               ),
+              trailing:
+                  widget.counts[entry.key] == 0 &&
+                      !widget.sharedProjects.contains(entry.key)
+                  ? null
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.sharedProjects.contains(entry.key))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: Icon(
+                              Icons.group_outlined,
+                              size: 15,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        if (widget.counts[entry.key] != 0)
+                          Text(
+                            '${widget.counts[entry.key]}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+              onTap: () =>
+                  _selecting ? _toggle(entry.key) : widget.onOpen(entry.key),
+              onLongPress: () => _menu(entry.key),
             ),
-            trailing: widget.counts[entry.key] == 0 && !widget.sharedProjects.contains(entry.key)
-                ? null
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (widget.sharedProjects.contains(entry.key))
-                        Padding(
-                          padding: const EdgeInsets.only(right: 4),
-                          child: Icon(Icons.group_outlined, size: 15, color: scheme.onSurfaceVariant),
-                        ),
-                      if (widget.counts[entry.key] != 0)
-                        Text(
-                          '${widget.counts[entry.key]}',
-                          style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                    ],
-                  ),
-            onTap: () => _selecting ? _toggle(entry.key) : widget.onOpen(entry.key),
-            onLongPress: () => _menu(entry.key),
-          )),
+          ),
       ],
     );
   }
@@ -2712,7 +3214,9 @@ class _ProjectMark extends StatelessWidget {
         decoration: BoxDecoration(
           color: color,
           shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 5)],
+          boxShadow: [
+            BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 5),
+          ],
         ),
       );
     }
@@ -2742,7 +3246,9 @@ class _ProjectEditor extends StatefulWidget {
 }
 
 class _ProjectEditorState extends State<_ProjectEditor> {
-  late final TextEditingController _name = TextEditingController(text: widget.name);
+  late final TextEditingController _name = TextEditingController(
+    text: widget.name,
+  );
   late String _color = widget.color;
   late String _icon = widget.icon;
 
@@ -2781,7 +3287,9 @@ class _ProjectEditorState extends State<_ProjectEditor> {
           children: [
             Text(
               widget.editing ? 'Edit project' : 'New project',
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 14),
             TextField(
@@ -2810,7 +3318,11 @@ class _ProjectEditorState extends State<_ProjectEditor> {
                         shape: BoxShape.circle,
                       ),
                       child: _color == hex
-                          ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 16,
+                              color: Colors.white,
+                            )
                           : null,
                     ),
                   ),
@@ -2832,11 +3344,17 @@ class _ProjectEditorState extends State<_ProjectEditor> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: _icon.isEmpty ? scheme.primary : scheme.cardBorder,
+                        color: _icon.isEmpty
+                            ? scheme.primary
+                            : scheme.cardBorder,
                         width: _icon.isEmpty ? 2 : 1,
                       ),
                     ),
-                    child: Icon(Icons.circle, size: 10, color: parseHexColor(_color) ?? scheme.primary),
+                    child: Icon(
+                      Icons.circle,
+                      size: 10,
+                      color: parseHexColor(_color) ?? scheme.primary,
+                    ),
                   ),
                 ),
                 for (final name in icons)
@@ -2849,14 +3367,18 @@ class _ProjectEditorState extends State<_ProjectEditor> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _icon == name ? scheme.primary : Colors.transparent,
+                          color: _icon == name
+                              ? scheme.primary
+                              : Colors.transparent,
                           width: 2,
                         ),
                       ),
                       child: Icon(
                         workspaceIcon(name),
                         size: 18,
-                        color: _icon == name ? scheme.primary : scheme.onSurfaceVariant,
+                        color: _icon == name
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
                       ),
                     ),
                   ),

@@ -52,7 +52,12 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
         _error = null;
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.status == 404 ? 'This task has no history yet.' : e.message);
+      if (mounted)
+        setState(
+          () => _error = e.status == 404
+              ? 'This task has no history yet.'
+              : e.message,
+        );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -62,7 +67,11 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
     if (_loadingMore || !_more) return;
     setState(() => _loadingMore = true);
     try {
-      final page = await _service.task(widget.repo.engine.client, widget.task.id, before: _before);
+      final page = await _service.task(
+        widget.repo.engine.client,
+        widget.task.id,
+        before: _before,
+      );
       if (!mounted) return;
       setState(() {
         _sets.addAll(page.changeSets.reversed);
@@ -92,7 +101,9 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
                 widget.task.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
@@ -101,32 +112,41 @@ class _TaskHistoryScreenState extends State<TaskHistoryScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null && _sets.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(_error!, textAlign: TextAlign.center),
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(_error!, textAlign: TextAlign.center),
+              ),
+            )
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              children: [
+                if (_sets.isEmpty) const Text('No changes recorded yet.'),
+                for (final set in _sets)
+                  _ChangeSetCard(
+                    set: set,
+                    labels: _labels,
+                    taskId: widget.task.id,
                   ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                  children: [
-                    if (_sets.isEmpty) const Text('No changes recorded yet.'),
-                    for (final set in _sets) _ChangeSetCard(set: set, labels: _labels, taskId: widget.task.id),
-                    if (_more)
-                      Center(
-                        child: TextButton(
-                          onPressed: _loadingMore ? null : _loadOlder,
-                          child: Text(_loadingMore ? 'Loading…' : 'Older changes'),
-                        ),
-                      ),
-                  ],
-                ),
+                if (_more)
+                  Center(
+                    child: TextButton(
+                      onPressed: _loadingMore ? null : _loadOlder,
+                      child: Text(_loadingMore ? 'Loading…' : 'Older changes'),
+                    ),
+                  ),
+              ],
+            ),
     );
   }
 }
 
 class _ChangeSetCard extends StatelessWidget {
-  const _ChangeSetCard({required this.set, required this.labels, required this.taskId});
+  const _ChangeSetCard({
+    required this.set,
+    required this.labels,
+    required this.taskId,
+  });
 
   final HistoryChangeSet set;
   final Map<String, String> labels;
@@ -140,10 +160,10 @@ class _ChangeSetCard extends StatelessWidget {
     final device = set.deviceLabel.isNotEmpty
         ? set.deviceLabel
         : set.device == 'server'
-            ? 'Server'
-            : set.device.startsWith('otda:')
-                ? 'This device'
-                : set.device;
+        ? 'Server'
+        : set.device.startsWith('otda:')
+        ? 'This device'
+        : set.device;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
@@ -153,7 +173,9 @@ class _ChangeSetCard extends StatelessWidget {
           children: [
             Text(
               '${_day(at)} · ${_time(at)} · $device',
-              style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 6),
             for (final change in set.changes)
@@ -166,7 +188,10 @@ class _ChangeSetCard extends StatelessWidget {
                         text: '${_field(change.field)}: ',
                         style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      TextSpan(text: '${_value(change)}${change.lost ? '  (kept a newer value)' : ''}'),
+                      TextSpan(
+                        text:
+                            '${_value(change)}${change.lost ? '  (kept a newer value)' : ''}',
+                      ),
                     ],
                   ),
                   style: theme.textTheme.bodySmall,
@@ -179,23 +204,23 @@ class _ChangeSetCard extends StatelessWidget {
   }
 
   String _field(String field) => switch (field) {
-        'title' => 'Title',
-        'description' => 'Notes',
-        'due' => 'Due',
-        'deadline' => 'Deadline',
-        'start' => 'Start',
-        'priority' => 'Priority',
-        'labels' => 'Labels',
-        'project_id' => 'Project',
-        'section_id' => 'Section',
-        'estimate_minutes' => 'Estimate',
-        'energy' => 'Energy',
-        'completed_at' => 'Completed',
-        'deleted_at' => 'Trash',
-        'recurrence' => 'Repeat',
-        'parent_id' => 'Parent',
-        _ => field,
-      };
+    'title' => 'Title',
+    'description' => 'Notes',
+    'due' => 'Due',
+    'deadline' => 'Deadline',
+    'start' => 'Start',
+    'priority' => 'Priority',
+    'labels' => 'Labels',
+    'project_id' => 'Project',
+    'section_id' => 'Section',
+    'estimate_minutes' => 'Estimate',
+    'energy' => 'Energy',
+    'completed_at' => 'Completed',
+    'deleted_at' => 'Trash',
+    'recurrence' => 'Repeat',
+    'parent_id' => 'Parent',
+    _ => field,
+  };
 
   String _value(HistoryChange change) {
     final from = _plain(change.field, change.from);
@@ -221,14 +246,16 @@ class _ChangeSetCard extends StatelessWidget {
     if (opened is bool) return opened ? 'yes' : 'no';
     if (field == 'completed_at' || field == 'deleted_at') {
       if (opened is num) {
-        final date = DateTime.fromMillisecondsSinceEpoch(opened.toInt()).toLocal();
+        final date = DateTime.fromMillisecondsSinceEpoch(opened.toInt())
+            .toLocal();
         return '${_day(date)} ${_time(date)}';
       }
     }
     return opened.toString();
   }
 
-  static String _day(DateTime date) => '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+  static String _day(DateTime date) =>
+      '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   static String _time(DateTime date) =>
       '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';

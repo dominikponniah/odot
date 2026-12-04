@@ -9,24 +9,23 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../api/api_client.dart';
 import '../api/cookie_jar.dart';
+import '../auth/session_store.dart';
 import '../data/clock.dart';
-import '../security/app_lock.dart';
 import '../data/db.dart';
 import '../data/models.dart';
 import '../data/recurrence.dart' show isRecurring;
 import '../data/repo.dart';
 import '../data/series.dart' show currentOccurrence, occurrenceDateOf;
-import '../auth/session_store.dart';
 import '../data/sync_engine.dart';
 import '../e2ee/session.dart';
+import '../security/app_lock.dart';
 import '../widget/snapshot.dart';
 import 'debug_log.dart';
 import 'planner.dart';
@@ -62,7 +61,8 @@ class ReminderService {
   static const _alarmClockPref = 'notif.alarm_clock';
   static const _priorityPref = 'notif.priorities';
 
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
   bool _ready = false;
   Future<void>? _initFuture;
   Future<void> _queue = Future.value();
@@ -81,10 +81,10 @@ class ReminderService {
   final pendingNewTask = ValueNotifier<NewTaskRequest?>(null);
 
   Future<void> init() => _initFuture ??= _init().catchError((Object e) {
-        lastError = 'init: $e';
-        _initFuture = null;
-        return DebugLog.add('init FAILED: $e', source: _source);
-      });
+    lastError = 'init: $e';
+    _initFuture = null;
+    return DebugLog.add('init FAILED: $e', source: _source);
+  });
 
   /// Which isolate is logging: the app, or a notification/widget background callback.
   static String _source = 'app';
@@ -95,23 +95,26 @@ class ReminderService {
     tzdata.initializeTimeZones();
     await _setLocalZone();
     Future<void> initWith(String icon) => _plugin.initialize(
-          settings: InitializationSettings(
-            android: AndroidInitializationSettings(icon),
-            iOS: const DarwinInitializationSettings(
-              requestAlertPermission: false,
-              requestBadgePermission: false,
-              requestSoundPermission: false,
-            ),
-          ),
-          onDidReceiveNotificationResponse: _onTap,
-          onDidReceiveBackgroundNotificationResponse: onReminderAction,
-        );
+      settings: InitializationSettings(
+        android: AndroidInitializationSettings(icon),
+        iOS: const DarwinInitializationSettings(
+          requestAlertPermission: false,
+          requestBadgePermission: false,
+          requestSoundPermission: false,
+        ),
+      ),
+      onDidReceiveNotificationResponse: _onTap,
+      onDidReceiveBackgroundNotificationResponse: onReminderAction,
+    );
     try {
       await initWith('ic_stat_odot');
     } on PlatformException catch (e) {
       // The status-bar icon was stripped from the build. Fall back to the launcher icon so
       // reminders still work (Android draws it as a plain square) instead of failing outright.
-      await DebugLog.add('init: icon ic_stat_odot rejected: ${e.code}; using launcher icon', source: _source);
+      await DebugLog.add(
+        'init: icon ic_stat_odot rejected: ${e.code}; using launcher icon',
+        source: _source,
+      );
       await initWith('@mipmap/ic_launcher');
     }
     await _createChannels();
@@ -120,7 +123,10 @@ class ReminderService {
     // The app was started by tapping a reminder: open that task once the UI is up.
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
-      await DebugLog.add('launched by notification ${launch?.notificationResponse?.payload}', source: _source);
+      await DebugLog.add(
+        'launched by notification ${launch?.notificationResponse?.payload}',
+        source: _source,
+      );
       _openPayload(launch?.notificationResponse?.payload);
     }
   }
@@ -140,33 +146,44 @@ class ReminderService {
   }
 
   Future<void> _createChannels() async {
-    final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (android == null) return;
-    await android.createNotificationChannel(const AndroidNotificationChannel(
-      channelReminders,
-      'Reminders',
-      description: 'A task reminder at its own time',
-      importance: Importance.high,
-      playSound: true,
-      enableVibration: true,
-    ));
-    await android.createNotificationChannel(const AndroidNotificationChannel(
-      channelDueToday,
-      'Due today',
-      description: "A morning summary of today's tasks",
-      importance: Importance.defaultImportance,
-    ));
-    await android.createNotificationChannel(const AndroidNotificationChannel(
-      channelOverdue,
-      'Overdue',
-      description: 'A quiet nudge for things that slipped',
-      importance: Importance.low,
-      playSound: false,
-    ));
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        channelReminders,
+        'Reminders',
+        description: 'A task reminder at its own time',
+        importance: Importance.high,
+        playSound: true,
+        enableVibration: true,
+      ),
+    );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        channelDueToday,
+        'Due today',
+        description: "A morning summary of today's tasks",
+        importance: Importance.defaultImportance,
+      ),
+    );
+    await android.createNotificationChannel(
+      const AndroidNotificationChannel(
+        channelOverdue,
+        'Overdue',
+        description: 'A quiet nudge for things that slipped',
+        importance: Importance.low,
+        playSound: false,
+      ),
+    );
   }
 
-  AndroidFlutterLocalNotificationsPlugin? get _android =>
-      _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
 
   /// The live Android channel, for Settings to show whether vibration or sound
   /// was switched off in the system. Android 8+ keeps those choices outside the
@@ -231,7 +248,12 @@ class ReminderService {
     final prefs = await SharedPreferences.getInstance();
     await prefs.reload();
     final raw = prefs.getString(_priorityPref) ?? '';
-    final values = raw.split(',').map(int.tryParse).whereType<int>().where((v) => v >= 0 && v <= 4).toSet();
+    final values = raw
+        .split(',')
+        .map(int.tryParse)
+        .whereType<int>()
+        .where((v) => v >= 0 && v <= 4)
+        .toSet();
     return values.isEmpty ? {0, 1, 2, 3, 4} : values;
   }
 
@@ -254,9 +276,18 @@ class ReminderService {
   Future<bool> requestPermission() async {
     await init();
     final android = _android;
-    if (android != null) return await android.requestNotificationsPermission() ?? false;
-    final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
-    return await ios?.requestPermissions(alert: true, badge: true, sound: true) ?? false;
+    if (android != null)
+      return await android.requestNotificationsPermission() ?? false;
+    final ios = _plugin
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    return await ios?.requestPermissions(
+          alert: true,
+          badge: true,
+          sound: true,
+        ) ??
+        false;
   }
 
   /// Asks once, the first time there is something to remind about.
@@ -299,7 +330,9 @@ class ReminderService {
     Map<String, DateTime> snoozes = const {},
     Map<String, int> offsets = const {},
   }) {
-    final run = _queue.then((_) => _rearmNow(tasks, projectNames, snoozes, offsets));
+    final run = _queue.then(
+      (_) => _rearmNow(tasks, projectNames, snoozes, offsets),
+    );
     _queue = run.catchError((Object _) {});
     return run;
   }
@@ -313,7 +346,10 @@ class ReminderService {
     try {
       await init();
       if (!_ready) {
-        await DebugLog.add('rearm: skipped, notifications not initialised ($lastError)', source: _source);
+        await DebugLog.add(
+          'rearm: skipped, notifications not initialised ($lastError)',
+          source: _source,
+        );
         return;
       }
       final prefs = await SharedPreferences.getInstance();
@@ -330,15 +366,20 @@ class ReminderService {
           .toSet();
       final plannedTasks = priorities.isEmpty
           ? tasks
-          : [for (final task in tasks) if (priorities.contains(task.priority)) task];
+          : [
+              for (final task in tasks)
+                if (priorities.contains(task.priority)) task,
+            ];
       await _clearFinishedFromShade(tasks);
       final pending = await _plugin.pendingNotificationRequests();
       await DebugLog.add(
-          'rearm: ${tasks.length} tasks, ${snoozes.length} snoozes, enabled=$enabled, ${pending.length} pending before',
-          source: _source);
+        'rearm: ${tasks.length} tasks, ${snoozes.length} snoozes, enabled=$enabled, ${pending.length} pending before',
+        source: _source,
+      );
       if (!enabled) {
         for (final request in pending) {
-          if (request.id != _testNowId && request.id != _testLaterId) await _plugin.cancel(id: request.id);
+          if (request.id != _testNowId && request.id != _testLaterId)
+            await _plugin.cancel(id: request.id);
         }
         _scheduledSignature.clear();
         lastPlan = const [];
@@ -355,7 +396,8 @@ class ReminderService {
         maxCount: Platform.isIOS ? 60 : 400,
         projectNames: projectNames,
         snoozedUntil: {
-          for (final entry in snoozes.entries) entry.key: tz.TZDateTime.from(entry.value, tz.local),
+          for (final entry in snoozes.entries)
+            entry.key: tz.TZDateTime.from(entry.value, tz.local),
         },
         offsets: offsets,
       );
@@ -368,10 +410,14 @@ class ReminderService {
         }
       }
       final exact = await exactAlarmsAllowed();
-      await DebugLog.add('rearm: plan has ${plan.length} reminder(s), exact=$exact', source: _source);
+      await DebugLog.add(
+        'rearm: plan has ${plan.length} reminder(s), exact=$exact',
+        source: _source,
+      );
       String? firstFailure;
       for (final reminder in plan) {
-        final signature = '${reminder.title}\u0000${reminder.body}\u0000${reminder.at.millisecondsSinceEpoch}';
+        final signature =
+            '${reminder.title}\u0000${reminder.body}\u0000${reminder.at.millisecondsSinceEpoch}';
         if (_scheduledSignature[reminder.id] == signature) continue;
         try {
           await _schedule(
@@ -385,18 +431,29 @@ class ReminderService {
           );
           _scheduledSignature[reminder.id] = signature;
           await DebugLog.addVerbose(
-              'armed #${reminder.id} "${reminder.title}" at ${reminder.at}',
-              source: _source);
+            'armed #${reminder.id} "${reminder.title}" at ${reminder.at}',
+            source: _source,
+          );
         } on Object catch (e) {
           firstFailure ??= '$e';
-          await DebugLog.add('arm FAILED #${reminder.id} "${reminder.title}": $e', source: _source);
+          await DebugLog.add(
+            'arm FAILED #${reminder.id} "${reminder.title}": $e',
+            source: _source,
+          );
         }
       }
       lastPlan = plan;
       lastRearmAt = DateTime.now();
-      lastError = firstFailure ?? (timeZoneFallback ? 'Time zone unknown; reminders may be off.' : null);
+      lastError =
+          firstFailure ??
+          (timeZoneFallback
+              ? 'Time zone unknown; reminders may be off.'
+              : null);
       final after = await _plugin.pendingNotificationRequests();
-      await DebugLog.add('rearm: done, ${after.length} pending in the OS', source: _source);
+      await DebugLog.add(
+        'rearm: done, ${after.length} pending in the OS',
+        source: _source,
+      );
     } on Object catch (e) {
       // A missing permission or a plugin gap must not take the app down, but it must
       // be visible: the Notifications card shows this line.
@@ -405,17 +462,25 @@ class ReminderService {
     }
   }
 
-  Future<void> _schedule(int id, String title, String body, tz.TZDateTime at, String payload, bool exact,
-      {bool autoCancel = false, bool? alarmClock}) async {
+  Future<void> _schedule(
+    int id,
+    String title,
+    String body,
+    tz.TZDateTime at,
+    String payload,
+    bool exact, {
+    bool autoCancel = false,
+    bool? alarmClock,
+  }) async {
     Future<void> go(AndroidScheduleMode mode) => _plugin.zonedSchedule(
-          id: id,
-          title: title,
-          body: body,
-          scheduledDate: at,
-          notificationDetails: _details(autoCancel: autoCancel),
-          androidScheduleMode: mode,
-          payload: payload,
-        );
+      id: id,
+      title: title,
+      body: body,
+      scheduledDate: at,
+      notificationDetails: _details(autoCancel: autoCancel),
+      androidScheduleMode: mode,
+      payload: payload,
+    );
     final modes = <AndroidScheduleMode>[
       if (alarmClock ?? await alarmClockMode()) AndroidScheduleMode.alarmClock,
       if (exact) AndroidScheduleMode.exactAllowWhileIdle,
@@ -424,11 +489,18 @@ class ReminderService {
     for (var i = 0; i < modes.length; i++) {
       try {
         await go(modes[i]);
-        if (i > 0) await DebugLog.add('schedule #$id: fell back to ${modes[i].name}', source: _source);
+        if (i > 0)
+          await DebugLog.add(
+            'schedule #$id: fell back to ${modes[i].name}',
+            source: _source,
+          );
         return;
       } on PlatformException catch (e) {
         // A grant was revoked between the check and the call: try the next weaker mode.
-        await DebugLog.add('schedule #$id: ${modes[i].name} refused: ${e.code}', source: _source);
+        await DebugLog.add(
+          'schedule #$id: ${modes[i].name} refused: ${e.code}',
+          source: _source,
+        );
         if (i == modes.length - 1) rethrow;
       }
     }
@@ -437,7 +509,8 @@ class ReminderService {
   /// [autoCancel] false (the default) keeps the notification after a tap: a tap opens the bottom
   /// drawer, and the reminder stays until the task is completed or snoozed, from the drawer or from the
   /// notification's own buttons. The Settings test notifications have no drawer and clear on tap.
-  NotificationDetails _details({bool autoCancel = false}) => NotificationDetails(
+  NotificationDetails _details({bool autoCancel = false}) =>
+      NotificationDetails(
         android: AndroidNotificationDetails(
           channelReminders,
           'Reminders',
@@ -450,15 +523,29 @@ class ReminderService {
           enableVibration: true,
           autoCancel: autoCancel,
           actions: const [
-            AndroidNotificationAction('complete', 'Complete',
-                showsUserInterface: false, cancelNotification: true),
-            AndroidNotificationAction('snooze_10', 'Snooze 10 min',
-                showsUserInterface: false, cancelNotification: true),
-            AndroidNotificationAction('snooze_tomorrow', 'Tomorrow',
-                showsUserInterface: false, cancelNotification: true),
+            AndroidNotificationAction(
+              'complete',
+              'Complete',
+              showsUserInterface: false,
+              cancelNotification: true,
+            ),
+            AndroidNotificationAction(
+              'snooze_10',
+              'Snooze 10 min',
+              showsUserInterface: false,
+              cancelNotification: true,
+            ),
+            AndroidNotificationAction(
+              'snooze_tomorrow',
+              'Tomorrow',
+              showsUserInterface: false,
+              cancelNotification: true,
+            ),
           ],
         ),
-        iOS: const DarwinNotificationDetails(threadIdentifier: channelReminders),
+        iOS: const DarwinNotificationDetails(
+          threadIdentifier: channelReminders,
+        ),
       );
 
   /// Takes a reminder's notification out of the shade, once its task is completed or snoozed. A tap no
@@ -498,7 +585,8 @@ class ReminderService {
 
   // ---- testing ---------------------------------------------------------
 
-  static const _blocked = 'Notifications are blocked for Odot. Tap "Allow notifications" first.';
+  static const _blocked =
+      'Notifications are blocked for Odot. Tap "Allow notifications" first.';
 
   /// Posts a notification right now. Proves the permission and the channel.
   Future<String> sendTestNow() async {
@@ -526,18 +614,27 @@ class ReminderService {
     final exact = await exactAlarmsAllowed();
     await DebugLog.add('test: schedule for $at exact=$exact', source: _source);
     try {
-      await _schedule(_testLaterId, 'Scheduled reminder test',
-          'This one came from the alarm clock, not from the open app.', at, 'test', exact,
-          autoCancel: true);
+      await _schedule(
+        _testLaterId,
+        'Scheduled reminder test',
+        'This one came from the alarm clock, not from the open app.',
+        at,
+        'test',
+        exact,
+        autoCancel: true,
+      );
     } on Object catch (e) {
       await DebugLog.add('test: schedule FAILED: $e', source: _source);
       return 'Scheduling failed: $e';
     }
     final pendingNow = await _plugin.pendingNotificationRequests();
     await DebugLog.add(
-        'test: scheduled, pending ids=${pendingNow.map((r) => r.id).toList()}', source: _source);
+      'test: scheduled, pending ids=${pendingNow.map((r) => r.id).toList()}',
+      source: _source,
+    );
     final clock = _clock(at);
-    if (await alarmClockMode()) return 'Scheduled for $clock in alarm-clock mode. Lock the phone and swipe the app away.';
+    if (await alarmClockMode())
+      return 'Scheduled for $clock in alarm-clock mode. Lock the phone and swipe the app away.';
     return exact
         ? 'Scheduled for $clock. Lock the phone, swipe the app away and wait.'
         : 'Scheduled for about $clock, but exact alarms are off so Android may deliver it late.';
@@ -545,15 +642,25 @@ class ReminderService {
 
   /// Creates a real task due in [after] and arms it, so the whole path (task, plan,
   /// alarm, notification, Complete button) is exercised. Delete the task afterwards.
-  Future<String> createRealTest(Repo repo, {Duration after = const Duration(minutes: 2)}) async {
+  Future<String> createRealTest(
+    Repo repo, {
+    Duration after = const Duration(minutes: 2),
+  }) async {
     final due = DateTime.now().add(after);
-    final date = '${due.year.toString().padLeft(4, '0')}-'
+    final date =
+        '${due.year.toString().padLeft(4, '0')}-'
         '${due.month.toString().padLeft(2, '0')}-'
         '${due.day.toString().padLeft(2, '0')}';
-    await repo.createTask('Test reminder (safe to delete)', extra: {
-      'due': {'date': date, 'time': '${_two(due.hour)}:${_two(due.minute)}'},
-    });
-    await DebugLog.add('test: real task created for $date ${_two(due.hour)}:${_two(due.minute)}', source: _source);
+    await repo.createTask(
+      'Test reminder (safe to delete)',
+      extra: {
+        'due': {'date': date, 'time': '${_two(due.hour)}:${_two(due.minute)}'},
+      },
+    );
+    await DebugLog.add(
+      'test: real task created for $date ${_two(due.hour)}:${_two(due.minute)}',
+      source: _source,
+    );
     await rearmFrom(repo);
     if (lastError != null) return 'Task created, but arming failed: $lastError';
     return 'Task created for ${_two(due.hour)}:${_two(due.minute)}. Lock the phone and wait, '
@@ -596,17 +703,28 @@ class ReminderService {
     await line('notifications allowed', notificationsEnabled);
     await line('exact alarms allowed', exactAlarmsAllowed);
     await line('alarm-clock mode', alarmClockMode);
-    await line('widget active_projects', () => HomeWidget.getWidgetData<String>('active_projects'));
-    await line('widget snapshot_all length',
-        () async => (await HomeWidget.getWidgetData<String>('snapshot_all'))?.length);
-    await line('widget projects_index length',
-        () async => (await HomeWidget.getWidgetData<String>('projects_index'))?.length);
+    await line(
+      'widget active_projects',
+      () => HomeWidget.getWidgetData<String>('active_projects'),
+    );
+    await line(
+      'widget snapshot_all length',
+      () async =>
+          (await HomeWidget.getWidgetData<String>('snapshot_all'))?.length,
+    );
+    await line(
+      'widget projects_index length',
+      () async =>
+          (await HomeWidget.getWidgetData<String>('projects_index'))?.length,
+    );
     out.writeln('lastWidgetError: $lastWidgetError');
     try {
       final pending = await _plugin.pendingNotificationRequests();
       out.writeln('pending in the OS: ${pending.length}');
       for (final request in pending) {
-        out.writeln('  #${request.id} "${request.title}" ${request.body} payload=${request.payload}');
+        out.writeln(
+          '  #${request.id} "${request.title}" ${request.body} payload=${request.payload}',
+        );
       }
     } on Object catch (e) {
       out.writeln('pending in the OS: ERROR $e');
@@ -625,7 +743,12 @@ class ReminderService {
   // ---- taps ------------------------------------------------------------
 
   void _onTap(NotificationResponse response) {
-    unawaited(DebugLog.add('tap payload=${response.payload} action=${response.actionId}', source: _source));
+    unawaited(
+      DebugLog.add(
+        'tap payload=${response.payload} action=${response.actionId}',
+        source: _source,
+      ),
+    );
     _openPayload(response.payload);
   }
 
@@ -643,7 +766,10 @@ Future<void> onReminderAction(NotificationResponse response) async {
   DartPluginRegistrant.ensureInitialized();
   ReminderService.markBackground();
   final payload = response.payload;
-  await DebugLog.add('action ${response.actionId} payload=$payload', source: 'bg');
+  await DebugLog.add(
+    'action ${response.actionId} payload=$payload',
+    source: 'bg',
+  );
   if (payload == null || !payload.contains('|')) return;
   final parts = payload.split('|');
   final taskId = parts.first;
@@ -656,8 +782,12 @@ Future<void> onReminderAction(NotificationResponse response) async {
     await DebugLog.add('action: could not open the database: $e', source: 'bg');
     return;
   }
-  if (!await applyReminderAction(repo, response.actionId ?? '', taskId, day)) return;
-  await DebugLog.add('action ${response.actionId}: done, re-arming', source: 'bg');
+  if (!await applyReminderAction(repo, response.actionId ?? '', taskId, day))
+    return;
+  await DebugLog.add(
+    'action ${response.actionId}: done, re-arming',
+    source: 'bg',
+  );
   // The widget goes first: it must never wait for the reminders to be re-armed.
   await pushWidgetsFromRepo(repo);
   await ReminderService.instance.rearmFrom(repo);
@@ -719,20 +849,30 @@ DateTime? snoozeTarget(String actionId, DateTime now, String reminderTime) {
 bool reminderStillOpen(List<Task> tasks, Task? task, String day) {
   if (task == null || task.isDeleted || task.isCompleted) return false;
   if (day.isEmpty) return true;
-  return !tasks.any((t) =>
-      !t.isDeleted &&
-      t.isCompleted &&
-      t.raw['series_id']?.toString() == task.id &&
-      t.raw['occurrence_date']?.toString() == day);
+  return !tasks.any(
+    (t) =>
+        !t.isDeleted &&
+        t.isCompleted &&
+        t.raw['series_id']?.toString() == task.id &&
+        t.raw['occurrence_date']?.toString() == day,
+  );
 }
 
 /// Runs a reminder's Complete or Snooze against the replica. Shared by the notification's buttons
 /// (a background isolate) and the bottom drawer a tap on the notification opens, so both do the same
 /// thing. True when it changed something; the caller then refreshes the widget and re-arms.
-Future<bool> applyReminderAction(Repo repo, String actionId, String taskId, String day) async {
+Future<bool> applyReminderAction(
+  Repo repo,
+  String actionId,
+  String taskId,
+  String day,
+) async {
   final task = (await repo.tasks()).where((t) => t.id == taskId).firstOrNull;
   if (task == null) {
-    await DebugLog.add('action: task $taskId not found', source: ReminderService._source);
+    await DebugLog.add(
+      'action: task $taskId not found',
+      source: ReminderService._source,
+    );
     return false;
   }
   if (actionId == 'complete') {
@@ -741,12 +881,17 @@ Future<bool> applyReminderAction(Repo repo, String actionId, String taskId, Stri
     // A repeating task's reminder is for one occurrence, and it completes that one. The series itself
     // only ever stands on its current occurrence, so an old notification must not tick today's, and a
     // new one must not tick an old one. An occurrence that is already done changes nothing.
-    final isSeries = isRecurring(task) && (task.raw['series_id']?.toString() ?? '').isEmpty;
+    final isSeries =
+        isRecurring(task) && (task.raw['series_id']?.toString() ?? '').isEmpty;
     if (isSeries && day.isNotEmpty) return repo.completeOccurrence(task, day);
     await repo.setCompleted(task, true);
     return true;
   }
-  final at = snoozeTarget(actionId, DateTime.now(), await ReminderService.instance.reminderTime());
+  final at = snoozeTarget(
+    actionId,
+    DateTime.now(),
+    await ReminderService.instance.reminderTime(),
+  );
   if (at == null) return false;
   await repo.setSnooze(taskId, day, at);
   return true;
@@ -755,16 +900,20 @@ Future<bool> applyReminderAction(Repo repo, String actionId, String taskId, Stri
 /// Opens the replica without any UI and without a network client.
 Future<Repo> openHeadlessRepo() async {
   final dir = await databaseFactory.getDatabasesPath();
-  final files = Directory(dir)
-      .listSync()
-      .whereType<File>()
-      .where((file) => file.path.endsWith('.db'))
-      .toList()
-    ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
+  final files =
+      Directory(dir)
+          .listSync()
+          .whereType<File>()
+          .where((file) => file.path.endsWith('.db'))
+          .toList()
+        ..sort((a, b) => b.lastModifiedSync().compareTo(a.lastModifiedSync()));
   if (files.isEmpty) throw StateError('no replica on this device');
   final db = await OdotDb.open(path: p.normalize(files.first.path));
   final clock = await HybridClock.load(db);
-  final client = ApiClient(baseUrl: Uri.parse('http://127.0.0.1:1'), jar: CookieJar());
+  final client = ApiClient(
+    baseUrl: Uri.parse('http://127.0.0.1:1'),
+    jar: CookieJar(),
+  );
   final engine = SyncEngine(db: db, client: client, clock: clock);
   await engine.open();
   return Repo(db: db, clock: clock, engine: engine);
@@ -797,7 +946,8 @@ Future<void> syncHeadless(Repo repo) async {
 
 /// The newest widget tap the app has applied (`pending_ack`, advanced only here).
 Future<int> _widgetAck() async =>
-    int.tryParse(await HomeWidget.getWidgetData<String>('pending_ack') ?? '') ?? 0;
+    int.tryParse(await HomeWidget.getWidgetData<String>('pending_ack') ?? '') ??
+    0;
 
 String? _nonEmpty(Object? value) {
   final text = value?.toString().trim();
@@ -817,11 +967,15 @@ Future<int> applyPendingWidgetOps(Repo repo) async {
     final raw = await HomeWidget.getWidgetData<String>('pending_ops');
     if (raw == null || raw.isEmpty) return 0;
     var ack = await _widgetAck();
-    final ops = (jsonDecode(raw) as List)
-        .whereType<Map>()
-        .where((op) => ((op['at'] as num?)?.toInt() ?? 0) > ack)
-        .toList()
-      ..sort((a, b) => ((a['at'] as num?) ?? 0).compareTo((b['at'] as num?) ?? 0));
+    final ops =
+        (jsonDecode(raw) as List)
+            .whereType<Map>()
+            .where((op) => ((op['at'] as num?)?.toInt() ?? 0) > ack)
+            .toList()
+          ..sort(
+            (a, b) =>
+                ((a['at'] as num?) ?? 0).compareTo((b['at'] as num?) ?? 0),
+          );
     if (ops.isEmpty) return 0;
     for (final op in ops) {
       if (await applyWidgetOp(repo, op)) applied++;
@@ -829,11 +983,15 @@ Future<int> applyPendingWidgetOps(Repo repo) async {
       // Never move the ack backwards: another isolate may have got further while this one worked.
       if (at > ack) {
         ack = at;
-        if (at > await _widgetAck()) await HomeWidget.saveWidgetData<String>('pending_ack', '$at');
+        if (at > await _widgetAck())
+          await HomeWidget.saveWidgetData<String>('pending_ack', '$at');
       }
     }
   } on Object catch (e) {
-    await DebugLog.add('widget: applying pending ops failed: $e', source: ReminderService._source);
+    await DebugLog.add(
+      'widget: applying pending ops failed: $e',
+      source: ReminderService._source,
+    );
   }
   return applied;
 }
@@ -865,14 +1023,19 @@ Future<bool> applyWidgetOp(Repo repo, Map op) async {
     // case the series is what the person ticked again.
     final task = tapped ?? series;
     if (task == null || task.isCompleted) return false;
-    final isSeries = isRecurring(task) && (task.raw['series_id']?.toString() ?? '').isEmpty;
+    final isSeries =
+        isRecurring(task) && (task.raw['series_id']?.toString() ?? '').isEmpty;
     if (isSeries) {
       // Only the occurrence the row stood for. If the series has moved on, this tap was already applied.
-      final current = currentOccurrence(task, tasks, today) ?? occurrenceDateOf(task, today);
+      final current =
+          currentOccurrence(task, tasks, today) ??
+          occurrenceDateOf(task, today);
       final wanted = occ ?? day;
       if (wanted != null && wanted != current) {
-        await DebugLog.add('widget: tick of ${task.id} for $wanted ignored, series is on $current',
-            source: ReminderService._source);
+        await DebugLog.add(
+          'widget: tick of ${task.id} for $wanted ignored, series is on $current',
+          source: ReminderService._source,
+        );
         return false;
       }
     }
@@ -947,7 +1110,10 @@ Future<void> _runPushLoop() async {
         await _pushWidgetsOnce(_pushRepo!);
       } on Object catch (e) {
         lastWidgetError = '$e';
-        await DebugLog.add('widget: push FAILED: $e', source: ReminderService._source);
+        await DebugLog.add(
+          'widget: push FAILED: $e',
+          source: ReminderService._source,
+        );
       }
     } while (_pushAgain);
   } finally {
@@ -971,23 +1137,38 @@ Future<void> _pushWidgetsOnce(Repo repo) async {
   final tasks = await repo.tasks();
   final projects = await repo.projects();
   final pinned = await repo.pinnedTaskIds();
-  await pushWidgets(tasks, projects, today: _todayString(), ack: ack, pinned: pinned);
+  await pushWidgets(
+    tasks,
+    projects,
+    today: _todayString(),
+    ack: ack,
+    pinned: pinned,
+  );
   // Reminders follow the ticks that were just applied, but only after the widget is redrawn.
   if (applied > 0) {
     try {
       await ReminderService.instance.rearmFrom(repo);
     } on Object catch (e) {
-      await DebugLog.add('widget: re-arm after ticks failed: $e', source: ReminderService._source);
+      await DebugLog.add(
+        'widget: re-arm after ticks failed: $e',
+        source: ReminderService._source,
+      );
     }
   }
 }
 
 /// Writes the widget snapshots for the projects that have a widget and asks the
 /// launcher to redraw. The native side never computes anything.
-Future<void> pushWidgets(List<Task> tasks, List<Project> projects,
-    {required String today, int? ack, Set<String> pinned = const {}}) async {
+Future<void> pushWidgets(
+  List<Task> tasks,
+  List<Project> projects, {
+  required String today,
+  int? ack,
+  Set<String> pinned = const {},
+}) async {
   try {
-    final active = await HomeWidget.getWidgetData<String>('active_projects') ?? '';
+    final active =
+        await HomeWidget.getWidgetData<String>('active_projects') ?? '';
     final ids = active.split(',').where((id) => id.trim().isNotEmpty).toSet();
     // A widget bound to a project whose binding the native side has not listed
     // would read a snapshot nobody wrote, so every project gets one. There are a
@@ -1002,21 +1183,32 @@ Future<void> pushWidgets(List<Task> tasks, List<Project> projects,
       pinned: pinned,
     );
     for (final entry in snapshots.entries) {
-      await HomeWidget.saveWidgetData<String>('snapshot_${entry.key}', jsonEncode(entry.value));
+      await HomeWidget.saveWidgetData<String>(
+        'snapshot_${entry.key}',
+        jsonEncode(entry.value),
+      );
     }
-    await HomeWidget.saveWidgetData<String>('projects_index', jsonEncode(projectsIndex(projects)));
+    await HomeWidget.saveWidgetData<String>(
+      'projects_index',
+      jsonEncode(projectsIndex(projects)),
+    );
     await HomeWidget.saveWidgetData<bool>('refreshing', false);
     await HomeWidget.updateWidget(
       androidName: 'TasksWidgetReceiver',
       qualifiedAndroidName: 'com.dw.otda.widget.TasksWidgetReceiver',
     );
     lastWidgetError = null;
-    await DebugLog.add('widget: pushed ${ids.length} project snapshot(s) + all, ${tasks.length} tasks, ack=$ack',
-        source: ReminderService._source);
+    await DebugLog.add(
+      'widget: pushed ${ids.length} project snapshot(s) + all, ${tasks.length} tasks, ack=$ack',
+      source: ReminderService._source,
+    );
   } on Object catch (e) {
     // No widget placed, or no launcher support: nothing to do.
     lastWidgetError = '$e';
-    await DebugLog.add('widget: push FAILED: $e', source: ReminderService._source);
+    await DebugLog.add(
+      'widget: push FAILED: $e',
+      source: ReminderService._source,
+    );
   }
 }
 
@@ -1031,7 +1223,9 @@ Future<void> handleWidgetUri(Uri? uri) async {
         ReminderService.instance.pendingTask.value = uri.pathSegments.first;
       }
     case 'new':
-      ReminderService.instance.pendingNewTask.value = NewTaskRequest(uri.queryParameters['project']);
+      ReminderService.instance.pendingNewTask.value = NewTaskRequest(
+        uri.queryParameters['project'],
+      );
     case 'complete':
     case 'refresh':
       await onWidgetAction(uri);
@@ -1066,7 +1260,10 @@ Future<void> onWidgetAction(Uri? uri) async {
   try {
     repo = await openHeadlessRepo();
   } on Object catch (e) {
-    await DebugLog.add('widget action: could not open the database: $e', source: 'bg');
+    await DebugLog.add(
+      'widget action: could not open the database: $e',
+      source: 'bg',
+    );
     return;
   }
   if (uri.host == 'refresh') await syncHeadless(repo);

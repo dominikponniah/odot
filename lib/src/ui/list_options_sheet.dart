@@ -65,7 +65,10 @@ class _ListOptionsSheetState extends State<ListOptionsSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final shown = [for (final entry in _layout) if (entry.shown) entry.kind];
+    final shown = [
+      for (final entry in _layout)
+        if (entry.shown) entry.kind,
+    ];
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
@@ -84,7 +87,12 @@ class _ListOptionsSheetState extends State<ListOptionsSheet> {
               ),
             ),
             const SizedBox(height: 18),
-            Text('View options', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(
+              'View options',
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             if (widget.canGroupByDeadline) ...[
               const SizedBox(height: 18),
               Text('Group by', style: theme.textTheme.labelLarge),
@@ -107,10 +115,7 @@ class _ListOptionsSheetState extends State<ListOptionsSheet> {
               children: [
                 Text('Quick filter', style: theme.textTheme.labelLarge),
                 const Spacer(),
-                TextButton(
-                  onPressed: _editLayout,
-                  child: const Text('Edit'),
-                ),
+                TextButton(onPressed: _editLayout, child: const Text('Edit')),
               ],
             ),
             const SizedBox(height: 4),
@@ -139,7 +144,12 @@ class _ListOptionsSheetState extends State<ListOptionsSheet> {
             ),
             if (_filter != null) ...[
               const SizedBox(height: 4),
-              Text(_filter!.description, style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(
+                _filter!.description,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
             if (widget.showAssignment) ...[
               const Divider(height: 24),
@@ -199,7 +209,10 @@ class _QuickFilterEditorState extends State<_QuickFilterEditor> {
               leading: Checkbox(
                 value: entry.shown,
                 onChanged: (value) => setState(() {
-                  _entries[index] = QuickFilterEntry(entry.kind, shown: value ?? true);
+                  _entries[index] = QuickFilterEntry(
+                    entry.kind,
+                    shown: value ?? true,
+                  );
                 }),
               ),
               title: Text(entry.kind.label),
@@ -214,7 +227,9 @@ class _QuickFilterEditorState extends State<_QuickFilterEditor> {
                   ),
                   IconButton(
                     tooltip: 'Move down',
-                    onPressed: index == _entries.length - 1 ? null : () => _move(index, 1),
+                    onPressed: index == _entries.length - 1
+                        ? null
+                        : () => _move(index, 1),
                     icon: const Icon(Icons.keyboard_arrow_down_rounded),
                   ),
                 ],
@@ -224,8 +239,14 @@ class _QuickFilterEditorState extends State<_QuickFilterEditor> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.of(context).pop(_entries), child: const Text('Save')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_entries),
+          child: const Text('Save'),
+        ),
       ],
     );
   }

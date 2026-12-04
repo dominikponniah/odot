@@ -35,14 +35,21 @@ const _byEntity = <String, Set<String>>{
   'slot': {'title'},
   'saved_location': {'name', 'address', 'geo'},
   'custom_field': {'name', 'options'},
-  'preferences': {'priority_name_1', 'priority_name_2', 'priority_name_3', 'priority_name_4'},
+  'preferences': {
+    'priority_name_1',
+    'priority_name_2',
+    'priority_name_3',
+    'priority_name_4',
+  },
 };
 
 /// `fields.<definition id>` on a task: only the string values (text, link, date,
 /// choice) are encrypted; numbers and checkboxes stay plaintext because they are
 /// sorted and filtered on the server.
 bool _isCustomValue(String entity, String field) =>
-    entity == 'task' && field.startsWith('fields.') && field.length > 'fields.'.length;
+    entity == 'task' &&
+    field.startsWith('fields.') &&
+    field.length > 'fields.'.length;
 
 /// `appends.<id>` on a note or a task: text appended to the note.
 bool _isAppend(String entity, String field) =>

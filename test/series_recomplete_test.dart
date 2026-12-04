@@ -4,16 +4,17 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-String iso(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
+String iso(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
     '${d.month.toString().padLeft(2, '0')}-'
     '${d.day.toString().padLeft(2, '0')}';
 
@@ -29,11 +30,17 @@ void main() {
   final tomorrow = iso(DateTime(now.year, now.month, now.day + 1));
 
   Future<(Repo, OdotDb, HybridClock)> buildRepo() async {
-    final path = p.join(Directory.systemTemp.path,
-        'otda_series_fix_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db');
+    final path = p.join(
+      Directory.systemTemp.path,
+      'otda_series_fix_${DateTime.now().microsecondsSinceEpoch}_${counter++}.db',
+    );
     final db = await OdotDb.open(path: path);
     final clock = await HybridClock.load(db);
-    final engine = SyncEngine(db: db, client: ApiClient(baseUrl: Uri.parse('http://x'), jar: CookieJar()), clock: clock);
+    final engine = SyncEngine(
+      db: db,
+      client: ApiClient(baseUrl: Uri.parse('http://x'), jar: CookieJar()),
+      clock: clock,
+    );
     return (Repo(db: db, clock: clock, engine: engine), db, clock);
   }
 
@@ -50,27 +57,44 @@ void main() {
     return id;
   }
 
-  test('undo then tick again brings the record back, not a tombstone', () async {
-    final (repo, db, clock) = await buildRepo();
-    final id = await addDaily(db, clock);
+  test(
+    'undo then tick again brings the record back, not a tombstone',
+    () async {
+      final (repo, db, clock) = await buildRepo();
+      final id = await addDaily(db, clock);
 
-    await repo.setCompleted((await repo.tasks()).firstWhere((t) => t.id == id), true);
-    final record = (await repo.tasks()).firstWhere((t) => t.raw['series_id'] == id);
-    expect(record.isCompleted, isTrue);
+      await repo.setCompleted(
+        (await repo.tasks()).firstWhere((t) => t.id == id),
+        true,
+      );
+      final record = (await repo.tasks()).firstWhere(
+        (t) => t.raw['series_id'] == id,
+      );
+      expect(record.isCompleted, isTrue);
 
-    // Undo from History: the record goes away and the series comes back to today.
-    await repo.setCompleted(record, false);
-    expect((await repo.tasks()).where((t) => t.raw['series_id'] == id), isEmpty);
-    final back = (await repo.tasks()).firstWhere((t) => t.id == id);
-    expect(back.dueDate, today);
+      // Undo from History: the record goes away and the series comes back to today.
+      await repo.setCompleted(record, false);
+      expect(
+        (await repo.tasks()).where((t) => t.raw['series_id'] == id),
+        isEmpty,
+      );
+      final back = (await repo.tasks()).firstWhere((t) => t.id == id);
+      expect(back.dueDate, today);
 
-    // Ticking today again must bring the same record back to life.
-    await repo.setCompleted(back, true);
+      // Ticking today again must bring the same record back to life.
+      await repo.setCompleted(back, true);
 
-    final again = (await repo.tasks()).firstWhere((t) => t.raw['series_id'] == id);
-    expect(again.isDeleted, isFalse, reason: 'a re-ticked record must be live again');
-    expect(again.isCompleted, isTrue);
-  });
+      final again = (await repo.tasks()).firstWhere(
+        (t) => t.raw['series_id'] == id,
+      );
+      expect(
+        again.isDeleted,
+        isFalse,
+        reason: 'a re-ticked record must be live again',
+      );
+      expect(again.isCompleted, isTrue);
+    },
+  );
 
   test('ticking the same occurrence twice does not skip a day', () async {
     final (repo, db, clock) = await buildRepo();
@@ -83,7 +107,9 @@ void main() {
 
     final current = (await repo.tasks()).firstWhere((t) => t.id == id);
     expect(current.dueDate, tomorrow, reason: 'one tap, one day');
-    final records = (await repo.tasks()).where((t) => t.raw['series_id'] == id).toList();
+    final records = (await repo.tasks())
+        .where((t) => t.raw['series_id'] == id)
+        .toList();
     expect(records, hasLength(1));
     expect(records.single.isDeleted, isFalse);
   });

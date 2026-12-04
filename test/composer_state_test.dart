@@ -2,20 +2,23 @@
 //  * clearing the line clears what the line contributed (a picked date stays);
 //  * a value set by a control is never overwritten or cleared by the parser.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/quickadd_bridge.dart';
-import 'package:otda/src/ui/composer_state.dart';
-import 'package:otda/src/ui/new_task_sheet.dart';
+import 'package:odot/src/quickadd_bridge.dart';
+import 'package:odot/src/ui/composer_state.dart';
+import 'package:odot/src/ui/new_task_sheet.dart';
 
-ParsedLine parsedWith(Map<String, Object?> fields) => ParsedLine(title: 'Buy milk', fields: fields);
+ParsedLine parsedWith(Map<String, Object?> fields) =>
+    ParsedLine(title: 'Buy milk', fields: fields);
 
 void main() {
   test('clearing the input clears the date it had parsed', () {
     final state = ComposerState();
-    state.applyParsed(parsedWith({
-      'due': {'date': '2026-11-19'},
-      'priority': 1,
-      'estimate_minutes': 30,
-    }));
+    state.applyParsed(
+      parsedWith({
+        'due': {'date': '2026-11-19'},
+        'priority': 1,
+        'estimate_minutes': 30,
+      }),
+    );
     expect(state.dueDate, '2026-11-19');
     expect(state.priority, 1);
     expect(state.estimate, 30);
@@ -33,7 +36,11 @@ void main() {
     state
       ..dueDate = '2026-12-24'
       ..claim('due');
-    state.applyParsed(parsedWith({'due': {'date': '2026-11-19'}}));
+    state.applyParsed(
+      parsedWith({
+        'due': {'date': '2026-11-19'},
+      }),
+    );
     expect(state.dueDate, '2026-12-24');
 
     state.applyParsed(const ParsedLine(title: ''));
@@ -47,7 +54,11 @@ void main() {
       ..claim('due')
       ..dueDate = null
       ..release('due');
-    state.applyParsed(parsedWith({'due': {'date': '2026-11-19'}}));
+    state.applyParsed(
+      parsedWith({
+        'due': {'date': '2026-11-19'},
+      }),
+    );
     expect(state.dueDate, '2026-11-19', reason: 'the line may fill it again');
   });
 
@@ -70,14 +81,28 @@ void main() {
       parsed: parsedWith({
         'estimate_minutes': 120,
         'spent_minutes': 30,
-        'reminders': [{'offset_minutes': -10}],
+        'reminders': [
+          {'offset_minutes': -10},
+        ],
         'title': 'ignored',
       }),
       priority: 4,
     );
     expect(fields['estimate_minutes'], 120);
-    expect(fields.containsKey('spent_minutes'), isFalse, reason: 'a task field list has no spent time');
-    expect(fields.containsKey('reminders'), isFalse, reason: 'a reminder is its own call');
-    expect(fields.containsKey('title'), isFalse, reason: 'the title is passed separately');
+    expect(
+      fields.containsKey('spent_minutes'),
+      isFalse,
+      reason: 'a task field list has no spent time',
+    );
+    expect(
+      fields.containsKey('reminders'),
+      isFalse,
+      reason: 'a reminder is its own call',
+    );
+    expect(
+      fields.containsKey('title'),
+      isFalse,
+      reason: 'the title is passed separately',
+    );
   });
 }

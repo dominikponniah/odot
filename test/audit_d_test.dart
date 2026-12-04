@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -27,7 +27,10 @@ void main() {
     final clock = await HybridClock.load(db);
     final ticks = await Future.wait([clock.next(), clock.next(), clock.next()]);
     expect(ticks.toSet().length, 3);
-    expect(await db.metaInt('clock.last'), ticks.reduce((a, b) => a > b ? a : b));
+    expect(
+      await db.metaInt('clock.last'),
+      ticks.reduce((a, b) => a > b ? a : b),
+    );
     await db.close();
   });
 }

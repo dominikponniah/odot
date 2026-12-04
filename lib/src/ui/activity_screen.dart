@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../app_state.dart';
 import '../api/api_exception.dart';
+import '../app_state.dart';
 import '../data/activity_feed.dart';
 import '../e2ee/session.dart';
 
@@ -45,7 +45,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   void _onScroll() {
     if (!_scroll.hasClients || _loadingMore || !_more) return;
-    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400) _loadMore();
+    if (_scroll.position.pixels > _scroll.position.maxScrollExtent - 400)
+      _loadMore();
   }
 
   Future<void> _load() async {
@@ -68,7 +69,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = _explain(e));
     } on Object {
-      if (mounted) setState(() => _error = 'The activity feed could not be read.');
+      if (mounted)
+        setState(() => _error = 'The activity feed could not be read.');
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -94,10 +96,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
   }
 
   String _explain(ApiException e) => switch (e.code) {
-        'network' || 'timeout' => 'Connect to the server to read activity.',
-        'unauthorized' => 'Sign in again to read activity.',
-        _ => e.message.isEmpty ? 'The activity feed could not be read.' : e.message,
-      };
+    'network' || 'timeout' => 'Connect to the server to read activity.',
+    'unauthorized' => 'Sign in again to read activity.',
+    _ => e.message.isEmpty ? 'The activity feed could not be read.' : e.message,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -107,54 +109,78 @@ class _ActivityScreenState extends State<ActivityScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        FilledButton(onPressed: _load, child: const Text('Try again')),
-                      ],
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(_error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _load,
+                      child: const Text('Try again'),
                     ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: _events.isEmpty
-                      ? ListView(
-                          children: [
-                            const SizedBox(height: 80),
-                            Icon(Icons.timeline_rounded, size: 44, color: theme.colorScheme.onSurfaceVariant),
-                            const SizedBox(height: 12),
-                            Text('No activity yet', textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
-                            const SizedBox(height: 6),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 32),
-                              child: Text(
-                                'The feed covers shared projects. Personal tasks keep their history in the task sheet.',
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: _events.isEmpty
+                  ? ListView(
+                      children: [
+                        const SizedBox(height: 80),
+                        Icon(
+                          Icons.timeline_rounded,
+                          size: 44,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No activity yet',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 6),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 32),
+                          child: Text(
+                            'The feed covers shared projects. Personal tasks keep their history in the task sheet.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : ListView.builder(
+                      controller: _scroll,
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      itemCount: _events.length + (_more ? 1 : 0),
+                      itemBuilder: (context, index) {
+                        if (index >= _events.length) {
+                          return const Padding(
+                            padding: EdgeInsets.all(16),
+                            child: Center(
+                              child: SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
                               ),
                             ),
-                          ],
-                        )
-                      : ListView.builder(
-                          controller: _scroll,
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-                          itemCount: _events.length + (_more ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            if (index >= _events.length) {
-                              return const Padding(
-                                padding: EdgeInsets.all(16),
-                                child: Center(child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
-                              );
-                            }
-                            return _EventRow(event: _events[index], me: widget.state.account?.userId ?? '');
-                          },
-                        ),
-                ),
+                          );
+                        }
+                        return _EventRow(
+                          event: _events[index],
+                          me: widget.state.account?.userId ?? '',
+                        );
+                      },
+                    ),
+            ),
     );
   }
 }
@@ -171,10 +197,11 @@ class _EventRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final (icon, label) = _kind(event.kind);
     final title = _text('title', event.taskTitle);
-    final actor = event.actor == me ? 'You' : (event.actorName.isEmpty ? 'Someone' : event.actorName);
+    final actor = event.actor == me
+        ? 'You'
+        : (event.actorName.isEmpty ? 'Someone' : event.actorName);
     final changes = [
-      for (final change in event.changes.take(2))
-        _changeText(change),
+      for (final change in event.changes.take(2)) _changeText(change),
     ].where((text) => text.isNotEmpty).join(' · ');
 
     return Card(
@@ -199,10 +226,16 @@ class _EventRow extends StatelessWidget {
           children: [
             const SizedBox(height: 2),
             Text(
-              [actor, if (event.projectName.isNotEmpty) event.projectName, _ago(event.ts)].join(' · '),
+              [
+                actor,
+                if (event.projectName.isNotEmpty) event.projectName,
+                _ago(event.ts),
+              ].join(' · '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             if (changes.isNotEmpty)
               Text(
@@ -219,7 +252,12 @@ class _EventRow extends StatelessWidget {
 
   String _text(String field, String raw) {
     if (raw.isEmpty) return '';
-    final value = E2eeSession.instance.open('task', event.taskId ?? event.entityId, field, raw);
+    final value = E2eeSession.instance.open(
+      'task',
+      event.taskId ?? event.entityId,
+      field,
+      raw,
+    );
     return value?.toString() ?? '';
   }
 
@@ -231,7 +269,12 @@ class _EventRow extends StatelessWidget {
   }
 
   String _value(String field, Object? raw) {
-    final value = E2eeSession.instance.open('task', event.taskId ?? event.entityId, field, raw);
+    final value = E2eeSession.instance.open(
+      'task',
+      event.taskId ?? event.entityId,
+      field,
+      raw,
+    );
     if (value == null) return '';
     if (value is Map) {
       final date = value['date']?.toString() ?? '';
@@ -244,26 +287,26 @@ class _EventRow extends StatelessWidget {
   }
 
   String _field(String field) => switch (field) {
-        'completed_at' => 'Completed',
-        'deleted_at' => 'Deleted',
-        'due' => 'Due',
-        'priority' => 'Priority',
-        'project_id' => 'Project',
-        'title' => 'Title',
-        'description' => 'Notes',
-        _ => field,
-      };
+    'completed_at' => 'Completed',
+    'deleted_at' => 'Deleted',
+    'due' => 'Due',
+    'priority' => 'Priority',
+    'project_id' => 'Project',
+    'title' => 'Title',
+    'description' => 'Notes',
+    _ => field,
+  };
 
   (IconData, String) _kind(String kind) => switch (kind) {
-        'completed' => (Icons.check_circle_outline, 'Completed'),
-        'created' => (Icons.add_task_rounded, 'Created'),
-        'commented' => (Icons.chat_bubble_outline_rounded, 'Commented'),
-        'assigned' => (Icons.person_outline_rounded, 'Assigned'),
-        'rescheduled' => (Icons.event_repeat_rounded, 'Rescheduled'),
-        'deleted' => (Icons.delete_outline_rounded, 'Deleted'),
-        'archived' => (Icons.archive_outlined, 'Archived'),
-        _ => (Icons.edit_outlined, 'Edited'),
-      };
+    'completed' => (Icons.check_circle_outline, 'Completed'),
+    'created' => (Icons.add_task_rounded, 'Created'),
+    'commented' => (Icons.chat_bubble_outline_rounded, 'Commented'),
+    'assigned' => (Icons.person_outline_rounded, 'Assigned'),
+    'rescheduled' => (Icons.event_repeat_rounded, 'Rescheduled'),
+    'deleted' => (Icons.delete_outline_rounded, 'Deleted'),
+    'archived' => (Icons.archive_outlined, 'Archived'),
+    _ => (Icons.edit_outlined, 'Edited'),
+  };
 
   String _ago(int millis) {
     if (millis <= 0) return '';

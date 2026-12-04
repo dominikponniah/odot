@@ -11,13 +11,13 @@ library;
 // large account looked half-empty for minutes. This asserts the one-run gate:
 // every page in one exchange, progress reaching 1.0, and the completeness flag.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/auth/auth_service.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/auth/auth_service.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 const server = String.fromEnvironment(

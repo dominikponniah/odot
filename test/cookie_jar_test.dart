@@ -1,19 +1,23 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_exception.dart';
-import 'package:otda/src/api/cookie_jar.dart';
+import 'package:odot/src/api/api_exception.dart';
+import 'package:odot/src/api/cookie_jar.dart';
 
 void main() {
   group('CookieJar', () {
     test('parses one cookie with attributes', () {
       final jar = CookieJar()
-        ..absorb('opentodo_session=abc123; Path=/; Expires=Tue, 16 Feb 2027 13:14:01 GMT; HttpOnly; SameSite=Lax');
+        ..absorb(
+          'opentodo_session=abc123; Path=/; Expires=Tue, 16 Feb 2027 13:14:01 GMT; HttpOnly; SameSite=Lax',
+        );
       expect(jar.cookies['opentodo_session'], 'abc123');
       expect(jar.header, 'opentodo_session=abc123');
     });
 
     test('splits several cookies joined by http into one string', () {
       final jar = CookieJar()
-        ..absorb('opentodo_session=abc; Path=/; Expires=Tue, 16 Feb 2027 13:14:01 GMT; HttpOnly, ot_trust=xyz; Path=/; HttpOnly');
+        ..absorb(
+          'opentodo_session=abc; Path=/; Expires=Tue, 16 Feb 2027 13:14:01 GMT; HttpOnly, ot_trust=xyz; Path=/; HttpOnly',
+        );
       expect(jar.cookies, {'opentodo_session': 'abc', 'ot_trust': 'xyz'});
       expect(jar.header, 'opentodo_session=abc; ot_trust=xyz');
     });
@@ -36,7 +40,10 @@ void main() {
 
   group('ApiException', () {
     test('reads the documented error envelope', () {
-      final e = ApiException.fromBody(403, '{"error":{"code":"insufficient_scope","message":"nope"}}');
+      final e = ApiException.fromBody(
+        403,
+        '{"error":{"code":"insufficient_scope","message":"nope"}}',
+      );
       expect(e.status, 403);
       expect(e.code, 'insufficient_scope');
       expect(e.isForbidden, isTrue);
@@ -44,7 +51,10 @@ void main() {
     });
 
     test('recognises the step-up refusal', () {
-      final e = ApiException.fromBody(403, '{"error":{"code":"reauth_required","message":"confirm"}}');
+      final e = ApiException.fromBody(
+        403,
+        '{"error":{"code":"reauth_required","message":"confirm"}}',
+      );
       expect(e.needsReauth, isTrue);
     });
 

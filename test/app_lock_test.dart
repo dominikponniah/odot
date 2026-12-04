@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:otda/src/app_state.dart';
-import 'package:otda/src/security/app_lock.dart';
-import 'package:otda/src/ui/app_lock_screen.dart';
+import 'package:odot/src/app_state.dart';
+import 'package:odot/src/security/app_lock.dart';
+import 'package:odot/src/ui/app_lock_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -31,7 +31,9 @@ void main() {
     AppLock.instance.setEnabled(true);
 
     await tester.pumpWidget(
-      MaterialApp(home: AppLockGate(state: state, child: const Text('SECRET TASKS'))),
+      MaterialApp(
+        home: AppLockGate(state: state, child: const Text('SECRET TASKS')),
+      ),
     );
     expect(find.text('Odot is locked'), findsOneWidget);
     expect(find.text('SECRET TASKS'), findsNothing);

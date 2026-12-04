@@ -7,8 +7,8 @@ import '../quickadd_bridge.dart';
 /// everything the line had contributed, but never something set by hand.
 class ComposerState {
   ComposerState({String? projectId})
-      : projectId = projectId,
-        _manual = {if (projectId != null) 'project'};
+    : projectId = projectId,
+      _manual = {if (projectId != null) 'project'};
 
   String? dueDate;
   String? dueTime;

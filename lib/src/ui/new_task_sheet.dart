@@ -66,7 +66,9 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   void initState() {
     super.initState();
     _parent = widget.initialParent;
-    _values = ComposerState(projectId: _parent?.projectId ?? widget.initialProjectId);
+    _values = ComposerState(
+      projectId: _parent?.projectId ?? widget.initialProjectId,
+    );
     _input.addListener(_onChanged);
     unawaited(_loadParentCandidates());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -99,7 +101,10 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
       final tasks = await widget.repo.tasks();
       if (!mounted) return;
       setState(() {
-        _allTasks = [for (final task in tasks) if (!task.isDeleted) task];
+        _allTasks = [
+          for (final task in tasks)
+            if (!task.isDeleted) task,
+        ];
         _loadingParents = false;
       });
     } on Object {
@@ -139,8 +144,12 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     _debounce = Timer(const Duration(milliseconds: 180), () {
       final line = _input.text;
       _lastParsedText = line;
-      final parsed = parseLine(line,
-          today: todayString(), now: nowString(), projects: widget.projects);
+      final parsed = parseLine(
+        line,
+        today: todayString(),
+        now: nowString(),
+        projects: widget.projects,
+      );
       if (!mounted) return;
       setState(() {
         _parsed = parsed;
@@ -151,42 +160,45 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   }
 
   void _clearDue() => setState(() {
-        _values.dueDate = null;
-        _values.dueTime = null;
-        _values.release('due');
-      });
+    _values.dueDate = null;
+    _values.dueTime = null;
+    _values.release('due');
+  });
 
   void _clearEstimate() => setState(() {
-        _values.estimate = null;
-        _values.release('estimate');
-      });
+    _values.estimate = null;
+    _values.release('estimate');
+  });
 
   void _clearRecurrence() => setState(() {
-        _values.recurrence = null;
-        _values.release('recurrence');
-      });
+    _values.recurrence = null;
+    _values.release('recurrence');
+  });
 
   void _clearPriority() => setState(() {
-        _values.priority = 4;
-        _values.release('priority');
-      });
+    _values.priority = 4;
+    _values.release('priority');
+  });
 
   void _clearParent() => setState(() {
-        _parent = null;
-        _values.release('project');
-      });
+    _parent = null;
+    _values.release('project');
+  });
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: _values.dueDate == null ? now : DateTime.tryParse(_values.dueDate!) ?? now,
+      initialDate: _values.dueDate == null
+          ? now
+          : DateTime.tryParse(_values.dueDate!) ?? now,
       firstDate: DateTime(now.year - 5),
       lastDate: DateTime(now.year + 20),
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _values.dueDate = '${picked.year.toString().padLeft(4, '0')}-'
+      _values.dueDate =
+          '${picked.year.toString().padLeft(4, '0')}-'
           '${picked.month.toString().padLeft(2, '0')}-'
           '${picked.day.toString().padLeft(2, '0')}';
       _values.claim('due');
@@ -197,11 +209,15 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     final parts = (_values.dueTime ?? '09:00').split(':');
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: int.tryParse(parts.first) ?? 9, minute: int.tryParse(parts.last) ?? 0),
+      initialTime: TimeOfDay(
+        hour: int.tryParse(parts.first) ?? 9,
+        minute: int.tryParse(parts.last) ?? 0,
+      ),
     );
     if (picked == null || !mounted) return;
     setState(() {
-      _values.dueTime = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+      _values.dueTime =
+          '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
       _values.dueDate ??= todayString();
       _values.claim('due');
     });
@@ -281,22 +297,28 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   List<Widget> _preview(ThemeData theme) {
     final scheme = theme.colorScheme;
     Widget chip(String label, IconData icon, {bool muted = false}) => Chip(
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          side: muted ? BorderSide(color: scheme.outlineVariant) : BorderSide.none,
-          backgroundColor: muted ? null : scheme.primary.withValues(alpha: 0.1),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          avatar: Icon(icon, size: 14, color: muted ? scheme.onSurfaceVariant : scheme.primary),
-          label: Text(label),
-          labelStyle: theme.textTheme.labelMedium
-              ?.copyWith(color: muted ? scheme.onSurfaceVariant : scheme.primary),
-        );
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      side: muted ? BorderSide(color: scheme.outlineVariant) : BorderSide.none,
+      backgroundColor: muted ? null : scheme.primary.withValues(alpha: 0.1),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      avatar: Icon(
+        icon,
+        size: 14,
+        color: muted ? scheme.onSurfaceVariant : scheme.primary,
+      ),
+      label: Text(label),
+      labelStyle: theme.textTheme.labelMedium?.copyWith(
+        color: muted ? scheme.onSurfaceVariant : scheme.primary,
+      ),
+    );
 
     final recognised = <Widget>[
       for (final label in _parsed.chips) chip(label, Icons.auto_awesome),
       // A `#name` that matched no project stays in the title; say so rather than
       // ignoring it silently.
-      for (final miss in _parsed.unmatched) chip('$miss — no match', Icons.help_outline, muted: true),
+      for (final miss in _parsed.unmatched)
+        chip('$miss — no match', Icons.help_outline, muted: true),
     ];
 
     final today = todayString();
@@ -304,7 +326,10 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
       if (_values.dueDate != null)
         ValueChip(
           icon: Icons.event_rounded,
-          label: [friendlyDate(_values.dueDate!, today), ?_values.dueTime].join(' · '),
+          label: [
+            friendlyDate(_values.dueDate!, today),
+            ?_values.dueTime,
+          ].join(' · '),
           onTap: _pickDate,
           onClear: _clearDue,
         ),
@@ -334,7 +359,9 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
 
     final shown = <Widget>[
       ValueChip(
-        icon: _values.projectId == null ? Icons.inbox_outlined : Icons.folder_outlined,
+        icon: _values.projectId == null
+            ? Icons.inbox_outlined
+            : Icons.folder_outlined,
         label: _projectName,
         muted: _values.projectId == null,
         dropdown: _parent == null,
@@ -360,7 +387,9 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
             _input.text.trim().isEmpty
                 ? 'Type a task — "call Sam tomorrow 3pm p1 +#work 30m"'
                 : 'No date, repeat or project understood yet',
-            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ),
     ];
@@ -370,7 +399,9 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -396,15 +427,23 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
                         filled: false,
                         contentPadding: EdgeInsets.symmetric(vertical: 12),
                       ),
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                       onSubmitted: (_) => _save(),
                     ),
                   ),
                   IconButton.filled(
-                    style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+                    style: IconButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
                     onPressed: _saving ? null : _save,
                     icon: _saving
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.arrow_upward),
                     tooltip: 'Add task',
                   ),
@@ -412,7 +451,10 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
               ),
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: _preview(theme)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: _preview(theme),
+                ),
               ),
               const Divider(),
               const SizedBox(height: 8),
@@ -471,7 +513,10 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
       context,
       title: 'Duration',
       selected: _values.estimate,
-      items: [for (final minutes in presets) ChoiceItem(minutes, _durationLabel(minutes))],
+      items: [
+        for (final minutes in presets)
+          ChoiceItem(minutes, _durationLabel(minutes)),
+      ],
     );
     if (choice == null || !mounted) return;
     setState(() {
@@ -480,8 +525,11 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
     });
   }
 
-  static String _durationLabel(int minutes) =>
-      minutes < 60 ? '${minutes}m' : (minutes % 60 == 0 ? '${minutes ~/ 60}h' : '${minutes ~/ 60}h ${minutes % 60}m');
+  static String _durationLabel(int minutes) => minutes < 60
+      ? '${minutes}m'
+      : (minutes % 60 == 0
+            ? '${minutes ~/ 60}h'
+            : '${minutes ~/ 60}h ${minutes % 60}m');
 
   Future<void> _showRepeatSheet() async {
     final due = _values.dueDate == null
@@ -558,7 +606,11 @@ class _NewTaskSheetState extends State<NewTaskSheet> {
 }
 
 class _ParentPicker extends StatefulWidget {
-  const _ParentPicker({required this.tasks, required this.projects, this.selectedId});
+  const _ParentPicker({
+    required this.tasks,
+    required this.projects,
+    this.selectedId,
+  });
 
   final List<Task> tasks;
   final List<Project> projects;
@@ -581,7 +633,9 @@ class _ParentPickerState extends State<_ParentPicker> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final query = _search.text.trim().toLowerCase();
-    final projectNames = {for (final project in widget.projects) project.id: project.name};
+    final projectNames = {
+      for (final project in widget.projects) project.id: project.name,
+    };
     final shown = [
       for (final task in widget.tasks)
         if (query.isEmpty ||
@@ -600,7 +654,10 @@ class _ParentPickerState extends State<_ParentPicker> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Make it a subtask of…', style: theme.textTheme.titleMedium),
+                Text(
+                  'Make it a subtask of…',
+                  style: theme.textTheme.titleMedium,
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: _search,
@@ -621,39 +678,51 @@ class _ParentPickerState extends State<_ParentPicker> {
                 ? Center(
                     child: Text(
                       'No tasks to nest under yet.',
-                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   )
                 : shown.isEmpty
-                    ? Center(
-                        child: Text(
-                          'No task matches “${_search.text.trim()}”.',
-                          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.only(bottom: 24),
-                        itemCount: shown.length,
-                        itemBuilder: (context, index) {
-                          final task = shown[index];
-                          return ListTile(
-                            leading: Icon(
-                              task.parentId == null ? Icons.check_circle_outline : Icons.subdirectory_arrow_right,
-                              size: 20,
-                            ),
-                            title: Text(task.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(
-                              [
-                                projectNames[task.projectId] ?? 'Inbox',
-                                if (task.parentId != null) 'already a subtask',
-                                if (task.isCompleted) 'completed',
-                              ].join(' · '),
-                            ),
-                            trailing: task.id == widget.selectedId ? const Icon(Icons.check_rounded, size: 20) : null,
-                            onTap: () => Navigator.of(context).pop(task),
-                          );
-                        },
+                ? Center(
+                    child: Text(
+                      'No task matches “${_search.text.trim()}”.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.only(bottom: 24),
+                    itemCount: shown.length,
+                    itemBuilder: (context, index) {
+                      final task = shown[index];
+                      return ListTile(
+                        leading: Icon(
+                          task.parentId == null
+                              ? Icons.check_circle_outline
+                              : Icons.subdirectory_arrow_right,
+                          size: 20,
+                        ),
+                        title: Text(
+                          task.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: Text(
+                          [
+                            projectNames[task.projectId] ?? 'Inbox',
+                            if (task.parentId != null) 'already a subtask',
+                            if (task.isCompleted) 'completed',
+                          ].join(' · '),
+                        ),
+                        trailing: task.id == widget.selectedId
+                            ? const Icon(Icons.check_rounded, size: 20)
+                            : null,
+                        onTap: () => Navigator.of(context).pop(task),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -676,9 +745,12 @@ Map<String, Object?> composeTaskFields({
   final due = dueDate != null
       ? <String, Object?>{'date': dueDate, 'time': ?dueTime}
       : parsedDue;
-  final minutes = estimate ?? (parsed.fields['estimate_minutes'] as num?)?.toInt();
+  final minutes =
+      estimate ?? (parsed.fields['estimate_minutes'] as num?)?.toInt();
   final repeat = recurrence ?? parsed.fields['recurrence']?.toString();
-  final rank = priority != 4 ? priority : ((parsed.fields['priority'] as num?)?.toInt() ?? 4);
+  final rank = priority != 4
+      ? priority
+      : ((parsed.fields['priority'] as num?)?.toInt() ?? 4);
 
   return <String, Object?>{
     'priority': rank,

@@ -78,7 +78,9 @@ class _ReminderHostState extends State<_ReminderHost> {
         return;
       }
       if (task == null) return;
-      final project = (await repo.projects()).where((p) => p.id == task.projectId).firstOrNull;
+      final project = (await repo.projects())
+          .where((p) => p.id == task.projectId)
+          .firstOrNull;
       final reminderTime = await ReminderService.instance.reminderTime();
       if (!mounted || mine != _generation) return;
 
@@ -88,7 +90,12 @@ class _ReminderHostState extends State<_ReminderHost> {
         // The card draws its own rounded, floating shape.
         backgroundColor: Colors.transparent,
         elevation: 0,
-        builder: (_) => ReminderSheet(task: task, day: day, project: project, reminderTime: reminderTime),
+        builder: (_) => ReminderSheet(
+          task: task,
+          day: day,
+          project: project,
+          reminderTime: reminderTime,
+        ),
       );
       // A newer tap replaced this sheet: it owns the window now.
       if (mine != _generation) return;
@@ -115,7 +122,8 @@ class _ReminderHostState extends State<_ReminderHost> {
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(backgroundColor: Colors.transparent);
+  Widget build(BuildContext context) =>
+      const Scaffold(backgroundColor: Colors.transparent);
 }
 
 /// The drawer's content. Pops with `complete`, a snooze action id (see [snoozeTarget]), `open`, or null
@@ -152,7 +160,9 @@ class _ReminderSheetState extends State<ReminderSheet> {
 
   // ---- what the header says -------------------------------------------------
 
-  String get _day => widget.day.isNotEmpty ? widget.day : (widget.task.dueDate ?? _isoOf(DateTime.now()));
+  String get _day => widget.day.isNotEmpty
+      ? widget.day
+      : (widget.task.dueDate ?? _isoOf(DateTime.now()));
 
   static String _isoOf(DateTime d) => DateFormat('yyyy-MM-dd').format(d);
 
@@ -218,7 +228,13 @@ class _ReminderSheetState extends State<ReminderSheet> {
       initialTime: TimeOfDay.fromDateTime(now.add(const Duration(hours: 1))),
     );
     if (time == null || !mounted) return;
-    final at = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    final at = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
     if (!at.isAfter(DateTime.now())) {
       setState(() => _error = 'Pick a time that has not passed yet.');
       return;
@@ -281,7 +297,8 @@ class _ReminderSheetState extends State<ReminderSheet> {
     final note = (widget.task.raw['description']?.toString() ?? '').trim();
     final project = widget.project;
     final projectColor = _projectColor();
-    final repeats = (widget.task.raw['recurrence']?.toString() ?? '').isNotEmpty;
+    final repeats =
+        (widget.task.raw['recurrence']?.toString() ?? '').isNotEmpty;
     final dateColor = _overdue ? scheme.error : scheme.primary;
 
     return SizedBox(
@@ -304,10 +321,20 @@ class _ReminderSheetState extends State<ReminderSheet> {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(_when, style: text.labelLarge?.copyWith(color: dateColor, fontWeight: FontWeight.w600)),
+                          Text(
+                            _when,
+                            style: text.labelLarge?.copyWith(
+                              color: dateColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           if (repeats) ...[
                             const SizedBox(width: 5),
-                            Icon(Icons.repeat_rounded, size: 15, color: dateColor),
+                            Icon(
+                              Icons.repeat_rounded,
+                              size: 15,
+                              color: dateColor,
+                            ),
                           ],
                         ],
                       ),
@@ -319,16 +346,27 @@ class _ReminderSheetState extends State<ReminderSheet> {
                               Container(
                                 width: 9,
                                 height: 9,
-                                decoration: BoxDecoration(color: projectColor, shape: BoxShape.circle),
+                                decoration: BoxDecoration(
+                                  color: projectColor,
+                                  shape: BoxShape.circle,
+                                ),
                               )
                             else
-                              Icon(Icons.inbox_rounded, size: 15, color: scheme.onSurfaceVariant),
+                              Icon(
+                                Icons.inbox_rounded,
+                                size: 15,
+                                color: scheme.onSurfaceVariant,
+                              ),
                             const SizedBox(width: 6),
                             Flexible(
-                              child: Text(project.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant)),
+                              child: Text(
+                                project.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelLarge?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -354,13 +392,23 @@ class _ReminderSheetState extends State<ReminderSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.2)),
+                    Text(
+                      title,
+                      style: text.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        height: 1.2,
+                      ),
+                    ),
                     if (note.isNotEmpty) ...[
                       const SizedBox(height: 8),
-                      Text(note,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                      Text(
+                        note,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -398,7 +446,11 @@ class _ReminderSheetState extends State<ReminderSheet> {
 }
 
 class _HeaderButton extends StatelessWidget {
-  const _HeaderButton({required this.tooltip, required this.icon, required this.onPressed});
+  const _HeaderButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
 
   final String tooltip;
   final IconData icon;
@@ -406,13 +458,13 @@ class _HeaderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(icon, size: 22),
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-      );
+    tooltip: tooltip,
+    onPressed: onPressed,
+    icon: Icon(icon, size: 22),
+    color: Theme.of(context).colorScheme.onSurfaceVariant,
+    visualDensity: VisualDensity.compact,
+    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+  );
 }
 
 class _ActionButton extends StatelessWidget {
@@ -432,28 +484,28 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            height: 56,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 19, color: foreground),
-                const SizedBox(width: 8),
-                Text(label,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(color: foreground, fontWeight: FontWeight.w600)),
-              ],
+    color: background,
+    borderRadius: BorderRadius.circular(16),
+    clipBehavior: Clip.antiAlias,
+    child: InkWell(
+      onTap: onPressed,
+      child: SizedBox(
+        height: 56,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 19, color: foreground),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: foreground, fontWeight: FontWeight.w600),
             ),
-          ),
+          ],
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// The fixed-time snoozes. Each row says when it will wake the task, worked out by the same
@@ -505,14 +557,23 @@ class _SnoozePane extends StatelessWidget {
     for (final (action, label, icon) in _choices) {
       final at = snoozeTarget(action, now, reminderTime);
       if (at == null) continue; // an evening that has already begun
-      rows.add(_SnoozeRow(icon: icon, label: label, trailing: _label(at, now), onTap: () => onChoose(action)));
+      rows.add(
+        _SnoozeRow(
+          icon: icon,
+          label: label,
+          trailing: _label(at, now),
+          onTap: () => onChoose(action),
+        ),
+      );
     }
-    rows.add(_SnoozeRow(
-      icon: Icons.edit_calendar_rounded,
-      label: 'Pick date & time',
-      trailing: null,
-      onTap: onCustom,
-    ));
+    rows.add(
+      _SnoozeRow(
+        icon: Icons.edit_calendar_rounded,
+        label: 'Pick date & time',
+        trailing: null,
+        onTap: onCustom,
+      ),
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -522,10 +583,25 @@ class _SnoozePane extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
           child: Row(
             children: [
-              _HeaderButton(tooltip: 'Back', icon: Icons.arrow_back_rounded, onPressed: onBack),
+              _HeaderButton(
+                tooltip: 'Back',
+                icon: Icons.arrow_back_rounded,
+                onPressed: onBack,
+              ),
               const SizedBox(width: 4),
-              Expanded(child: Text('Snooze until', style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
-              _HeaderButton(tooltip: 'Close', icon: Icons.close_rounded, onPressed: onClose),
+              Expanded(
+                child: Text(
+                  'Snooze until',
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              _HeaderButton(
+                tooltip: 'Close',
+                icon: Icons.close_rounded,
+                onPressed: onClose,
+              ),
             ],
           ),
         ),
@@ -539,7 +615,10 @@ class _SnoozePane extends StatelessWidget {
         if (error != null)
           Padding(
             padding: const EdgeInsets.fromLTRB(24, 0, 24, 14),
-            child: Text(error!, style: text.bodySmall?.copyWith(color: scheme.error)),
+            child: Text(
+              error!,
+              style: text.bodySmall?.copyWith(color: scheme.error),
+            ),
           ),
       ],
     );
@@ -547,7 +626,12 @@ class _SnoozePane extends StatelessWidget {
 }
 
 class _SnoozeRow extends StatelessWidget {
-  const _SnoozeRow({required this.icon, required this.label, required this.trailing, required this.onTap});
+  const _SnoozeRow({
+    required this.icon,
+    required this.label,
+    required this.trailing,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -569,9 +653,18 @@ class _SnoozeRow extends StatelessWidget {
             const SizedBox(width: 16),
             Expanded(child: Text(label, style: text.bodyLarge)),
             if (trailing != null)
-              Text(trailing!, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))
+              Text(
+                trailing!,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
             else
-              Icon(Icons.chevron_right_rounded, size: 22, color: scheme.onSurfaceVariant),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 22,
+                color: scheme.onSurfaceVariant,
+              ),
           ],
         ),
       ),

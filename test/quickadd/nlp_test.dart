@@ -2,12 +2,12 @@
 // the only omissions are the web-only helpers (browser storage, i18n) and the
 // `logicalToday` day-boundary call, noted where it would have been.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/quickadd/attributes.dart';
-import 'package:otda/src/quickadd/dates.dart';
-import 'package:otda/src/quickadd/parse.dart';
-import 'package:otda/src/quickadd/tokenize.dart';
-import 'package:otda/src/quickadd/types.dart';
-import 'package:otda/src/quickadd/vocab/index.dart';
+import 'package:odot/src/quickadd/attributes.dart';
+import 'package:odot/src/quickadd/dates.dart';
+import 'package:odot/src/quickadd/parse.dart';
+import 'package:odot/src/quickadd/tokenize.dart';
+import 'package:odot/src/quickadd/types.dart';
+import 'package:odot/src/quickadd/vocab/index.dart';
 
 import 'support.dart';
 
@@ -35,19 +35,18 @@ ParseContext ctx({
   bool dayParts = false,
   bool energy = false,
   bool sectors = false,
-}) =>
-    ParseContext(
-      today: today,
-      now: now,
-      languages: languages,
-      projects: projects,
-      dismissed: dismissed,
-      dayMonthOrder: dayMonthOrder,
-      weekStart: weekStart,
-      dayParts: dayParts,
-      energy: energy,
-      sectors: sectors,
-    );
+}) => ParseContext(
+  today: today,
+  now: now,
+  languages: languages,
+  projects: projects,
+  dismissed: dismissed,
+  dayMonthOrder: dayMonthOrder,
+  weekStart: weekStart,
+  dayParts: dayParts,
+  energy: energy,
+  sectors: sectors,
+);
 
 /// Parse one phrase alone and return its due value.
 ({Due? due, String title}) dueOf(
@@ -57,7 +56,15 @@ ParseContext ctx({
   String? now = nowHhmm,
   DayMonthOrder? dayMonthOrder,
 }) {
-  final r = parse(phrase, ctx(languages: languages, today: today, now: now, dayMonthOrder: dayMonthOrder));
+  final r = parse(
+    phrase,
+    ctx(
+      languages: languages,
+      today: today,
+      now: now,
+      dayMonthOrder: dayMonthOrder,
+    ),
+  );
   return (due: r.due, title: r.title);
 }
 
@@ -65,22 +72,32 @@ void main() {
   group('tokenize', () {
     test('splits on whitespace and reports character spans', () {
       final result = tokenize('  Buy   milk\ttomorrow ');
-      expect([for (final t in result.tokens) [t.text, t.start, t.end]], [
-        ['Buy', 2, 5],
-        ['milk', 8, 12],
-        ['tomorrow', 13, 21],
-      ]);
+      expect(
+        [
+          for (final t in result.tokens) [t.text, t.start, t.end],
+        ],
+        [
+          ['Buy', 2, 5],
+          ['milk', 8, 12],
+          ['tomorrow', 13, 21],
+        ],
+      );
       expect(result.tokens.every((t) => !t.quoted), isTrue);
     });
 
     test('marks words inside balanced double quotes as quoted and reports the quotes', () {
       final result = tokenize('Review "may 3" report');
-      expect([for (final t in result.tokens) [t.text, t.quoted]], [
-        ['Review', false],
-        ['may', true],
-        ['3', true],
-        ['report', false],
-      ]);
+      expect(
+        [
+          for (final t in result.tokens) [t.text, t.quoted],
+        ],
+        [
+          ['Review', false],
+          ['may', true],
+          ['3', true],
+          ['report', false],
+        ],
+      );
       expect([for (final s in result.quoteSpans) s.start], [7, 13]);
     });
 
@@ -100,10 +117,19 @@ void main() {
     test('stripSpans collapses whitespace and deletes quote characters without a gap', () {
       const line = 'Buy  milk tomorrow   p2';
       expect(
-        stripSpans(line, [Span(10, 18, 'tomorrow'), Span(21, 23, 'p2')]),
+        stripSpans(line, [
+          const Span(10, 18, 'tomorrow'),
+          const Span(21, 23, 'p2'),
+        ]),
         'Buy milk',
       );
-      expect(stripSpans('"Read"!', [], [Span(0, 1, '"'), Span(5, 6, '"')]), 'Read!');
+      expect(
+        stripSpans('"Read"!', [], [
+          const Span(0, 1, '"'),
+          const Span(5, 6, '"'),
+        ]),
+        'Read!',
+      );
       expect(stripSpans('  a   b  ', []), 'a b');
     });
   });
@@ -145,7 +171,10 @@ void main() {
       // Same exact name at the same depth: smallest id; at different depths: the shallowest.
       expect(matchProject('#docs', tree)?.id, 'h-docs');
       expect(matchProject('#paperwork', tree)?.id, 'top-paper');
-      expect(matchProject('#paperwork', tree.reversed.toList())?.id, 'top-paper');
+      expect(
+        matchProject('#paperwork', tree.reversed.toList())?.id,
+        'top-paper',
+      );
       // An ambiguous prefix is still not guessed.
       expect(matchProject('#doc', tree), isNull);
     });
@@ -177,7 +206,15 @@ void main() {
     });
 
     test('recognises p1–p4 only', () {
-      expect([matchPriority('p1'), matchPriority('P2'), matchPriority('p3'), matchPriority('p4')], [1, 2, 3, 4]);
+      expect(
+        [
+          matchPriority('p1'),
+          matchPriority('P2'),
+          matchPriority('p3'),
+          matchPriority('p4'),
+        ],
+        [1, 2, 3, 4],
+      );
       expect(matchPriority('p5'), isNull);
       expect(matchPriority('p0'), isNull);
       expect(matchPriority('p12'), isNull);
@@ -199,13 +236,32 @@ void main() {
         '+10080m': 10080,
       };
       for (final e in ok.entries) {
-        expect(matchDuration(e.key, bareHourIsTime: false), e.value, reason: e.key);
+        expect(
+          matchDuration(e.key, bareHourIsTime: false),
+          e.value,
+          reason: e.key,
+        );
       }
     });
 
     test('rejects out-of-range and unitless durations', () {
-      for (final token in ['+0', '+0m', '+10081', '30m', '1h30', '+1h75', '+', '+abc', '+-5', 'h']) {
-        expect(matchDuration(token, bareHourIsTime: false), isNull, reason: token);
+      for (final token in [
+        '+0',
+        '+0m',
+        '+10081',
+        '30m',
+        '1h30',
+        '+1h75',
+        '+',
+        '+abc',
+        '+-5',
+        'h',
+      ]) {
+        expect(
+          matchDuration(token, bareHourIsTime: false),
+          isNull,
+          reason: token,
+        );
       }
     });
 
@@ -217,7 +273,15 @@ void main() {
 
   group('vocabularies', () {
     test('bundles en, de, fr, it, es, pt and nl', () {
-      expect(vocabularies.keys.toList()..sort(), ['de', 'en', 'es', 'fr', 'it', 'nl', 'pt']);
+      expect(vocabularies.keys.toList()..sort(), [
+        'de',
+        'en',
+        'es',
+        'fr',
+        'it',
+        'nl',
+        'pt',
+      ]);
     });
 
     test('every vocabulary defines the same keys and table shapes', () {
@@ -241,7 +305,11 @@ void main() {
         expect(v.dayWords.values, contains(0), reason: code);
         expect(v.dayWords.values, contains(1), reason: code);
         for (final t in v.timeWords.values) {
-          expect(RegExp(r'^\d\d:\d\d$').hasMatch(t), isTrue, reason: '$code $t');
+          expect(
+            RegExp(r'^\d\d:\d\d$').hasMatch(t),
+            isTrue,
+            reason: '$code $t',
+          );
         }
       }
     });
@@ -262,9 +330,18 @@ void main() {
     });
 
     test('"next <weekday>" skips a day that is still in the current week', () {
-      expect(nextNextWeekday(todayIso, 5), '2026-10-17'); // Sat is this week → the following one
-      expect(nextNextWeekday(todayIso, 2), '2026-10-14'); // Wed is already next week
-      expect(nextNextWeekday('2026-10-05', 2), '2026-10-14'); // from a Monday: Wed of next week
+      expect(
+        nextNextWeekday(todayIso, 5),
+        '2026-10-17',
+      ); // Sat is this week → the following one
+      expect(
+        nextNextWeekday(todayIso, 2),
+        '2026-10-14',
+      ); // Wed is already next week
+      expect(
+        nextNextWeekday('2026-10-05', 2),
+        '2026-10-14',
+      ); // from a Monday: Wed of next week
     });
   });
 
@@ -303,13 +380,16 @@ void main() {
       '1/2/2027': '2027-01-02',
       '2026-11-03': '2026-11-03',
     };
-    test('date phrases resolve to their day and are removed from the title', () {
-      for (final e in cases.entries) {
-        final r = dueOf(e.key);
-        expect(r.due, Due(e.value), reason: e.key);
-        expect(r.title, '', reason: e.key);
-      }
-    });
+    test(
+      'date phrases resolve to their day and are removed from the title',
+      () {
+        for (final e in cases.entries) {
+          final r = dueOf(e.key);
+          expect(r.due, Due(e.value), reason: e.key);
+          expect(r.title, '', reason: e.key);
+        }
+      },
+    );
 
     test('month abbreviations need a day number', () {
       expect(dueOf('mar').due, isNull);
@@ -317,9 +397,22 @@ void main() {
     });
 
     test('numeric dates follow the day/month order', () {
-      expect(dueOf('12/11', dayMonthOrder: DayMonthOrder.dm).due, const Due('2026-11-12'));
-      expect(dueOf('12/11', languages: const ['de']).due, const Due('2026-11-12'));
-      expect(dueOf('12/11', languages: const ['de'], dayMonthOrder: DayMonthOrder.md).due, const Due('2026-12-11'));
+      expect(
+        dueOf('12/11', dayMonthOrder: DayMonthOrder.dm).due,
+        const Due('2026-11-12'),
+      );
+      expect(
+        dueOf('12/11', languages: const ['de']).due,
+        const Due('2026-11-12'),
+      );
+      expect(
+        dueOf(
+          '12/11',
+          languages: const ['de'],
+          dayMonthOrder: DayMonthOrder.md,
+        ).due,
+        const Due('2026-12-11'),
+      );
     });
 
     test('a date in the past rolls forward, Feb 29 to the next leap year', () {
@@ -329,7 +422,10 @@ void main() {
     });
 
     test('in N months clamps to the end of the month', () {
-      expect(dueOf('in 1 month', today: '2027-01-31').due, const Due('2027-02-28'));
+      expect(
+        dueOf('in 1 month', today: '2027-01-31').due,
+        const Due('2027-02-28'),
+      );
     });
   });
 
@@ -364,7 +460,10 @@ void main() {
     });
 
     test('"in N hours" crosses midnight', () {
-      expect(dueOf('in 2 hours', now: '23:30').due, const Due('2026-10-10', '01:30'));
+      expect(
+        dueOf('in 2 hours', now: '23:30').due,
+        const Due('2026-10-10', '01:30'),
+      );
     });
 
     test('bare numbers are not times', () {
@@ -384,7 +483,12 @@ void main() {
     });
 
     test('exposes matchers for direct use', () {
-      final d = DateContext(today: todayIso, now: nowHhmm, vocabs: vocabulariesFor(['en']), dayMonthOrder: DayMonthOrder.md);
+      final d = DateContext(
+        today: todayIso,
+        now: nowHhmm,
+        vocabs: vocabulariesFor(['en']),
+        dayMonthOrder: DayMonthOrder.md,
+      );
       final tokens = tokenize('see you next friday at 5pm').tokens;
       final dm = matchDateAt(tokens, 2, d)!;
       expect([dm.date, dm.from, dm.to], ['2026-10-16', 2, 4]);
@@ -403,7 +507,11 @@ void main() {
       (lang: 'de', phrase: 'uebermorgen', due: null),
       (lang: 'de', phrase: 'am Freitag', due: {'date': '2026-10-16'}),
       (lang: 'de', phrase: 'Mi.', due: {'date': '2026-10-14'}),
-      (lang: 'de', phrase: 'nächsten Mittwoch um 15 Uhr', due: {'date': '2026-10-14', 'time': '15:00'}),
+      (
+        lang: 'de',
+        phrase: 'nächsten Mittwoch um 15 Uhr',
+        due: {'date': '2026-10-14', 'time': '15:00'},
+      ),
       (lang: 'de', phrase: 'nächsten Samstag', due: {'date': '2026-10-17'}),
       (lang: 'de', phrase: 'in 3 Tagen', due: {'date': '2026-10-12'}),
       (lang: 'de', phrase: 'in einer Woche', due: {'date': '2026-10-16'}),
@@ -414,12 +522,20 @@ void main() {
       (lang: 'de', phrase: '24.12.2026', due: {'date': '2026-12-24'}),
       (lang: 'de', phrase: '12.11', due: {'date': '2026-11-12'}),
       (lang: 'de', phrase: '9.30', due: null),
-      (lang: 'de', phrase: '14:30 Uhr', due: {'date': todayIso, 'time': '14:30'}),
+      (
+        lang: 'de',
+        phrase: '14:30 Uhr',
+        due: {'date': todayIso, 'time': '14:30'},
+      ),
       (lang: 'de', phrase: 'um 9', due: {'date': todayIso, 'time': '09:00'}),
       (lang: 'de', phrase: 'März 3', due: {'date': '2027-03-03'}),
       // French
       (lang: 'fr', phrase: "aujourd'hui", due: {'date': '2026-10-09'}),
-      (lang: 'fr', phrase: 'demain à 15h', due: {'date': '2026-10-10', 'time': '15:00'}),
+      (
+        lang: 'fr',
+        phrase: 'demain à 15h',
+        due: {'date': '2026-10-10', 'time': '15:00'},
+      ),
       (lang: 'fr', phrase: 'après-demain', due: {'date': '2026-10-11'}),
       (lang: 'fr', phrase: 'mardi prochain', due: {'date': '2026-10-13'}),
       (lang: 'fr', phrase: 'samedi prochain', due: {'date': '2026-10-17'}),
@@ -430,11 +546,19 @@ void main() {
       (lang: 'fr', phrase: 'semaine prochaine', due: {'date': '2026-10-12'}),
       (lang: 'fr', phrase: '3 février', due: {'date': '2027-02-03'}),
       (lang: 'fr', phrase: '15h30', due: {'date': todayIso, 'time': '15:30'}),
-      (lang: 'fr', phrase: 'à 9 heures', due: {'date': todayIso, 'time': '09:00'}),
+      (
+        lang: 'fr',
+        phrase: 'à 9 heures',
+        due: {'date': todayIso, 'time': '09:00'},
+      ),
       (lang: 'fr', phrase: 'midi', due: {'date': todayIso, 'time': '12:00'}),
       // Italian
       (lang: 'it', phrase: 'oggi', due: {'date': '2026-10-09'}),
-      (lang: 'it', phrase: 'domani alle 15', due: {'date': '2026-10-10', 'time': '15:00'}),
+      (
+        lang: 'it',
+        phrase: 'domani alle 15',
+        due: {'date': '2026-10-10', 'time': '15:00'},
+      ),
       (lang: 'it', phrase: 'dopodomani', due: {'date': '2026-10-11'}),
       (lang: 'it', phrase: 'mercoledì', due: {'date': '2026-10-14'}),
       (lang: 'it', phrase: 'lunedì prossimo', due: {'date': '2026-10-12'}),
@@ -442,11 +566,23 @@ void main() {
       (lang: 'it', phrase: 'tra 3 giorni', due: {'date': '2026-10-12'}),
       (lang: 'it', phrase: 'fra una settimana', due: {'date': '2026-10-16'}),
       (lang: 'it', phrase: 'il 3 febbraio', due: {'date': '2027-02-03'}),
-      (lang: 'it', phrase: 'alle 18:45', due: {'date': todayIso, 'time': '18:45'}),
-      (lang: 'it', phrase: 'mezzogiorno', due: {'date': todayIso, 'time': '12:00'}),
+      (
+        lang: 'it',
+        phrase: 'alle 18:45',
+        due: {'date': todayIso, 'time': '18:45'},
+      ),
+      (
+        lang: 'it',
+        phrase: 'mezzogiorno',
+        due: {'date': todayIso, 'time': '12:00'},
+      ),
       // Spanish
       (lang: 'es', phrase: 'hoy', due: {'date': '2026-10-09'}),
-      (lang: 'es', phrase: 'mañana a las 15:00', due: {'date': '2026-10-10', 'time': '15:00'}),
+      (
+        lang: 'es',
+        phrase: 'mañana a las 15:00',
+        due: {'date': '2026-10-10', 'time': '15:00'},
+      ),
       (lang: 'es', phrase: 'pasado mañana', due: {'date': '2026-10-11'}),
       (lang: 'es', phrase: 'el próximo lunes', due: {'date': '2026-10-12'}),
       (lang: 'es', phrase: 'martes que viene', due: {'date': '2026-10-13'}),
@@ -457,7 +593,11 @@ void main() {
       (lang: 'es', phrase: 'a las 9', due: {'date': todayIso, 'time': '09:00'}),
       // Portuguese
       (lang: 'pt', phrase: 'hoje', due: {'date': '2026-10-09'}),
-      (lang: 'pt', phrase: 'amanhã às 15h', due: {'date': '2026-10-10', 'time': '15:00'}),
+      (
+        lang: 'pt',
+        phrase: 'amanhã às 15h',
+        due: {'date': '2026-10-10', 'time': '15:00'},
+      ),
       (lang: 'pt', phrase: 'depois de amanhã', due: {'date': '2026-10-11'}),
       (lang: 'pt', phrase: 'sexta-feira', due: {'date': '2026-10-16'}),
       (lang: 'pt', phrase: 'próxima segunda', due: {'date': '2026-10-12'}),
@@ -474,26 +614,48 @@ void main() {
           // Not (fully) a phrase: some text must remain in the title.
           expect(r.title, isNotEmpty, reason: '${c.lang} ${c.phrase}');
         } else {
-          expect(r.due, Due(c.due!['date']!, c.due!['time']), reason: '${c.lang} ${c.phrase}');
+          expect(
+            r.due,
+            Due(c.due!['date']!, c.due!['time']),
+            reason: '${c.lang} ${c.phrase}',
+          );
           expect(r.title, '', reason: '${c.lang} ${c.phrase}');
         }
       }
     });
 
     test('all active languages match at once, English always included', () {
-      expect(parse('Pay rent tomorrow', ctx(languages: const ['it'])).due, const Due('2026-10-10'));
-      expect(parse('Pagare affitto domani', ctx(languages: const ['it'])).due, const Due('2026-10-10'));
+      expect(
+        parse('Pay rent tomorrow', ctx(languages: const ['it'])).due,
+        const Due('2026-10-10'),
+      );
+      expect(
+        parse('Pagare affitto domani', ctx(languages: const ['it'])).due,
+        const Due('2026-10-10'),
+      );
       // German vocabulary is off unless German is active.
-      expect(parse('Zahnarzt morgen', ctx(languages: const ['en'])).due, isNull);
+      expect(
+        parse('Zahnarzt morgen', ctx(languages: const ['en'])).due,
+        isNull,
+      );
     });
 
     test('longest match decides collisions ("mar" = Tuesday in Spanish, March next to a day)', () {
-      expect(parse('Pagar mar', ctx(languages: const ['es'])).due, const Due('2026-10-13'));
-      expect(parse('Pay mar 3', ctx(languages: const ['es'])).due, const Due('2027-03-03'));
+      expect(
+        parse('Pagar mar', ctx(languages: const ['es'])).due,
+        const Due('2026-10-13'),
+      );
+      expect(
+        parse('Pay mar 3', ctx(languages: const ['es'])).due,
+        const Due('2027-03-03'),
+      );
     });
 
     test('a bare "15h" is a duration in English and a time in French', () {
-      expect(parse('Workshop 2h', ctx(languages: const ['en'])).estimateMinutes, 120);
+      expect(
+        parse('Workshop 2h', ctx(languages: const ['en'])).estimateMinutes,
+        120,
+      );
       final fr = parse('Atelier 15h', ctx(languages: const ['fr']));
       expect(fr.estimateMinutes, isNull);
       expect(fr.due, const Due(todayIso, '15:00'));
@@ -511,11 +673,17 @@ void main() {
         'estimateMinutes': 30,
         'due': null,
       });
-      expect([for (final c in r.chips) c.kind], ['project', 'label', 'priority', 'estimate']);
+      expect(
+        [for (final c in r.chips) c.kind],
+        ['project', 'label', 'priority', 'estimate'],
+      );
     });
 
     test('full line with a date and time', () {
-      final r = parse('Meeting with Sarah next Wed at 3pm #work @call p1 +30m', ctx());
+      final r = parse(
+        'Meeting with Sarah next Wed at 3pm #work @call p1 +30m',
+        ctx(),
+      );
       expectMatch(r, {
         'title': 'Meeting with Sarah',
         'due': {'date': '2026-10-14', 'time': '15:00'},
@@ -524,7 +692,10 @@ void main() {
         'priority': 1,
         'estimateMinutes': 30,
       });
-      expect([for (final c in r.chips) c.kind], ['due', 'project', 'label', 'priority', 'estimate']);
+      expect(
+        [for (final c in r.chips) c.kind],
+        ['due', 'project', 'label', 'priority', 'estimate'],
+      );
       expect(chipJson(r.chips[0])['spans'], [
         {'start': 19, 'end': 27, 'text': 'next Wed'},
         {'start': 28, 'end': 34, 'text': 'at 3pm'},
@@ -567,14 +738,23 @@ void main() {
     });
 
     test('German phrase', () {
-      expectMatch(parse('Zahnarzt nächsten Mittwoch um 15 Uhr', ctx(languages: const ['de'])), {
-        'title': 'Zahnarzt',
-        'due': {'date': '2026-10-14', 'time': '15:00'},
-      });
+      expectMatch(
+        parse(
+          'Zahnarzt nächsten Mittwoch um 15 Uhr',
+          ctx(languages: const ['de']),
+        ),
+        {
+          'title': 'Zahnarzt',
+          'due': {'date': '2026-10-14', 'time': '15:00'},
+        },
+      );
     });
 
     test('unsupported language falls back to English and attribute tokens still work', () {
-      final r = parse('Pay rent tomorrow p2 #work', ctx(languages: const ['ja-JP']));
+      final r = parse(
+        'Pay rent tomorrow p2 #work',
+        ctx(languages: const ['ja-JP']),
+      );
       expectMatch(r, {
         'title': 'Pay rent',
         'due': {'date': '2026-10-10'},
@@ -583,19 +763,28 @@ void main() {
       });
     });
 
-    test('chips appear as tokens are typed and disappear when text changes', () {
-      final r = parse('Buy milk tomorrow p2', ctx());
-      expect(r.title, 'Buy milk');
-      expect([
-        for (final c in r.chips) [c.kind, chipValueJson(c.value)],
-      ], [
-        ['due', {'date': '2026-10-10'}],
-        ['priority', 2],
-      ]);
-      final after = parse('Buy milk tomorrow ', ctx());
-      expect([for (final c in after.chips) c.kind], ['due']);
-      expect(after.priority, isNull);
-    });
+    test(
+      'chips appear as tokens are typed and disappear when text changes',
+      () {
+        final r = parse('Buy milk tomorrow p2', ctx());
+        expect(r.title, 'Buy milk');
+        expect(
+          [
+            for (final c in r.chips) [c.kind, chipValueJson(c.value)],
+          ],
+          [
+            [
+              'due',
+              {'date': '2026-10-10'},
+            ],
+            ['priority', 2],
+          ],
+        );
+        final after = parse('Buy milk tomorrow ', ctx());
+        expect([for (final c in after.chips) c.kind], ['due']);
+        expect(after.priority, isNull);
+      },
+    );
 
     test('explicit tokens are reported so they can override view defaults', () {
       expectMatch(parse('Plan trip next Monday #travel', ctx()), {
@@ -613,7 +802,11 @@ void main() {
       expect(r.due, isNull);
       expect(r.chips, isEmpty);
       final p1 = parse('Ship "p1 #work" docs', ctx());
-      expectMatch(p1, {'title': 'Ship p1 #work docs', 'priority': null, 'projectId': null});
+      expectMatch(p1, {
+        'title': 'Ship p1 #work docs',
+        'priority': null,
+        'projectId': null,
+      });
       expectMatch(parse('Watch "Next Friday" tomorrow', ctx()), {
         'title': 'Watch Next Friday',
         'due': {'date': '2026-10-10'},
@@ -631,44 +824,66 @@ void main() {
       expect(r.chips, isEmpty);
     });
 
-    test('a dismissal survives further typing and lapses when its text changes', () {
-      const line = 'Review may report';
-      final dismissed = parse(line, ctx()).chips[0].spans;
-      final longer = '$line with Ana';
-      final kept = rebaseDismissed(line, longer, dismissed);
-      expect(parse(longer, ctx(dismissed: kept)).due, isNull);
-      // Editing the dismissed word itself drops the dismissal.
-      expect(parse('Review May 3 report', ctx(dismissed: dismissed)).due, const Due('2027-05-03'));
-    });
+    test(
+      'a dismissal survives further typing and lapses when its text changes',
+      () {
+        const line = 'Review may report';
+        final dismissed = parse(line, ctx()).chips[0].spans;
+        final longer = '$line with Ana';
+        final kept = rebaseDismissed(line, longer, dismissed);
+        expect(parse(longer, ctx(dismissed: kept)).due, isNull);
+        // Editing the dismissed word itself drops the dismissal.
+        expect(
+          parse('Review May 3 report', ctx(dismissed: dismissed)).due,
+          const Due('2027-05-03'),
+        );
+      },
+    );
 
     test('a dismissal ignores spans whose text no longer matches', () {
-      final r = parse('tomorrow call', ctx(dismissed: [const Span(0, 3, 'may')]));
+      final r = parse(
+        'tomorrow call',
+        ctx(dismissed: [const Span(0, 3, 'may')]),
+      );
       expect(r.due, const Due('2026-10-10'));
     });
 
     test('dismissing one chip keeps the others', () {
       const line = 'Plan p1 trip #travel';
-      final p = parse(line, ctx()).chips.firstWhere((c) => c.kind == 'priority');
+      final p = parse(
+        line,
+        ctx(),
+      ).chips.firstWhere((c) => c.kind == 'priority');
       final r = parse(line, ctx(dismissed: p.spans));
-      expectMatch(r, {'title': 'Plan p1 trip', 'priority': null, 'projectId': 'p-travel'});
+      expectMatch(r, {
+        'title': 'Plan p1 trip',
+        'priority': null,
+        'projectId': 'p-travel',
+      });
     });
   });
 
   group('parse: day parts (day-parts D5)', () {
-    test('a part after a date is a dismissable chip; dismissing it keeps the word', () {
-      const line = 'Stretch tomorrow morning';
-      final r = parse(line, ctx(dayParts: true));
-      final chip = r.chips.firstWhere((c) => c.kind == 'daypart');
-      expect(chip.value, 'morning');
-      expectMatch(r, {'title': 'Stretch', 'dayPart': 'morning'});
-      expectMatch(parse(line, ctx(dayParts: true, dismissed: chip.spans)), {
-        'title': 'Stretch morning',
-        'dayPart': null,
-      });
-    });
+    test(
+      'a part after a date is a dismissable chip; dismissing it keeps the word',
+      () {
+        const line = 'Stretch tomorrow morning';
+        final r = parse(line, ctx(dayParts: true));
+        final chip = r.chips.firstWhere((c) => c.kind == 'daypart');
+        expect(chip.value, 'morning');
+        expectMatch(r, {'title': 'Stretch', 'dayPart': 'morning'});
+        expectMatch(parse(line, ctx(dayParts: true, dismissed: chip.spans)), {
+          'title': 'Stretch morning',
+          'dayPart': null,
+        });
+      },
+    );
 
     test('quoted words stay in the title', () {
-      expectMatch(parse('"Stretch this morning"', ctx(dayParts: true)), {'dayPart': null, 'due': null});
+      expectMatch(parse('"Stretch this morning"', ctx(dayParts: true)), {
+        'dayPart': null,
+        'due': null,
+      });
     });
   });
 
@@ -692,7 +907,11 @@ void main() {
     });
 
     test('is not read while the switch is off, and ~ followed by anything else stays', () {
-      expectMatch(parse('Call ~low', ctx()), {'title': 'Call ~low', 'energy': null, 'chips': []});
+      expectMatch(parse('Call ~low', ctx()), {
+        'title': 'Call ~low',
+        'energy': null,
+        'chips': [],
+      });
       expectMatch(parse('Dinner for ~6 people ~x', ctx(energy: true)), {
         'title': 'Dinner for ~6 people ~x',
         'energy': null,
@@ -724,12 +943,27 @@ void main() {
       });
     });
 
-    test('first match of each attribute wins; later ones stay in the title', () {
-      expectMatch(parse('Call p1 p2', ctx()), {'title': 'Call p2', 'priority': 1});
-      expectMatch(parse('Send tomorrow friday', ctx()), {'title': 'Send friday', 'due': {'date': '2026-10-10'}});
-      expectMatch(parse('Gym #work #home', ctx()), {'title': 'Gym #home', 'projectId': 'p-work'});
-      expectMatch(parse('Read +30m +1h', ctx()), {'title': 'Read +1h', 'estimateMinutes': 30});
-    });
+    test(
+      'first match of each attribute wins; later ones stay in the title',
+      () {
+        expectMatch(parse('Call p1 p2', ctx()), {
+          'title': 'Call p2',
+          'priority': 1,
+        });
+        expectMatch(parse('Send tomorrow friday', ctx()), {
+          'title': 'Send friday',
+          'due': {'date': '2026-10-10'},
+        });
+        expectMatch(parse('Gym #work #home', ctx()), {
+          'title': 'Gym #home',
+          'projectId': 'p-work',
+        });
+        expectMatch(parse('Read +30m +1h', ctx()), {
+          'title': 'Read +1h',
+          'estimateMinutes': 30,
+        });
+      },
+    );
 
     test('keeps every @label, as typed, in order', () {
       expectMatch(parse('Ask @Call @waiting-for Bob', ctx()), {
@@ -738,13 +972,16 @@ void main() {
       });
     });
 
-    test('does not treat email addresses or words containing tokens as attributes', () {
-      expectMatch(parse('Mail bob@example.com about p1x', ctx()), {
-        'title': 'Mail bob@example.com about p1x',
-        'labels': <String>[],
-        'priority': null,
-      });
-    });
+    test(
+      'does not treat email addresses or words containing tokens as attributes',
+      () {
+        expectMatch(parse('Mail bob@example.com about p1x', ctx()), {
+          'title': 'Mail bob@example.com about p1x',
+          'labels': <String>[],
+          'priority': null,
+        });
+      },
+    );
 
     test('swallows a leading preposition only together with a date', () {
       expect(parse('Pay bill by Friday', ctx()).title, 'Pay bill');
@@ -766,17 +1003,31 @@ void main() {
         [2, 0, 5, 1, 4, 3],
         [3, 1, 0, 2, 5, 4],
       ]) {
-        expect(shape(parse(line, ctx(projects: [for (final k in order) projects[k]]))), base);
+        expect(
+          shape(
+            parse(line, ctx(projects: [for (final k in order) projects[k]])),
+          ),
+          base,
+        );
       }
       // Two projects with the same name resolve to the same one regardless of order.
-      const dupes = [ProjectRef(id: 'b', name: 'Work'), ProjectRef(id: 'a', name: 'work')];
+      const dupes = [
+        ProjectRef(id: 'b', name: 'Work'),
+        ProjectRef(id: 'a', name: 'work'),
+      ];
       expect(parse('x #work', ctx(projects: dupes)).projectId, 'a');
-      expect(parse('x #work', ctx(projects: dupes.reversed.toList())).projectId, 'a');
+      expect(
+        parse('x #work', ctx(projects: dupes.reversed.toList())).projectId,
+        'a',
+      );
     });
 
     test('the language order changes nothing for unambiguous phrases', () {
       const line = 'Zahnarzt morgen um 9 Uhr';
-      expect(shape(parse(line, ctx(languages: const ['de', 'fr']))), shape(parse(line, ctx(languages: const ['fr', 'de']))));
+      expect(
+        shape(parse(line, ctx(languages: const ['de', 'fr']))),
+        shape(parse(line, ctx(languages: const ['fr', 'de']))),
+      );
     });
   });
 
@@ -788,7 +1039,9 @@ void main() {
     });
 
     test('shifts spans after an edit before them', () {
-      expect(rebaseDismissed('Review may', 'Please Review may', d), [const Span(14, 17, 'may')]);
+      expect(rebaseDismissed('Review may', 'Please Review may', d), [
+        const Span(14, 17, 'may'),
+      ]);
     });
 
     test('drops spans the edit touches', () {
@@ -797,24 +1050,43 @@ void main() {
     });
 
     test('handles deletions before a span', () {
-      expect(rebaseDismissed('Do Review may', 'Review may', [const Span(10, 13, 'may')]), d);
+      expect(
+        rebaseDismissed('Do Review may', 'Review may', [
+          const Span(10, 13, 'may'),
+        ]),
+        d,
+      );
     });
   });
 
   group('deadline phrases (OpenSpec deadlines 7.1)', () {
     // Wednesday 2026-10-14 in these scenarios.
-    ParseResult at(String line, {List<String> languages = const ['en'], List<Span> dismissed = const []}) =>
-        parse(line, ctx(today: '2026-10-14', languages: languages, dismissed: dismissed));
+    ParseResult at(
+      String line, {
+      List<String> languages = const ['en'],
+      List<Span> dismissed = const [],
+    }) => parse(
+      line,
+      ctx(today: '2026-10-14', languages: languages, dismissed: dismissed),
+    );
 
     test('deadline only', () {
       final r = at('Send report deadline friday');
-      expectMatch(r, {'title': 'Send report', 'due': null, 'deadline': '2026-10-16'});
+      expectMatch(r, {
+        'title': 'Send report',
+        'due': null,
+        'deadline': '2026-10-16',
+      });
       expect([for (final c in r.chips) c.kind], ['deadline']);
     });
 
     test('plan and deadline', () {
       final r = at('Send report tomorrow deadline friday');
-      expectMatch(r, {'title': 'Send report', 'due': {'date': '2026-10-15'}, 'deadline': '2026-10-16'});
+      expectMatch(r, {
+        'title': 'Send report',
+        'due': {'date': '2026-10-15'},
+        'deadline': '2026-10-16',
+      });
     });
 
     test('German phrase', () {
@@ -825,14 +1097,26 @@ void main() {
     });
 
     test('other languages, accents optional', () {
-      expect(at('Rapport échéance vendredi', languages: const ['fr']).deadline, '2026-10-16');
-      expect(at('Rapport echeance vendredi', languages: const ['fr']).deadline, '2026-10-16');
+      expect(
+        at('Rapport échéance vendredi', languages: const ['fr']).deadline,
+        '2026-10-16',
+      );
+      expect(
+        at('Rapport echeance vendredi', languages: const ['fr']).deadline,
+        '2026-10-16',
+      );
       expectMatch(at('Informe fecha límite viernes', languages: const ['es']), {
         'title': 'Informe',
         'deadline': '2026-10-16',
       });
-      expect(at('Relazione scadenza venerdì', languages: const ['it']).deadline, '2026-10-16');
-      expect(at('Relatório prazo sexta', languages: const ['pt']).deadline, '2026-10-16');
+      expect(
+        at('Relazione scadenza venerdì', languages: const ['it']).deadline,
+        '2026-10-16',
+      );
+      expect(
+        at('Relatório prazo sexta', languages: const ['pt']).deadline,
+        '2026-10-16',
+      );
     });
 
     test('without a date after it, the word stays in the title', () {
@@ -859,7 +1143,9 @@ void main() {
 
     test('a dismissed deadline chip keeps the words as text', () {
       final first = at('Send report deadline friday');
-      final dismissed = first.chips.firstWhere((c) => c.kind == 'deadline').spans;
+      final dismissed = first.chips
+          .firstWhere((c) => c.kind == 'deadline')
+          .spans;
       expectMatch(at('Send report deadline friday', dismissed: dismissed), {
         'title': 'Send report deadline friday',
         'deadline': null,
@@ -868,16 +1154,30 @@ void main() {
     });
 
     test('on and due keep setting the due date', () {
-      expectMatch(at('Pay rent on friday'), {'title': 'Pay rent', 'due': {'date': '2026-10-16'}, 'deadline': null});
-      expectMatch(at('Pay rent due friday'), {'due': {'date': '2026-10-16'}, 'deadline': null});
+      expectMatch(at('Pay rent on friday'), {
+        'title': 'Pay rent',
+        'due': {'date': '2026-10-16'},
+        'deadline': null,
+      });
+      expectMatch(at('Pay rent due friday'), {
+        'due': {'date': '2026-10-16'},
+        'deadline': null,
+      });
     });
 
-    test('by sets the deadline, with a deadline chip (quick-add-by-deadline)', () {
-      final r = at('Pay rent by friday');
-      expectMatch(r, {'title': 'Pay rent', 'due': null, 'deadline': '2026-10-16'});
-      expect([for (final c in r.chips) c.kind], ['deadline']);
-      expect(r.chips[0].spans[0].text, 'by friday');
-    });
+    test(
+      'by sets the deadline, with a deadline chip (quick-add-by-deadline)',
+      () {
+        final r = at('Pay rent by friday');
+        expectMatch(r, {
+          'title': 'Pay rent',
+          'due': null,
+          'deadline': '2026-10-16',
+        });
+        expect([for (final c in r.chips) c.kind], ['deadline']);
+        expect(r.chips[0].spans[0].text, 'by friday');
+      },
+    );
 
     test('by with a time sets the due date and time', () {
       expectMatch(at('Call back by 5pm'), {
@@ -902,12 +1202,23 @@ void main() {
   });
 
   group('someday and evening phrases (OpenSpec someday-and-evening 5.1)', () {
-    ParseResult at(String line, {List<String> languages = const ['en'], List<Span> dismissed = const []}) =>
-        parse(line, ctx(today: '2026-10-14', languages: languages, dismissed: dismissed));
+    ParseResult at(
+      String line, {
+      List<String> languages = const ['en'],
+      List<Span> dismissed = const [],
+    }) => parse(
+      line,
+      ctx(today: '2026-10-14', languages: languages, dismissed: dismissed),
+    );
 
     test('park from quick add', () {
       final r = at('Learn to sail someday @hobby');
-      expectMatch(r, {'title': 'Learn to sail', 'start': 'someday', 'due': null, 'labels': ['hobby']});
+      expectMatch(r, {
+        'title': 'Learn to sail',
+        'start': 'someday',
+        'due': null,
+        'labels': ['hobby'],
+      });
       expect(r.chips.map((c) => c.kind), contains('someday'));
     });
 
@@ -921,14 +1232,29 @@ void main() {
 
     test('tonight with a time', () {
       final r = at('Call Ana tonight at 8pm');
-      expectMatch(r, {'title': 'Call Ana', 'due': {'date': '2026-10-14', 'time': '20:00'}, 'evening': true});
+      expectMatch(r, {
+        'title': 'Call Ana',
+        'due': {'date': '2026-10-14', 'time': '20:00'},
+        'evening': true,
+      });
       expect(r.chips.map((c) => c.kind), containsAll(['due', 'evening']));
     });
 
-    test('tonight alone still resolves to today, and this evening works too', () {
-      expectMatch(at('Cook tonight'), {'title': 'Cook', 'due': {'date': '2026-10-14'}, 'evening': true});
-      expectMatch(at('Cook this evening'), {'title': 'Cook', 'due': {'date': '2026-10-14'}, 'evening': true});
-    });
+    test(
+      'tonight alone still resolves to today, and this evening works too',
+      () {
+        expectMatch(at('Cook tonight'), {
+          'title': 'Cook',
+          'due': {'date': '2026-10-14'},
+          'evening': true,
+        });
+        expectMatch(at('Cook this evening'), {
+          'title': 'Cook',
+          'due': {'date': '2026-10-14'},
+          'evening': true,
+        });
+      },
+    );
 
     test('Italian evening and the other languages', () {
       expectMatch(at('Chiama Ana stasera', languages: const ['it']), {
@@ -948,7 +1274,9 @@ void main() {
 
     test('a dismissed someday chip keeps the word', () {
       final first = at('Learn to sail someday');
-      final dismissed = first.chips.firstWhere((c) => c.kind == 'someday').spans;
+      final dismissed = first.chips
+          .firstWhere((c) => c.kind == 'someday')
+          .spans;
       expectMatch(at('Learn to sail someday', dismissed: dismissed), {
         'title': 'Learn to sail someday',
         'start': null,
@@ -960,7 +1288,10 @@ void main() {
     test('a dismissed ordinal weekday keeps its text in the title and does not come back', () {
       const line = 'Review notes from last Friday';
       final first = parse(line, ctx());
-      expectMatch(first, {'title': 'Review notes from', 'due': {'date': '2026-10-30'}});
+      expectMatch(first, {
+        'title': 'Review notes from',
+        'due': {'date': '2026-10-30'},
+      });
       final due = first.chips.firstWhere((c) => c.kind == 'due');
       expect([for (final s in due.spans) s.text], ['last Friday']);
       final r = parse(line, ctx(dismissed: due.spans));
@@ -969,20 +1300,48 @@ void main() {
       expect(r.chips, isEmpty);
       // Further typing keeps the dismissal while that text is unchanged.
       final longer = '$line with Ana';
-      expect(parse(longer, ctx(dismissed: rebaseDismissed(line, longer, due.spans))).due, isNull);
+      expect(
+        parse(
+          longer,
+          ctx(dismissed: rebaseDismissed(line, longer, due.spans)),
+        ).due,
+        isNull,
+      );
     });
 
-    test('a count before a weekday is a literal match: no chip, the line as typed', () {
-      final r = parse('Board every 2 Mondays', ctx());
-      expect(r.chips, isEmpty);
-      expectMatch(r, {'title': 'Board every 2 Mondays', 'due': null, 'recurrence': null});
-      expect(parse('Reunión cada 2 lunes', ctx(languages: const ['es'])).chips, isEmpty);
-      expect(parse('Treffen alle 2 Montage', ctx(languages: const ['de', 'it'])).chips, isEmpty);
-    });
+    test(
+      'a count before a weekday is a literal match: no chip, the line as typed',
+      () {
+        final r = parse('Board every 2 Mondays', ctx());
+        expect(r.chips, isEmpty);
+        expectMatch(r, {
+          'title': 'Board every 2 Mondays',
+          'due': null,
+          'recurrence': null,
+        });
+        expect(
+          parse('Reunión cada 2 lunes', ctx(languages: const ['es'])).chips,
+          isEmpty,
+        );
+        expect(
+          parse(
+            'Treffen alle 2 Montage',
+            ctx(languages: const ['de', 'it']),
+          ).chips,
+          isEmpty,
+        );
+      },
+    );
 
     test('resolves against the reference date it is given', () {
-      expect(parse('Dentist second Monday', ctx(today: '2026-10-12')).due, const Due('2026-10-12'));
-      expect(parse('Dentist second Monday', ctx(today: '2026-10-13')).due, const Due('2026-11-09'));
+      expect(
+        parse('Dentist second Monday', ctx(today: '2026-10-12')).due,
+        const Due('2026-10-12'),
+      );
+      expect(
+        parse('Dentist second Monday', ctx(today: '2026-10-13')).due,
+        const Due('2026-11-09'),
+      );
       // (The web test also builds this date with logicalToday(); the logical day is the
       // caller's input here, so only the parse above is kept.)
     });
@@ -990,9 +1349,17 @@ void main() {
     test('Portuguese weekday ordinals are listed only where they are weekday names', () {
       for (final v in vocabularies.values) {
         for (final word in v.ordinalsBeforeWeekday.keys) {
-          expect(v.weekdays.expand((x) => x).map(normalize), contains(normalize(word)), reason: v.code);
+          expect(
+            v.weekdays.expand((x) => x).map(normalize),
+            contains(normalize(word)),
+            reason: v.code,
+          );
         }
-        for (final p in [...v.ordinalArticles, ...v.ordinalOf, ...v.ofMonthWords]) {
+        for (final p in [
+          ...v.ordinalArticles,
+          ...v.ordinalOf,
+          ...v.ofMonthWords,
+        ]) {
           expect(p.trim(), isNotEmpty, reason: v.code);
         }
       }
@@ -1009,12 +1376,18 @@ void main() {
       ProjectRef(id: 'p-home-docs', name: 'Docs', parentId: 'p-home'),
       ProjectRef(id: 'p-reno', name: 'Home renovation'),
     ];
-    ParseResult at(String line) => parse(line, ParseContext(today: '2026-10-09', languages: const ['en'], projects: ps));
+    ParseResult at(String line) => parse(
+      line,
+      const ParseContext(today: '2026-10-09', languages: ['en'], projects: ps),
+    );
 
     test('#Parent/Child picks the child under that parent; a wrong parent matches nothing', () {
       expect(at('Write #Home/Docs').projectId, 'p-home-docs');
       expect(at('Write #work/docs').projectId, 'p-work-docs');
-      expectMatch(at('Write #Garden/Docs'), {'projectId': null, 'title': 'Write #Garden/Docs'});
+      expectMatch(at('Write #Garden/Docs'), {
+        'projectId': null,
+        'title': 'Write #Garden/Docs',
+      });
     });
 
     test('a name with spaces is matched by the token a suggestion inserts', () {
@@ -1022,12 +1395,15 @@ void main() {
     });
 
     test('explains a #token that names no project, or several', () {
-      expect([for (final m in at('Rake leaves #gardn').unmatched) unmatchedJson(m)], [
-        {
-          'span': {'start': 12, 'end': 18, 'text': '#gardn'},
-          'reason': 'none',
-        },
-      ]);
+      expect(
+        [for (final m in at('Rake leaves #gardn').unmatched) unmatchedJson(m)],
+        [
+          {
+            'span': {'start': 12, 'end': 18, 'text': '#gardn'},
+            'reason': 'none',
+          },
+        ],
+      );
       final ambiguous = at('Fix sink #hom').unmatched.single;
       expect(ambiguous.reason, 'ambiguous');
       expect(ambiguous.count, 3);
@@ -1038,12 +1414,15 @@ void main() {
   // Dart specifics the TS source does not exercise: its offsets are UTF-16 code
   // units too, and its normalize() strips combining marks after NFD.
   group('Dart port details', () {
-    test('spans are UTF-16 offsets and astral characters survive the title', () {
-      final r = parse('Buy 🎉 milk tomorrow', ctx());
-      expect(r.title, 'Buy 🎉 milk');
-      final span = r.chips.single.spans.single;
-      expect([span.start, span.end], [12, 20]);
-    });
+    test(
+      'spans are UTF-16 offsets and astral characters survive the title',
+      () {
+        final r = parse('Buy 🎉 milk tomorrow', ctx());
+        expect(r.title, 'Buy 🎉 milk');
+        final span = r.chips.single.spans.single;
+        expect([span.start, span.end], [12, 20]);
+      },
+    );
 
     test('input with decomposed diacritics folds like the composed form', () {
       expect(normalize('man\u0303ana'), 'manana');

@@ -6,18 +6,27 @@ library;
 //
 //   flutter test test/live_update_test.dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/auth/auth_service.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/auth/auth_service.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-const server = String.fromEnvironment('OT_SERVER', defaultValue: 'http://127.0.0.1:18080');
-const email = String.fromEnvironment('OT_EMAIL', defaultValue: 'dev@otda.local');
-const password = String.fromEnvironment('OT_PASSWORD', defaultValue: 'otda-test-passphrase-2026');
+const server = String.fromEnvironment(
+  'OT_SERVER',
+  defaultValue: 'http://127.0.0.1:18080',
+);
+const email = String.fromEnvironment(
+  'OT_EMAIL',
+  defaultValue: 'dev@otda.local',
+);
+const password = String.fromEnvironment(
+  'OT_PASSWORD',
+  defaultValue: 'otda-test-passphrase-2026',
+);
 
 void main() {
   setUpAll(() {
@@ -27,7 +36,11 @@ void main() {
 
   test('an SSE wake-up pulls a change made elsewhere', () async {
     final client = ApiClient(baseUrl: Uri.parse(server), jar: CookieJar());
-    final outcome = await const AuthService().login(client, email: email, password: password);
+    final outcome = await const AuthService().login(
+      client,
+      email: email,
+      password: password,
+    );
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
 
     final db = await OdotDb.open(path: inMemoryDatabasePath);
@@ -59,7 +72,15 @@ void main() {
     await db.close();
     client.close();
 
-    expect(found, isTrue, reason: 'the live channel did not wake the device within 6 s');
-    expect(elapsed.inSeconds, lessThan(5), reason: 'took ${elapsed.inMilliseconds} ms — is SSE connected?');
+    expect(
+      found,
+      isTrue,
+      reason: 'the live channel did not wake the device within 6 s',
+    );
+    expect(
+      elapsed.inSeconds,
+      lessThan(5),
+      reason: 'took ${elapsed.inMilliseconds} ms — is SSE connected?',
+    );
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

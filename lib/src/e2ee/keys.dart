@@ -19,15 +19,15 @@ class KeyRecord {
   });
 
   factory KeyRecord.fromJson(Map<String, Object?> json) => KeyRecord(
-        version: (json['version'] as num?)?.toInt() ?? 0,
-        kdf: (json['kdf'] as num?)?.toInt() ?? 0,
-        salt: json['salt']?.toString() ?? '',
-        iterations: (json['iterations'] as num?)?.toInt() ?? 0,
-        wrappedByPassphrase: json['wrappedByPassphrase']?.toString() ?? '',
-        wrappedByRecovery: json['wrappedByRecovery']?.toString() ?? '',
-        createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
-        updatedAt: (json['updatedAt'] as num?)?.toInt() ?? 0,
-      );
+    version: (json['version'] as num?)?.toInt() ?? 0,
+    kdf: (json['kdf'] as num?)?.toInt() ?? 0,
+    salt: json['salt']?.toString() ?? '',
+    iterations: (json['iterations'] as num?)?.toInt() ?? 0,
+    wrappedByPassphrase: json['wrappedByPassphrase']?.toString() ?? '',
+    wrappedByRecovery: json['wrappedByRecovery']?.toString() ?? '',
+    createdAt: (json['createdAt'] as num?)?.toInt() ?? 0,
+    updatedAt: (json['updatedAt'] as num?)?.toInt() ?? 0,
+  );
 
   static const kdfPbkdf2Sha256 = 1;
 
@@ -44,34 +44,48 @@ class KeyRecord {
   final int updatedAt;
 
   Map<String, Object?> toJson() => {
-        'version': version,
-        'kdf': kdf,
-        'salt': salt,
-        'iterations': iterations,
-        'wrappedByPassphrase': wrappedByPassphrase,
-        'wrappedByRecovery': wrappedByRecovery,
-      };
+    'version': version,
+    'kdf': kdf,
+    'salt': salt,
+    'iterations': iterations,
+    'wrappedByPassphrase': wrappedByPassphrase,
+    'wrappedByRecovery': wrappedByRecovery,
+  };
 
   /// Refuses a record this client cannot trust: an unknown format, or a derivation
   /// count outside the accepted range, keeps the device locked with an error rather
   /// than deriving with it.
   void validate({bool checkRange = true}) {
     if (version != 1 || kdf != kdfPbkdf2Sha256) {
-      throw E2eeError('bad_key_record', 'the server sent a key record this app does not understand');
+      throw const E2eeError(
+        'bad_key_record',
+        'the server sent a key record this app does not understand',
+      );
     }
     if (checkRange) checkIterations(iterations);
     if (unb64url(salt).length != 16) {
-      throw const E2eeError('bad_key_record', 'the key record has a malformed salt');
+      throw const E2eeError(
+        'bad_key_record',
+        'the key record has a malformed salt',
+      );
     }
-    if (unb64url(wrappedByPassphrase).length != 40 || unb64url(wrappedByRecovery).length != 40) {
-      throw const E2eeError('bad_key_record', 'the key record has malformed wrapped keys');
+    if (unb64url(wrappedByPassphrase).length != 40 ||
+        unb64url(wrappedByRecovery).length != 40) {
+      throw const E2eeError(
+        'bad_key_record',
+        'the key record has malformed wrapped keys',
+      );
     }
   }
 }
 
 /// A record made on this device, before anything leaves it.
 class NewKeyRecord {
-  const NewKeyRecord({required this.record, required this.accountKey, required this.recoveryKey});
+  const NewKeyRecord({
+    required this.record,
+    required this.accountKey,
+    required this.recoveryKey,
+  });
 
   final KeyRecord record;
   final Uint8List accountKey;
@@ -86,9 +100,15 @@ class NewKeyRecord {
 /// shortcut: the passphrase is not NFC-normalised (no Unicode normalisation in the
 /// Dart core). ASCII and precomposed text are unaffected; a decomposed passphrase
 /// typed on another client would unwrap to a different key.
-NewKeyRecord createKeyRecord(String passphrase, {int iterations = pbkdf2Iterations}) {
+NewKeyRecord createKeyRecord(
+  String passphrase, {
+  int iterations = pbkdf2Iterations,
+}) {
   if (passphrase.length < 12) {
-    throw const E2eeError('weak_passphrase', 'use a passphrase of at least 12 characters');
+    throw const E2eeError(
+      'weak_passphrase',
+      'use a passphrase of at least 12 characters',
+    );
   }
   final accountKey = randomBytes(32);
   final salt = randomBytes(16);
@@ -109,13 +129,25 @@ NewKeyRecord createKeyRecord(String passphrase, {int iterations = pbkdf2Iteratio
   );
 }
 
-Uint8List unlockWithPassphrase(KeyRecord record, String passphrase, {bool strict = true}) {
+Uint8List unlockWithPassphrase(
+  KeyRecord record,
+  String passphrase, {
+  bool strict = true,
+}) {
   record.validate(checkRange: strict);
-  final kek = derivePassphraseKey(passphrase, unb64url(record.salt), record.iterations);
+  final kek = derivePassphraseKey(
+    passphrase,
+    unb64url(record.salt),
+    record.iterations,
+  );
   return aesKeyUnwrap(kek, unb64url(record.wrappedByPassphrase));
 }
 
-Uint8List unlockWithRecoveryKey(KeyRecord record, String text, {bool strict = true}) {
+Uint8List unlockWithRecoveryKey(
+  KeyRecord record,
+  String text, {
+  bool strict = true,
+}) {
   record.validate(checkRange: strict);
   final recoveryRaw = recoveryKeyFromText(text);
   final kek = deriveRecoveryKey(recoveryRaw);
@@ -133,7 +165,10 @@ KeyRecord rewrapWithPassphrase(
 }) {
   final accountKey = unlockWithPassphrase(record, current, strict: strict);
   if (next.length < 12) {
-    throw const E2eeError('weak_passphrase', 'use a passphrase of at least 12 characters');
+    throw const E2eeError(
+      'weak_passphrase',
+      'use a passphrase of at least 12 characters',
+    );
   }
   final salt = randomBytes(16);
   final passphraseKek = derivePassphraseKey(next, salt, iterations);
@@ -154,9 +189,16 @@ KeyRecord rewrapWithPassphrase(
   int iterations = pbkdf2Iterations,
   bool strict = true,
 }) {
-  final accountKey = unlockWithRecoveryKey(record, recoveryText, strict: strict);
+  final accountKey = unlockWithRecoveryKey(
+    record,
+    recoveryText,
+    strict: strict,
+  );
   if (nextPassphrase.length < 12) {
-    throw const E2eeError('weak_passphrase', 'use a passphrase of at least 12 characters');
+    throw const E2eeError(
+      'weak_passphrase',
+      'use a passphrase of at least 12 characters',
+    );
   }
   final salt = randomBytes(16);
   final recoveryRaw = randomBytes(32);
@@ -164,8 +206,15 @@ KeyRecord rewrapWithPassphrase(
     record: KeyRecord(
       salt: b64url(salt),
       iterations: iterations,
-      wrappedByPassphrase: b64url(aesKeyWrap(derivePassphraseKey(nextPassphrase, salt, iterations), accountKey)),
-      wrappedByRecovery: b64url(aesKeyWrap(deriveRecoveryKey(recoveryRaw), accountKey)),
+      wrappedByPassphrase: b64url(
+        aesKeyWrap(
+          derivePassphraseKey(nextPassphrase, salt, iterations),
+          accountKey,
+        ),
+      ),
+      wrappedByRecovery: b64url(
+        aesKeyWrap(deriveRecoveryKey(recoveryRaw), accountKey),
+      ),
     ),
     recoveryKey: recoveryKeyToText(recoveryRaw),
   );

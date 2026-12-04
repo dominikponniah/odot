@@ -7,7 +7,11 @@ import 'theme.dart';
 /// font, density, AMOLED black and the instance palette. The app and the widget's
 /// quick-add popup both build theirs here, so the popup looks like the app.
 class AppThemes {
-  const AppThemes({required this.light, required this.dark, required this.mode});
+  const AppThemes({
+    required this.light,
+    required this.dark,
+    required this.mode,
+  });
 
   final ThemeData light;
   final ThemeData dark;
@@ -16,7 +20,9 @@ class AppThemes {
 
 AppThemes buildAppThemes(AppState state) {
   final accent = _color(state.accentHex);
-  final density = state.compact ? VisualDensity.compact : VisualDensity.standard;
+  final density = state.compact
+      ? VisualDensity.compact
+      : VisualDensity.standard;
   final font = state.useAllo ? alloFont : null;
   return AppThemes(
     mode: state.themeMode,
@@ -49,5 +55,10 @@ OdotPalette? _palette(Map<String, dynamic>? seeds, Color? accent) {
   final base = OdotPalette.fromSeeds(seeds);
   return accent == null
       ? base
-      : OdotPalette(accent: accent, page: base.page, card: base.card, text: base.text);
+      : OdotPalette(
+          accent: accent,
+          page: base.page,
+          card: base.card,
+          text: base.text,
+        );
 }

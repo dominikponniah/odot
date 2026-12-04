@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/widget/widget_settings.dart';
+import 'package:odot/src/widget/widget_settings.dart';
 
 void main() {
   test('defaults match the native side', () {

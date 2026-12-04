@@ -2,8 +2,8 @@
 // blueprint calls out - times in the local zone, no-time defaults, done and
 // skipped occurrences left out, the cap, and an occurrence already past.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/data/models.dart';
-import 'package:otda/src/reminders/planner.dart';
+import 'package:odot/src/data/models.dart';
+import 'package:odot/src/reminders/planner.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
@@ -19,7 +19,12 @@ void main() {
 
   test('a task with a time fires at that wall-clock time', () {
     final plan = planReminders(
-      [task('a', {'title': 'Standup', 'due': {'date': '2026-11-19', 'time': '09:30'}})],
+      [
+        task('a', {
+          'title': 'Standup',
+          'due': {'date': '2026-11-19', 'time': '09:30'},
+        }),
+      ],
       now: now,
       zone: tz.local,
     );
@@ -32,7 +37,12 @@ void main() {
 
   test('a dated task without a time uses the default', () {
     final plan = planReminders(
-      [task('b', {'title': 'Pay rent', 'due': {'date': '2026-11-20'}})],
+      [
+        task('b', {
+          'title': 'Pay rent',
+          'due': {'date': '2026-11-20'},
+        }),
+      ],
       now: now,
       zone: tz.local,
       defaultTime: '08:15',
@@ -43,7 +53,12 @@ void main() {
 
   test('a past occurrence is not armed', () {
     final plan = planReminders(
-      [task('c', {'title': 'Early', 'due': {'date': '2026-11-19', 'time': '07:00'}})],
+      [
+        task('c', {
+          'title': 'Early',
+          'due': {'date': '2026-11-19', 'time': '07:00'},
+        }),
+      ],
       now: now,
       zone: tz.local,
     );
@@ -52,7 +67,13 @@ void main() {
 
   test('a daily series yields one reminder per day in the window', () {
     final plan = planReminders(
-      [task('d', {'title': 'Post e paper', 'due': {'date': '2026-11-19', 'time': '09:00'}, 'recurrence': 'every day'})],
+      [
+        task('d', {
+          'title': 'Post e paper',
+          'due': {'date': '2026-11-19', 'time': '09:00'},
+          'recurrence': 'every day',
+        }),
+      ],
       now: now,
       zone: tz.local,
       window: const Duration(days: 2),
@@ -61,17 +82,36 @@ void main() {
   });
 
   test('done tasks and occurrence records are left out', () {
-    final plan = planReminders([
-      task('e', {'title': 'Done', 'due': {'date': '2026-11-20'}, 'completed_at': 1}),
-      task('f', {'title': 'Record', 'due': {'date': '2026-11-20'}, 'series_id': 'e', 'occurrence_date': '2026-11-19'}),
-    ], now: now, zone: tz.local);
+    final plan = planReminders(
+      [
+        task('e', {
+          'title': 'Done',
+          'due': {'date': '2026-11-20'},
+          'completed_at': 1,
+        }),
+        task('f', {
+          'title': 'Record',
+          'due': {'date': '2026-11-20'},
+          'series_id': 'e',
+          'occurrence_date': '2026-11-19',
+        }),
+      ],
+      now: now,
+      zone: tz.local,
+    );
     expect(plan, isEmpty);
   });
 
   test('the plan is capped and sorted', () {
     final tasks = [
       for (var i = 0; i < 60; i++)
-        task('t$i', {'title': 'T$i', 'due': {'date': '2026-11-20', 'time': '${(i % 20).toString().padLeft(2, '0')}:00'}}),
+        task('t$i', {
+          'title': 'T$i',
+          'due': {
+            'date': '2026-11-20',
+            'time': '${(i % 20).toString().padLeft(2, '0')}:00',
+          },
+        }),
     ];
     final plan = planReminders(tasks, now: now, zone: tz.local, maxCount: 5);
     expect(plan, hasLength(5));
@@ -82,15 +122,27 @@ void main() {
 
   test('a snooze replaces the occurrence time, and the id stays the same', () {
     final base = planReminders(
-      [task('g', {'title': 'Snooze me', 'due': {'date': '2026-11-19', 'time': '09:00'}})],
+      [
+        task('g', {
+          'title': 'Snooze me',
+          'due': {'date': '2026-11-19', 'time': '09:00'},
+        }),
+      ],
       now: now,
       zone: tz.local,
     ).single;
     final snoozed = planReminders(
-      [task('g', {'title': 'Snooze me', 'due': {'date': '2026-11-19', 'time': '09:00'}})],
+      [
+        task('g', {
+          'title': 'Snooze me',
+          'due': {'date': '2026-11-19', 'time': '09:00'},
+        }),
+      ],
       now: now,
       zone: tz.local,
-      snoozedUntil: {'g|2026-11-19': tz.TZDateTime(tz.local, 2026, 11, 19, 9, 10)},
+      snoozedUntil: {
+        'g|2026-11-19': tz.TZDateTime(tz.local, 2026, 11, 19, 9, 10),
+      },
     ).single;
     expect(snoozed.id, base.id);
     expect(snoozed.at.minute, 10);
@@ -105,7 +157,12 @@ void main() {
     // 23:55, snoozed 10 minutes: the alarm is at 00:05 on the 20th, but the occurrence is the 19th's.
     final late = tz.TZDateTime(tz.UTC, 2026, 11, 19, 23, 55);
     final plan = planReminders(
-      [task('g', {'title': 'Call', 'due': {'date': '2026-11-19', 'time': '23:50'}})],
+      [
+        task('g', {
+          'title': 'Call',
+          'due': {'date': '2026-11-19', 'time': '23:50'},
+        }),
+      ],
       now: late,
       zone: tz.local,
       snoozedUntil: {'g|2026-11-19': tz.TZDateTime(tz.UTC, 2026, 11, 20, 0, 5)},
@@ -116,7 +173,12 @@ void main() {
 
     // Once the clock has passed midnight the snooze is still ahead, so it is still planned.
     final after = planReminders(
-      [task('g', {'title': 'Call', 'due': {'date': '2026-11-19', 'time': '23:50'}})],
+      [
+        task('g', {
+          'title': 'Call',
+          'due': {'date': '2026-11-19', 'time': '23:50'},
+        }),
+      ],
       now: tz.TZDateTime(tz.UTC, 2026, 11, 20, 0, 1),
       zone: tz.local,
       snoozedUntil: {'g|2026-11-19': tz.TZDateTime(tz.UTC, 2026, 11, 20, 0, 5)},
@@ -125,7 +187,12 @@ void main() {
 
     // Without a snooze an occurrence from yesterday is history, not a reminder.
     final none = planReminders(
-      [task('g', {'title': 'Call', 'due': {'date': '2026-11-19', 'time': '23:50'}})],
+      [
+        task('g', {
+          'title': 'Call',
+          'due': {'date': '2026-11-19', 'time': '23:50'},
+        }),
+      ],
       now: tz.TZDateTime(tz.UTC, 2026, 11, 20, 0, 1),
       zone: tz.local,
     );
@@ -148,7 +215,11 @@ void main() {
     final plan = planReminders([series, record], now: now, zone: tz.local);
     final days = plan.map((r) => r.day).toList();
     expect(days, contains('2026-11-19'));
-    expect(days, isNot(contains('2026-11-20')), reason: 'that day was already completed');
+    expect(
+      days,
+      isNot(contains('2026-11-20')),
+      reason: 'that day was already completed',
+    );
     expect(days, contains('2026-11-21'));
   });
 }

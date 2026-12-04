@@ -50,11 +50,15 @@ class SystemBridge {
   }
 
   /// True when Android is allowed to keep the app running in the background freely.
-  static Future<bool> ignoringBatteryOptimizations() => _call('isIgnoringBatteryOptimizations');
+  static Future<bool> ignoringBatteryOptimizations() =>
+      _call('isIgnoringBatteryOptimizations');
 
-  static Future<bool> openNotificationSettings() => _call('openNotificationSettings');
-  static Future<bool> openChannelSettings(String id) => _call('openChannelSettings', {'id': id});
-  static Future<bool> openExactAlarmSettings() => _call('openExactAlarmSettings');
+  static Future<bool> openNotificationSettings() =>
+      _call('openNotificationSettings');
+  static Future<bool> openChannelSettings(String id) =>
+      _call('openChannelSettings', {'id': id});
+  static Future<bool> openExactAlarmSettings() =>
+      _call('openExactAlarmSettings');
   static Future<bool> openBatterySettings() => _call('openBatterySettings');
   static Future<bool> openAutostart() => _call('openAutostart');
   static Future<bool> openAppSettings() => _call('openAppSettings');
@@ -62,7 +66,9 @@ class SystemBridge {
   /// Adds or removes FLAG_SECURE, so the task switcher thumbnail hides content.
   static Future<void> setSecureScreen(bool enabled) async {
     try {
-      await _channel.invokeMethod<bool>('setSecureScreen', {'enabled': enabled});
+      await _channel.invokeMethod<bool>('setSecureScreen', {
+        'enabled': enabled,
+      });
     } on Object {
       // iOS/desktop/tests have no such flag
     }
@@ -147,7 +153,10 @@ class SystemBridge {
   /// Opens the task in the app (what the drawer's open button does), then closes the drawer.
   static Future<void> openTaskInApp(String taskId, String day) async {
     try {
-      await _reminder.invokeMethod<bool>('openTask', {'id': taskId, 'day': day});
+      await _reminder.invokeMethod<bool>('openTask', {
+        'id': taskId,
+        'day': day,
+      });
     } on Object {
       // not running inside the drawer
     }

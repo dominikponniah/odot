@@ -51,17 +51,19 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
   }
 
   String _explain(ApiException e) => switch (e.code) {
-        'page_not_encrypted' => 'This task is served live, so no snapshot should be sent.',
-        'limit_reached' => 'You already have 100 active task pages. Revoke one first.',
-        'rate_limited' => 'Too many pages published just now. Try again later.',
-        'forbidden' => 'Only the task’s owner, or its project’s owner and admins, can publish it.',
-        'invalid_input' =>
-          e.message.contains('snapshot')
-              ? 'This task is end-to-end encrypted. Publishing it needs an unlocked snapshot, which the app does not create yet.'
-              : e.message,
-        'network' || 'timeout' => 'Connect to the server to publish this task.',
-        _ => e.message.isEmpty ? 'That change was not accepted.' : e.message,
-      };
+    'page_not_encrypted' =>
+      'This task is served live, so no snapshot should be sent.',
+    'limit_reached' =>
+      'You already have 100 active task pages. Revoke one first.',
+    'rate_limited' => 'Too many pages published just now. Try again later.',
+    'forbidden' => 'Only the task’s owner, or its project’s owner and admins, can publish it.',
+    'invalid_input' =>
+      e.message.contains('snapshot')
+          ? 'This task is end-to-end encrypted. Publishing it needs an unlocked snapshot, which the app does not create yet.'
+          : e.message,
+    'network' || 'timeout' => 'Connect to the server to publish this task.',
+    _ => e.message.isEmpty ? 'That change was not accepted.' : e.message,
+  };
 
   Future<void> _publish() async {
     setState(() => _busy = true);
@@ -77,7 +79,9 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
       setState(() => _page = page);
       if (page.link != null) await _showLink(page.link!);
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_explain(e))));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_explain(e))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -88,10 +92,18 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Unpublish this task page?'),
-        content: const Text('The URL stops working immediately. Replies already received stay in the task.'),
+        content: const Text(
+          'The URL stops working immediately. Replies already received stay in the task.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Unpublish')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Unpublish'),
+          ),
         ],
       ),
     );
@@ -102,42 +114,55 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
       if (!mounted) return;
       setState(() => _page = null);
     } on ApiException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_explain(e))));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_explain(e))));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _showLink(String link) => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Task page ready'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Anyone with this link opens the page without an account.'),
-              const SizedBox(height: 10),
-              SelectableText(link, style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              Text(
-                'Copy it now: it will not be shown again.',
-                style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12),
-              ),
-            ],
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Task page ready'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Anyone with this link opens the page without an account.',
           ),
-          actions: [
-            TextButton(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: link));
-                if (context.mounted) Navigator.of(context).pop();
-              },
-              child: const Text('Copy link'),
+          const SizedBox(height: 10),
+          SelectableText(
+            link,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Copy it now: it will not be shown again.',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.error,
+              fontSize: 12,
             ),
-            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
-          ],
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: link));
+            if (context.mounted) Navigator.of(context).pop();
+          },
+          child: const Text('Copy link'),
         ),
-      );
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Done'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +183,9 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
                 const SizedBox(height: 4),
                 Text(
                   'A page is a read-only view of this task that anyone can open. It is not the app.',
-                  style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 18),
                 if (_page != null) ...[
@@ -171,24 +198,36 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.public_rounded, size: 18, color: theme.colorScheme.primary),
+                              Icon(
+                                Icons.public_rounded,
+                                size: 18,
+                                color: theme.colorScheme.primary,
+                              ),
                               const SizedBox(width: 8),
-                              Text('Published', style: theme.textTheme.titleSmall),
+                              Text(
+                                'Published',
+                                style: theme.textTheme.titleSmall,
+                              ),
                             ],
                           ),
                           const SizedBox(height: 8),
                           Text('Rights: ${_rightsLabel(_page!.rights)}'),
-                          if (_page!.label.isNotEmpty) Text('Label: ${_page!.label}'),
+                          if (_page!.label.isNotEmpty)
+                            Text('Label: ${_page!.label}'),
                           if (_page!.expiresAt != null)
                             Text(
                               'Expires ${MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(_page!.expiresAt!))}',
                             ),
                           if (_page!.pendingReplies > 0)
-                            Text('${_page!.pendingReplies} repl${_page!.pendingReplies == 1 ? 'y' : 'ies'} waiting'),
+                            Text(
+                              '${_page!.pendingReplies} repl${_page!.pendingReplies == 1 ? 'y' : 'ies'} waiting',
+                            ),
                           const SizedBox(height: 4),
                           Text(
                             'The link is not stored by the app, so it cannot be copied again.',
-                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -203,13 +242,22 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
                 ] else ...[
                   DropdownButtonFormField<String>(
                     initialValue: _rights,
-                    decoration: const InputDecoration(labelText: 'What can a visitor do?'),
+                    decoration: const InputDecoration(
+                      labelText: 'What can a visitor do?',
+                    ),
                     items: const [
                       DropdownMenuItem(value: 'view', child: Text('View only')),
-                      DropdownMenuItem(value: 'reply', child: Text('View and reply')),
-                      DropdownMenuItem(value: 'tick', child: Text('View and tick')),
+                      DropdownMenuItem(
+                        value: 'reply',
+                        child: Text('View and reply'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'tick',
+                        child: Text('View and tick'),
+                      ),
                     ],
-                    onChanged: (value) => setState(() => _rights = value ?? 'view'),
+                    onChanged: (value) =>
+                        setState(() => _rights = value ?? 'view'),
                   ),
                   const SizedBox(height: 12),
                   TextField(
@@ -230,7 +278,8 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
                       DropdownMenuItem(value: 30, child: Text('30 days')),
                       DropdownMenuItem(value: 90, child: Text('90 days')),
                     ],
-                    onChanged: (value) => setState(() => _days = value == 0 ? null : value),
+                    onChanged: (value) =>
+                        setState(() => _days = value == 0 ? null : value),
                   ),
                   const SizedBox(height: 16),
                   FilledButton.icon(
@@ -245,8 +294,8 @@ class _TaskPageScreenState extends State<TaskPageScreen> {
   }
 
   static String _rightsLabel(String rights) => switch (rights) {
-        'reply' => 'View and reply',
-        'tick' => 'View and tick',
-        _ => 'View only',
-      };
+    'reply' => 'View and reply',
+    'tick' => 'View and tick',
+    _ => 'View only',
+  };
 }

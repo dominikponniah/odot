@@ -36,7 +36,10 @@ class DebugLog {
   static Future<void> _scheduleFlush() {
     final existing = _flushing;
     if (existing != null) return existing;
-    final future = Future<void>.delayed(const Duration(milliseconds: 25), _flush);
+    final future = Future<void>.delayed(
+      const Duration(milliseconds: 25),
+      _flush,
+    );
     _flushing = future;
     return future;
   }

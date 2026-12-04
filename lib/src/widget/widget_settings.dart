@@ -59,27 +59,32 @@ class WidgetSettings {
     bool? showSections,
     bool? showDue,
     bool? showCompleted,
-  }) =>
-      WidgetSettings(
-        textScalePct: (textScalePct ?? this.textScalePct).clamp(minTextScale, maxTextScale),
-        density: density ?? this.density,
-        theme: theme ?? this.theme,
-        backgroundPct: (backgroundPct ?? this.backgroundPct).clamp(minBackground, maxBackground),
-        showSections: showSections ?? this.showSections,
-        showDue: showDue ?? this.showDue,
-        showCompleted: showCompleted ?? this.showCompleted,
-      );
+  }) => WidgetSettings(
+    textScalePct: (textScalePct ?? this.textScalePct).clamp(
+      minTextScale,
+      maxTextScale,
+    ),
+    density: density ?? this.density,
+    theme: theme ?? this.theme,
+    backgroundPct: (backgroundPct ?? this.backgroundPct).clamp(
+      minBackground,
+      maxBackground,
+    ),
+    showSections: showSections ?? this.showSections,
+    showDue: showDue ?? this.showDue,
+    showCompleted: showCompleted ?? this.showCompleted,
+  );
 
   /// What gets written to the shared preferences.
   Map<String, Object> toPrefs() => {
-        keyTextScale: textScalePct,
-        keyDensity: density,
-        keyTheme: theme,
-        keyBackground: backgroundPct,
-        keySections: showSections,
-        keyDue: showDue,
-        keyCompleted: showCompleted,
-      };
+    keyTextScale: textScalePct,
+    keyDensity: density,
+    keyTheme: theme,
+    keyBackground: backgroundPct,
+    keySections: showSections,
+    keyDue: showDue,
+    keyCompleted: showCompleted,
+  };
 
   /// Reads settings back from a key → value lookup; anything missing or out of
   /// range falls back to the default, so a half-written store never breaks the widget.
@@ -104,7 +109,11 @@ class WidgetSettings {
 
     return d.copyWith(
       textScalePct: number(keyTextScale, d.textScalePct),
-      density: choice(keyDensity, const {'compact', 'standard', 'roomy'}, d.density),
+      density: choice(keyDensity, const {
+        'compact',
+        'standard',
+        'roomy',
+      }, d.density),
       theme: choice(keyTheme, const {'system', 'light', 'dark'}, d.theme),
       backgroundPct: number(keyBackground, d.backgroundPct),
       showSections: flag(keySections, d.showSections),

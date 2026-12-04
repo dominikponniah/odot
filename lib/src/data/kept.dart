@@ -31,5 +31,10 @@ Set<String> keptIds(Iterable<Task> tasks) {
 /// `childrenOf` directly, so kept children remain visible there.
 List<Task> withoutKept(List<Task> tasks) {
   final kept = keptIds(tasks);
-  return kept.isEmpty ? tasks : [for (final task in tasks) if (!kept.contains(task.id)) task];
+  return kept.isEmpty
+      ? tasks
+      : [
+          for (final task in tasks)
+            if (!kept.contains(task.id)) task,
+        ];
 }

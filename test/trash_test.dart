@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -28,8 +28,11 @@ void main() {
       jar: CookieJar(),
       httpClient: MockClient((request) async {
         requests.add(request);
-        return http.Response(jsonEncode({'purged': <String, int>{}}), 200,
-            headers: {'content-type': 'application/json'});
+        return http.Response(
+          jsonEncode({'purged': <String, int>{}}),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
       }),
     );
     db = await OdotDb.open(path: inMemoryDatabasePath);
@@ -41,36 +44,52 @@ void main() {
 
   tearDown(() async => db.close());
 
-  test('deleting a task tombstones its subtree and restoring brings it back', () async {
-    final project = await repo.createProject('Garden');
-    final parent = await repo.createTask('Mow', projectId: project.id);
-    final child = await repo.createTask('Edges', projectId: project.id, extra: {'parent_id': parent.id});
-    final other = await repo.createTask('Buy seeds', projectId: project.id);
+  test(
+    'deleting a task tombstones its subtree and restoring brings it back',
+    () async {
+      final project = await repo.createProject('Garden');
+      final parent = await repo.createTask('Mow', projectId: project.id);
+      final child = await repo.createTask(
+        'Edges',
+        projectId: project.id,
+        extra: {'parent_id': parent.id},
+      );
+      final other = await repo.createTask('Buy seeds', projectId: project.id);
 
-    await repo.trash(parent);
-    expect((await repo.tasks()).map((t) => t.id), isNot(contains(parent.id)));
-    expect((await repo.tasks()).map((t) => t.id), isNot(contains(child.id)));
-    expect((await repo.tasks()).map((t) => t.id), contains(other.id));
-    expect((await repo.trashedTasks()).map((t) => t.id), containsAll([parent.id, child.id]));
+      await repo.trash(parent);
+      expect((await repo.tasks()).map((t) => t.id), isNot(contains(parent.id)));
+      expect((await repo.tasks()).map((t) => t.id), isNot(contains(child.id)));
+      expect((await repo.tasks()).map((t) => t.id), contains(other.id));
+      expect(
+        (await repo.trashedTasks()).map((t) => t.id),
+        containsAll([parent.id, child.id]),
+      );
 
-    await repo.restoreTask(parent);
-    final live = (await repo.tasks()).map((t) => t.id).toSet();
-    expect(live, containsAll([parent.id, child.id]));
-    expect(await repo.trashedTasks(), isEmpty);
-  });
+      await repo.restoreTask(parent);
+      final live = (await repo.tasks()).map((t) => t.id).toSet();
+      expect(live, containsAll([parent.id, child.id]));
+      expect(await repo.trashedTasks(), isEmpty);
+    },
+  );
 
-  test('a project in the Trash hides its tasks and restoring it brings them back', () async {
-    final project = await repo.createProject('Garden');
-    final task = await repo.createTask('Mow', projectId: project.id);
+  test(
+    'a project in the Trash hides its tasks and restoring it brings them back',
+    () async {
+      final project = await repo.createProject('Garden');
+      final task = await repo.createTask('Mow', projectId: project.id);
 
-    await repo.trashProject(project.id);
-    expect((await repo.tasks()).map((t) => t.id), isNot(contains(task.id)));
-    expect((await repo.trashedProjects()).map((p) => p.id), contains(project.id));
+      await repo.trashProject(project.id);
+      expect((await repo.tasks()).map((t) => t.id), isNot(contains(task.id)));
+      expect(
+        (await repo.trashedProjects()).map((p) => p.id),
+        contains(project.id),
+      );
 
-    await repo.restoreProject((await repo.trashedProjects()).single);
-    expect((await repo.tasks()).map((t) => t.id), contains(task.id));
-    expect(await repo.trashedProjects(), isEmpty);
-  });
+      await repo.restoreProject((await repo.trashedProjects()).single);
+      expect((await repo.tasks()).map((t) => t.id), contains(task.id));
+      expect(await repo.trashedProjects(), isEmpty);
+    },
+  );
 
   test('restoring a task of a trashed project puts it in the Inbox', () async {
     final project = await repo.createProject('Garden');
@@ -108,7 +127,10 @@ void main() {
 
     expect(requests.single.method, 'POST');
     expect(requests.single.url.path, '/api/v1/trash/purge');
-    expect((await repo.allProjects()).map((p) => p.id), isNot(contains(project.id)));
+    expect(
+      (await repo.allProjects()).map((p) => p.id),
+      isNot(contains(project.id)),
+    );
     expect(await repo.task(projectTask.id), isNull);
     expect(await repo.task(loose.id), isNull);
     expect(await repo.trashedTasks(), isEmpty);

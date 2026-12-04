@@ -3,12 +3,12 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 
 import '../api/api_exception.dart';
-import 'clock.dart';
+import '../quickadd/rule.dart' as rules;
 import '../util/log.dart';
+import 'clock.dart';
 import 'db.dart';
 import 'kept.dart';
 import 'models.dart';
-import '../quickadd/rule.dart' as rules;
 import 'series.dart';
 import 'sync_engine.dart';
 
@@ -39,12 +39,15 @@ class Repo {
   }
 
   Future<List<Project>> projects() async =>
-      (await db.entities('project')).map((e) => Project(e['id'] as String, e)).toList();
+      (await db.entities('project'))
+          .map((e) => Project(e['id'] as String, e))
+          .toList();
 
   /// Every project, tombstones included, for the Trash view.
-  Future<List<Project>> allProjects() async => (await db.entities('project', includeDeleted: true))
-      .map((e) => Project(e['id'] as String, e))
-      .toList();
+  Future<List<Project>> allProjects() async => (await db.entities(
+    'project',
+    includeDeleted: true,
+  )).map((e) => Project(e['id'] as String, e)).toList();
 
   /// Deleted tasks, newest deletion first.
   Future<List<Task>> trashedTasks() async {
@@ -73,14 +76,17 @@ class Repo {
   }
 
   Future<List<Label>> labels() async =>
-      (await db.entities('label')).map((e) => Label(e['id'] as String, e)).toList();
+      (await db.entities('label'))
+          .map((e) => Label(e['id'] as String, e))
+          .toList();
 
   /// The live sections of a project, in board order.
   Future<List<Section>> sections(String projectId) async {
     final rows = await db.entities('section');
     return [
       for (final row in rows)
-        if (row['project_id']?.toString() == projectId) Section(row['id'] as String, row),
+        if (row['project_id']?.toString() == projectId)
+          Section(row['id'] as String, row),
     ]..sort((a, b) => a.position.compareTo(b.position));
   }
 
@@ -107,7 +113,11 @@ class Repo {
 
   /// Creates an entity from a field map, one op per field. Used for an
   /// attachment row, whose fields are all known at creation.
-  Future<void> createEntity(String entity, String id, Map<String, Object?> fields) async {
+  Future<void> createEntity(
+    String entity,
+    String id,
+    Map<String, Object?> fields,
+  ) async {
     await db.putFields(entity, id, fields, await clock.next(), engine.device);
   }
 
@@ -169,7 +179,11 @@ class Repo {
     if (raw == null || raw.isEmpty) return <String>{};
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is List) return {for (final id in decoded) if (id is String) id};
+      if (decoded is List)
+        return {
+          for (final id in decoded)
+            if (id is String) id,
+        };
     } on Object {
       // A damaged local preference means "nothing pinned", never a failed list.
     }
@@ -201,11 +215,13 @@ class Repo {
     final id = newId();
     final ts = await clock.next();
     final now = DateTime.now().millisecondsSinceEpoch;
-    await db.putFields('label', id, {
-      'name': wanted,
-      'created_at': now,
-      'position': now.toDouble(),
-    }, ts, engine.device);
+    await db.putFields(
+      'label',
+      id,
+      {'name': wanted, 'created_at': now, 'position': now.toDouble()},
+      ts,
+      engine.device,
+    );
     return id;
   }
 
@@ -213,7 +229,9 @@ class Repo {
   Future<List<String>> resolveLabelNames(Iterable<Object?> names) async {
     final ids = <String>[];
     for (final raw in names) {
-      final name = raw is Map ? (raw['name']?.toString() ?? '') : (raw?.toString() ?? '');
+      final name = raw is Map
+          ? (raw['name']?.toString() ?? '')
+          : (raw?.toString() ?? '');
       if (name.trim().isEmpty) continue;
       ids.add(await ensureLabel(name));
     }
@@ -227,7 +245,11 @@ class Repo {
 
   /// New task with the same defaults the server applies, so it looks right
   /// before the first exchange.
-  Future<Task> createTask(String title, {String? projectId, Map<String, Object?> extra = const {}}) async {
+  Future<Task> createTask(
+    String title, {
+    String? projectId,
+    Map<String, Object?> extra = const {},
+  }) async {
     final id = newId();
     final ts = await clock.next();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -245,7 +267,12 @@ class Repo {
     return Task(id, {'id': id, ...fields});
   }
 
-  Future<void> setField(String entity, String entityId, String field, Object? value) async {
+  Future<void> setField(
+    String entity,
+    String entityId,
+    String field,
+    Object? value,
+  ) async {
     final ts = await clock.next();
     await db.putField(entity, entityId, field, value, ts, engine.device);
   }
@@ -262,8 +289,16 @@ class Repo {
     bool updateLocal = false,
   }) async {
     final ts = await clock.next();
-    await db.enqueueField(entity, entityId, field, wireValue, ts, engine.device);
-    if (updateLocal) await db.setLocalValue(entity, entityId, field, localValue);
+    await db.enqueueField(
+      entity,
+      entityId,
+      field,
+      wireValue,
+      ts,
+      engine.device,
+    );
+    if (updateLocal)
+      await db.setLocalValue(entity, entityId, field, localValue);
   }
 
   /// The live direct children of a task, in manual order.
@@ -271,7 +306,8 @@ class Repo {
     final rows = await db.entities('task');
     final children = [
       for (final row in rows)
-        if (row['parent_id']?.toString() == parentId) Task(row['id'] as String, row),
+        if (row['parent_id']?.toString() == parentId)
+          Task(row['id'] as String, row),
     ];
     children.sort((a, b) {
       final byPosition = _position(a).compareTo(_position(b));
@@ -299,7 +335,10 @@ class Repo {
   /// nowhere. Derived, never stored.
   Future<({int done, int total})> subtaskProgress(String taskId) async {
     final children = await childrenOf(taskId);
-    return (done: children.where((c) => c.isCompleted).length, total: children.length);
+    return (
+      done: children.where((c) => c.isCompleted).length,
+      total: children.length,
+    );
   }
 
   /// The position a new child of [parentId] takes: after the last sibling.
@@ -312,21 +351,41 @@ class Repo {
   /// is the same as the web client's: same project, no cycle, no self.
   Future<void> setParent(Task task, String? parentId) async {
     final rows = await db.entities('task');
-    final byId = {for (final row in rows) row['id'] as String: Task(row['id'] as String, row)};
+    final byId = {
+      for (final row in rows)
+        row['id'] as String: Task(row['id'] as String, row),
+    };
     if (parentId != null) {
-      if (parentId == task.id) throw const ApiException(400, 'invalid_parent', 'a task cannot be its own parent');
+      if (parentId == task.id)
+        throw const ApiException(
+          400,
+          'invalid_parent',
+          'a task cannot be its own parent',
+        );
       final parent = byId[parentId];
       if (parent == null || parent.isDeleted) {
-        throw const ApiException(404, 'parent_not_found', 'that parent no longer exists');
+        throw const ApiException(
+          404,
+          'parent_not_found',
+          'that parent no longer exists',
+        );
       }
       if (parent.projectId != task.projectId) {
-        throw const ApiException(400, 'parent_other_project', 'a subtask must stay in its parent\'s project');
+        throw const ApiException(
+          400,
+          'parent_other_project',
+          'a subtask must stay in its parent\'s project',
+        );
       }
       // A task may not move under its own descendant.
       var cursor = parent.parentId;
       for (var depth = 0; cursor != null && depth < 64; depth++) {
         if (cursor == task.id) {
-          throw const ApiException(400, 'parent_cycle', 'that would put the task under itself');
+          throw const ApiException(
+            400,
+            'parent_cycle',
+            'that would put the task under itself',
+          );
         }
         cursor = byId[cursor]?.parentId;
       }
@@ -334,16 +393,24 @@ class Repo {
     final siblings = parentId == null
         ? [
             for (final candidate in byId.values)
-              if (candidate.parentId == null && candidate.id != task.id) candidate,
+              if (candidate.parentId == null && candidate.id != task.id)
+                candidate,
           ]
         : [
             for (final candidate in byId.values)
-              if (candidate.parentId == parentId && candidate.id != task.id) candidate,
+              if (candidate.parentId == parentId && candidate.id != task.id)
+                candidate,
           ];
     siblings.sort((a, b) => _position(a).compareTo(_position(b)));
     final position = siblings.isEmpty ? 0.0 : _position(siblings.last) + 1;
     final ts = await clock.next();
-    await db.putFields('task', task.id, {'parent_id': parentId, 'position': position}, ts, engine.device);
+    await db.putFields(
+      'task',
+      task.id,
+      {'parent_id': parentId, 'position': position},
+      ts,
+      engine.device,
+    );
   }
 
   /// Moves a task and every live descendant to another project, one op per
@@ -354,17 +421,30 @@ class Repo {
     final ts = await clock.next();
     for (final id in ids) {
       final row = await db.entity('task', id);
-      await db.putFields('task', id, {
-        'project_id': projectId,
-        if (row?['section_id'] != null) 'section_id': null,
-      }, ts, engine.device);
+      await db.putFields(
+        'task',
+        id,
+        {
+          'project_id': projectId,
+          if (row?['section_id'] != null) 'section_id': null,
+        },
+        ts,
+        engine.device,
+      );
     }
     // A parent stays in its own project; a task moved elsewhere leaves it.
     final parentId = task.parentId;
     if (parentId != null) {
       final parent = await db.entity('task', parentId);
       if (parent?['project_id']?.toString() != projectId?.toString()) {
-        await db.putField('task', task.id, 'parent_id', null, ts, engine.device);
+        await db.putField(
+          'task',
+          task.id,
+          'parent_id',
+          null,
+          ts,
+          engine.device,
+        );
       }
     }
   }
@@ -376,7 +456,11 @@ class Repo {
   /// client writes) and the series moves to its next date, so a daily task comes
   /// back tomorrow instead of disappearing. Only when the series has run out does
   /// the series itself complete, which is what the web does too.
-  Future<void> setCompleted(Task task, bool completed, {bool skipped = false}) async {
+  Future<void> setCompleted(
+    Task task,
+    bool completed, {
+    bool skipped = false,
+  }) async {
     final raw = task.recurrence;
     final recurring = raw.isNotEmpty && rules.parseRule(raw).ok;
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -392,19 +476,50 @@ class Repo {
         // derived from series and date, so the row is the same one that was undone,
         // and leaving deleted_at set made the task invisible for ever while the
         // series rolled on without it.
-        await db.putField('task', task.id, 'completed_at', now, ts, engine.device);
-        await db.putField('task', task.id, 'deleted_at', null, ts, engine.device);
+        await db.putField(
+          'task',
+          task.id,
+          'completed_at',
+          now,
+          ts,
+          engine.device,
+        );
+        await db.putField(
+          'task',
+          task.id,
+          'deleted_at',
+          null,
+          ts,
+          engine.device,
+        );
         await db.putField('task', task.id, 'skipped', false, ts, engine.device);
         return;
       }
-      final recordDate = task.occurrenceDate ?? occurrenceDateOf(task, _todayString());
+      final recordDate =
+          task.occurrenceDate ?? occurrenceDateOf(task, _todayString());
       final rows = await db.entities('task');
-      final seriesRow = rows.where((row) => row['id']?.toString() == seriesId).firstOrNull;
+      final seriesRow = rows
+          .where((row) => row['id']?.toString() == seriesId)
+          .firstOrNull;
       await db.putField('task', task.id, 'deleted_at', now, ts, engine.device);
       if (seriesRow != null) {
         final series = Task(seriesId, seriesRow);
-        await db.putField('task', seriesId, 'completed_at', null, ts, engine.device);
-        await db.putField('task', seriesId, 'due', movedDue(series, recordDate), ts, engine.device);
+        await db.putField(
+          'task',
+          seriesId,
+          'completed_at',
+          null,
+          ts,
+          engine.device,
+        );
+        await db.putField(
+          'task',
+          seriesId,
+          'due',
+          movedDue(series, recordDate),
+          ts,
+          engine.device,
+        );
       }
       return;
     }
@@ -413,7 +528,14 @@ class Repo {
       final ts = await clock.next();
       if (!completed) {
         // Reopening a parent reopens only the parent; never its subtasks.
-        await db.putField('task', task.id, 'completed_at', null, ts, engine.device);
+        await db.putField(
+          'task',
+          task.id,
+          'completed_at',
+          null,
+          ts,
+          engine.device,
+        );
         return;
       }
       final prefs = await userPrefs();
@@ -421,7 +543,14 @@ class Repo {
         // The account chose to keep open subtasks. They stay open and become
         // "kept": hidden from lists by withoutKept(), still visible in this
         // task's Subtasks section.
-        await db.putField('task', task.id, 'completed_at', now, ts, engine.device);
+        await db.putField(
+          'task',
+          task.id,
+          'completed_at',
+          now,
+          ts,
+          engine.device,
+        );
         await setPinned(task.id, false);
         return;
       }
@@ -443,7 +572,8 @@ class Repo {
     final today = _todayString();
     final all = await db.entities('task');
     final tasks = [for (final row in all) Task(row['id'] as String, row)];
-    final date = currentOccurrence(task, tasks, today) ?? occurrenceDateOf(task, today);
+    final date =
+        currentOccurrence(task, tasks, today) ?? occurrenceDateOf(task, today);
 
     if (!completed) {
       // Undoing the last tick: the series has already moved on, so the occurrence
@@ -465,10 +595,31 @@ class Repo {
       final back = record?['occurrence_date']?.toString() ?? date;
       final ts = await clock.next();
       if (record != null) {
-        await db.putField('task', record['id'] as String, 'deleted_at', now, ts, engine.device);
+        await db.putField(
+          'task',
+          record['id'] as String,
+          'deleted_at',
+          now,
+          ts,
+          engine.device,
+        );
       }
-      await db.putField('task', task.id, 'completed_at', null, ts, engine.device);
-      await db.putField('task', task.id, 'due', movedDue(task, back), ts, engine.device);
+      await db.putField(
+        'task',
+        task.id,
+        'completed_at',
+        null,
+        ts,
+        engine.device,
+      );
+      await db.putField(
+        'task',
+        task.id,
+        'due',
+        movedDue(task, back),
+        ts,
+        engine.device,
+      );
       return;
     }
 
@@ -478,7 +629,9 @@ class Repo {
     // task lost today and tomorrow.
     final tapped = task.dueDate;
     if (tapped != null && tapped != date) {
-      odotLog('complete: ${task.id} row=$tapped but the series is on $date, ignoring the stale tap');
+      odotLog(
+        'complete: ${task.id} row=$tapped but the series is on $date, ignoring the stale tap',
+      );
       return;
     }
 
@@ -505,21 +658,36 @@ class Repo {
     if (next == null) {
       // The end condition is reached: the series completes like a plain task.
       final ts = await clock.next();
-      await db.putField('task', task.id, 'completed_at', now, ts, engine.device);
+      await db.putField(
+        'task',
+        task.id,
+        'completed_at',
+        now,
+        ts,
+        engine.device,
+      );
       return;
     }
 
     final ts = await clock.next();
     final recordId = occurrenceIdOf(task.id, date);
     final fields = occurrenceFields(task, date, now, today);
-    odotLog('complete: series ${task.id} date=$date record=$recordId next=$next '
-        'due=${fields['due']} completed_at=${fields['completed_at']}');
+    odotLog(
+      'complete: series ${task.id} date=$date record=$recordId next=$next '
+      'due=${fields['due']} completed_at=${fields['completed_at']}',
+    );
     if (skipped) fields['skipped'] = true;
     // The record id is derived from series and date, so an earlier undo left this
     // same row tombstoned; ticking again must clear that, not write around it.
     fields['deleted_at'] = null;
     await db.putFields('task', recordId, fields, ts, engine.device);
-    await db.putFields('task', task.id, movedDates(task, next, today), ts, engine.device);
+    await db.putFields(
+      'task',
+      task.id,
+      movedDates(task, next, today),
+      ts,
+      engine.device,
+    );
   }
 
   /// Completes one named occurrence of a repeating series, for a reminder that was for [date].
@@ -537,7 +705,9 @@ class Repo {
     final today = _todayString();
     final all = await db.entities('task');
     final tasks = [for (final row in all) Task(row['id'] as String, row)];
-    final current = currentOccurrence(series, tasks, today) ?? occurrenceDateOf(series, today);
+    final current =
+        currentOccurrence(series, tasks, today) ??
+        occurrenceDateOf(series, today);
     if (date == current) {
       await setCompleted(series, true);
       return true;
@@ -546,9 +716,17 @@ class Repo {
     if (until != null && date.compareTo(until) > 0) return false;
     final recordId = occurrenceIdOf(series.id, date);
     final existing = await db.entity('task', recordId);
-    if (existing != null && existing['deleted_at'] == null && existing['completed_at'] != null) return false;
+    if (existing != null &&
+        existing['deleted_at'] == null &&
+        existing['completed_at'] != null)
+      return false;
     final ts = await clock.next();
-    final fields = occurrenceFields(series, date, DateTime.now().millisecondsSinceEpoch, today);
+    final fields = occurrenceFields(
+      series,
+      date,
+      DateTime.now().millisecondsSinceEpoch,
+      today,
+    );
     // The id is derived from series and date, so an earlier undo may have tombstoned this very row.
     fields['deleted_at'] = null;
     await db.putFields('task', recordId, fields, ts, engine.device);
@@ -571,21 +749,50 @@ class Repo {
         final today = _todayString();
         final all = await db.entities('task');
         final tasks = [for (final row in all) Task(row['id'] as String, row)];
-        final date = currentOccurrence(task, tasks, today) ?? occurrenceDateOf(task, today);
+        final date =
+            currentOccurrence(task, tasks, today) ??
+            occurrenceDateOf(task, today);
         final raw = task.recurrence;
-        await db.putField('task', task.id, 'recurrence', rules.ruleWithUntil(raw, addDays(date, -1)), ts,
-            engine.device);
+        await db.putField(
+          'task',
+          task.id,
+          'recurrence',
+          rules.ruleWithUntil(raw, addDays(date, -1)),
+          ts,
+          engine.device,
+        );
         if (task.isCompleted == false) {
-          await db.putField('task', task.id, 'completed_at', DateTime.now().millisecondsSinceEpoch, ts,
-              engine.device);
+          await db.putField(
+            'task',
+            task.id,
+            'completed_at',
+            DateTime.now().millisecondsSinceEpoch,
+            ts,
+            engine.device,
+          );
         }
       case SeriesScope.all:
         final ts = await clock.next();
         final now = DateTime.now().millisecondsSinceEpoch;
-        await db.putField('task', task.id, 'deleted_at', now, ts, engine.device);
+        await db.putField(
+          'task',
+          task.id,
+          'deleted_at',
+          now,
+          ts,
+          engine.device,
+        );
         for (final row in await db.entities('task')) {
-          if (row['series_id']?.toString() == task.id && row['deleted_at'] == null) {
-            await db.putField('task', row['id'] as String, 'deleted_at', now, ts, engine.device);
+          if (row['series_id']?.toString() == task.id &&
+              row['deleted_at'] == null) {
+            await db.putField(
+              'task',
+              row['id'] as String,
+              'deleted_at',
+              now,
+              ts,
+              engine.device,
+            );
           }
         }
     }
@@ -593,8 +800,12 @@ class Repo {
 
   /// The task id plus every descendant, used by move, complete, trash, restore
   /// and purge. One implementation keeps those five paths consistent.
-  Set<String> _descendantsOf(String taskId, List<Map<String, Object?>> rows,
-      {String? deletedAt, bool requireDeleted = false}) {
+  Set<String> _descendantsOf(
+    String taskId,
+    List<Map<String, Object?>> rows, {
+    String? deletedAt,
+    bool requireDeleted = false,
+  }) {
     final byId = {for (final row in rows) row['id'] as String: row};
     final children = <String, List<String>>{};
     for (final row in rows) {
@@ -607,7 +818,9 @@ class Repo {
     final queue = [taskId];
     while (queue.isNotEmpty) {
       for (final child in children[queue.removeLast()] ?? const <String>[]) {
-        if (deletedAt != null && byId[child]?['deleted_at']?.toString() != deletedAt) continue;
+        if (deletedAt != null &&
+            byId[child]?['deleted_at']?.toString() != deletedAt)
+          continue;
         if (requireDeleted && byId[child]?['deleted_at'] == null) continue;
         if (ids.add(child)) queue.add(child);
       }
@@ -651,11 +864,14 @@ class Repo {
     final subtree = _descendantsOf(task.id, rows, deletedAt: stamp);
 
     final projectId = self['project_id']?.toString();
-    final project = projectId == null ? null : await db.entity('project', projectId);
+    final project = projectId == null
+        ? null
+        : await db.entity('project', projectId);
     final projectGone = project != null && project['deleted_at'] != null;
     final parentId = self['parent_id']?.toString();
     final parent = parentId == null ? null : byId[parentId];
-    final parentGone = parentId != null &&
+    final parentGone =
+        parentId != null &&
         !subtree.contains(parentId) &&
         (parent == null || parent['deleted_at'] != null);
 
@@ -686,8 +902,10 @@ class Repo {
   /// server removes with it. The server is the one that can purge; offline this
   /// throws and the row stays in the Trash.
   Future<void> purgeTask(Task task) async {
-    await engine.client.delete('/api/v1/tasks/${Uri.encodeComponent(task.id)}/purge',
-        timeout: const Duration(seconds: 90));
+    await engine.client.delete(
+      '/api/v1/tasks/${Uri.encodeComponent(task.id)}/purge',
+      timeout: const Duration(seconds: 90),
+    );
     final rows = await db.entities('task', includeDeleted: true);
     final ids = _descendantsOf(task.id, rows, requireDeleted: true);
     for (final id in ids) {
@@ -698,15 +916,20 @@ class Repo {
   /// Purging a project removes the project and every task referencing it, as
   /// the server does.
   Future<void> purgeProject(Project project) async {
-    await engine.client.delete('/api/v1/projects/${Uri.encodeComponent(project.id)}/purge',
-        timeout: const Duration(seconds: 90));
+    await engine.client.delete(
+      '/api/v1/projects/${Uri.encodeComponent(project.id)}/purge',
+      timeout: const Duration(seconds: 90),
+    );
     await _purgeProjectLocally(project.id);
   }
 
   /// Empties the whole Trash on the server, then removes the same rows here so
   /// the view does not wait for the next exchange.
   Future<void> emptyTrash() async {
-    await engine.client.post('/api/v1/trash/purge', timeout: const Duration(minutes: 2));
+    await engine.client.post(
+      '/api/v1/trash/purge',
+      timeout: const Duration(minutes: 2),
+    );
     for (final project in await trashedProjects()) {
       await _purgeProjectLocally(project.id);
     }
@@ -726,7 +949,8 @@ class Repo {
     };
     for (final entity in entities) {
       for (final row in await db.entities(entity, includeDeleted: true)) {
-        if (row['deleted_at'] != null) await db.purgeEntity(entity, row['id'] as String);
+        if (row['deleted_at'] != null)
+          await db.purgeEntity(entity, row['id'] as String);
       }
     }
   }
@@ -751,7 +975,10 @@ class Repo {
   /// index row so they can be listed without scanning every task.
   Future<void> setSnooze(String taskId, String day, DateTime? until) async {
     final key = '$taskId|$day';
-    await db.setMeta('snooze:$key', until == null ? '' : '${until.millisecondsSinceEpoch}');
+    await db.setMeta(
+      'snooze:$key',
+      until == null ? '' : '${until.millisecondsSinceEpoch}',
+    );
     final index = await _snoozeIndex();
     if (until == null) {
       index.remove(key);
@@ -762,7 +989,10 @@ class Repo {
   }
 
   Future<Set<String>> _snoozeIndex() async =>
-      ((await db.meta('snooze_index')) ?? '').split('\n').where((k) => k.isNotEmpty).toSet();
+      ((await db.meta('snooze_index')) ?? '')
+          .split('\n')
+          .where((k) => k.isNotEmpty)
+          .toSet();
 
   /// The snoozes still in the future, keyed `taskId|day`.
   Future<Map<String, DateTime>> snoozes() async {
@@ -771,10 +1001,12 @@ class Repo {
     final index = await _snoozeIndex();
     for (final key in index) {
       final at = int.tryParse(await db.meta('snooze:$key') ?? '');
-      if (at != null && at > now) out[key] = DateTime.fromMillisecondsSinceEpoch(at);
+      if (at != null && at > now)
+        out[key] = DateTime.fromMillisecondsSinceEpoch(at);
     }
     // Forget the ones that have passed so the index does not grow for ever.
-    if (out.length != index.length) await db.setMeta('snooze_index', out.keys.join('\n'));
+    if (out.length != index.length)
+      await db.setMeta('snooze_index', out.keys.join('\n'));
     return out;
   }
 
@@ -793,26 +1025,43 @@ class Repo {
     return out;
   }
 
-  Future<int?> taskReminderOffset(String taskId) async => (await reminderOffsets())[taskId];
+  Future<int?> taskReminderOffset(String taskId) async =>
+      (await reminderOffsets())[taskId];
 
   /// Creates, updates or clears the reminder the repeat sheet owns for [task].
   /// [minutes] is minutes before the due time; the wire value is negative.
   Future<void> setTaskReminderOffset(Task task, int? minutes) async {
     final rows = (await db.entities('reminder'))
-        .where((row) =>
-            row['deleted_at'] == null &&
-            row['task_id'] == task.id &&
-            row['kind'] == 'relative')
+        .where(
+          (row) =>
+              row['deleted_at'] == null &&
+              row['task_id'] == task.id &&
+              row['kind'] == 'relative',
+        )
         .toList();
     final ts = await clock.next();
     final now = DateTime.now().millisecondsSinceEpoch;
     if (minutes == null) {
       if (rows.isEmpty) return;
-      await db.putField('reminder', rows.first['id'] as String, 'deleted_at', now, ts, engine.device);
+      await db.putField(
+        'reminder',
+        rows.first['id'] as String,
+        'deleted_at',
+        now,
+        ts,
+        engine.device,
+      );
       return;
     }
     if (rows.isNotEmpty) {
-      await db.putField('reminder', rows.first['id'] as String, 'offset_minutes', -minutes, ts, engine.device);
+      await db.putField(
+        'reminder',
+        rows.first['id'] as String,
+        'offset_minutes',
+        -minutes,
+        ts,
+        engine.device,
+      );
       return;
     }
     await createEntity('reminder', newId(), {
@@ -824,7 +1073,10 @@ class Repo {
   }
 
   /// Renames a project or changes its colour or icon, one field at a time.
-  Future<void> updateProject(String projectId, Map<String, Object?> fields) async {
+  Future<void> updateProject(
+    String projectId,
+    Map<String, Object?> fields,
+  ) async {
     final ts = await clock.next();
     await db.putFields('project', projectId, fields, ts, engine.device);
   }
@@ -834,10 +1086,21 @@ class Repo {
   Future<void> trashProject(String projectId) async {
     final ts = await clock.next();
     await db.putField(
-        'project', projectId, 'deleted_at', DateTime.now().millisecondsSinceEpoch, ts, engine.device);
+      'project',
+      projectId,
+      'deleted_at',
+      DateTime.now().millisecondsSinceEpoch,
+      ts,
+      engine.device,
+    );
   }
 
-  Future<Project> createProject(String name, {String? color, String? icon, String? workspaceId}) async {
+  Future<Project> createProject(
+    String name, {
+    String? color,
+    String? icon,
+    String? workspaceId,
+  }) async {
     final id = newId();
     final ts = await clock.next();
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -847,7 +1110,8 @@ class Repo {
       'position': now.toDouble(),
       if (color != null && color.isNotEmpty) 'color': color,
       if (icon != null && icon.isNotEmpty) 'icon': icon,
-      if (workspaceId != null && workspaceId.isNotEmpty) 'workspace_id': workspaceId,
+      if (workspaceId != null && workspaceId.isNotEmpty)
+        'workspace_id': workspaceId,
     };
     await db.putFields('project', id, fields, ts, engine.device);
     return Project(id, {'id': id, ...fields});

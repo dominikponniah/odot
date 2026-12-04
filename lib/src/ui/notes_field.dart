@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:markdown/markdown.dart' as md;
+import 'package:material_ui/material_ui.dart';
 
 /// Markdown notes with tappable checklists.
 ///
@@ -51,7 +51,10 @@ class _NotesFieldState extends State<NotesField> {
 
   Future<void> _toggleChecklist(int index) async {
     final text = widget.controller.text;
-    final pattern = RegExp(r'^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\])', multiLine: true);
+    final pattern = RegExp(
+      r'^(\s*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\])',
+      multiLine: true,
+    );
     var seen = 0;
     final changed = text.replaceAllMapped(pattern, (match) {
       if (seen++ != index) return match[0]!;
@@ -75,7 +78,9 @@ class _NotesFieldState extends State<NotesField> {
     final replacement = '$before$selected$after';
     widget.controller.value = TextEditingValue(
       text: value.text.replaceRange(start, end, replacement),
-      selection: TextSelection.collapsed(offset: start + before.length + selected.length),
+      selection: TextSelection.collapsed(
+        offset: start + before.length + selected.length,
+      ),
     );
     _onTextChanged();
   }
@@ -118,7 +123,10 @@ class _NotesFieldState extends State<NotesField> {
                 ),
                 const Spacer(),
                 if (_editing)
-                  TextButton(onPressed: _showPreview, child: const Text('Preview'))
+                  TextButton(
+                    onPressed: _showPreview,
+                    child: const Text('Preview'),
+                  )
                 else
                   IconButton(
                     tooltip: 'Edit notes',
@@ -156,12 +164,18 @@ class _NotesFieldState extends State<NotesField> {
                 child: text.trim().isEmpty
                     ? Row(
                         children: [
-                          Icon(Icons.notes_rounded, size: 20, color: scheme.onSurfaceVariant),
+                          Icon(
+                            Icons.notes_rounded,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Add notes — Markdown and checklists supported',
-                              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ],
@@ -193,16 +207,22 @@ class MarkdownListFormatter extends TextInputFormatter {
   static final _bullet = RegExp(r'^(\s*)([-*+])\s+(.*)$');
 
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
     // Only a single newline insertion is ours. Pasting text, deleting text and
     // IME composition keep their normal behaviour.
     if (newValue.composing.isValid) return newValue;
-    if (oldValue.selection.isValid == false || newValue.selection.isValid == false) return newValue;
+    if (oldValue.selection.isValid == false ||
+        newValue.selection.isValid == false)
+      return newValue;
     if (newValue.text.length != oldValue.text.length + 1) return newValue;
     final cursor = newValue.selection.baseOffset;
     if (cursor <= 0 || cursor > newValue.text.length) return newValue;
     if (newValue.text[cursor - 1] != '\n') return newValue;
-    if (newValue.text.replaceRange(cursor - 1, cursor, '') != oldValue.text) return newValue;
+    if (newValue.text.replaceRange(cursor - 1, cursor, '') != oldValue.text)
+      return newValue;
     if (oldValue.selection.baseOffset != cursor - 1) return newValue;
 
     final before = oldValue.text.substring(0, cursor - 1);
@@ -215,7 +235,8 @@ class MarkdownListFormatter extends TextInputFormatter {
     final checklist = _checklist.firstMatch(line);
     final numbered = _numbered.firstMatch(line);
     final bullet = _bullet.firstMatch(line);
-    if (checklist == null && numbered == null && bullet == null) return newValue;
+    if (checklist == null && numbered == null && bullet == null)
+      return newValue;
 
     final String prefix;
     final String next;
@@ -241,8 +262,13 @@ class MarkdownListFormatter extends TextInputFormatter {
 
     // A line that is only its marker: pressing Enter leaves the list and
     // restores the blank line that was there before the marker appeared.
-    if (line.substring(prefix.length).trim().isEmpty && offsetInLine >= prefix.length) {
-      final cleaned = oldValue.text.replaceRange(lineStart, lineStart + prefix.length, '');
+    if (line.substring(prefix.length).trim().isEmpty &&
+        offsetInLine >= prefix.length) {
+      final cleaned = oldValue.text.replaceRange(
+        lineStart,
+        lineStart + prefix.length,
+        '',
+      );
       return TextEditingValue(
         text: cleaned,
         selection: TextSelection.collapsed(offset: lineStart),
@@ -266,8 +292,16 @@ class _Toolbar extends StatelessWidget {
   Widget build(BuildContext context) {
     final buttons = <Widget>[
       _button(Icons.check_box_outlined, 'Checklist', () => onInsert('- [ ] ')),
-      _button(Icons.format_list_bulleted_rounded, 'Bullet list', () => onInsert('- ')),
-      _button(Icons.format_list_numbered_rounded, 'Numbered list', () => onInsert('1. ')),
+      _button(
+        Icons.format_list_bulleted_rounded,
+        'Bullet list',
+        () => onInsert('- '),
+      ),
+      _button(
+        Icons.format_list_numbered_rounded,
+        'Numbered list',
+        () => onInsert('1. '),
+      ),
       _button(Icons.title_rounded, 'Heading', () => onInsert('## ')),
       _button(Icons.format_bold_rounded, 'Bold', () => onInsert('**', '**')),
       _button(Icons.format_italic_rounded, 'Italic', () => onInsert('_', '_')),
@@ -285,7 +319,8 @@ class _Toolbar extends StatelessWidget {
     );
   }
 
-  Widget _button(IconData icon, String tooltip, VoidCallback onTap) => IconButton(
+  Widget _button(IconData icon, String tooltip, VoidCallback onTap) =>
+      IconButton(
         tooltip: tooltip,
         visualDensity: VisualDensity.compact,
         icon: Icon(icon, size: 20),
@@ -301,14 +336,12 @@ class _MarkdownView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored).parse(data);
+    final document = md.Document(extensionSet: md.ExtensionSet.gitHubFlavored)
+        .parse(data);
     final render = _Renderer(context, onToggleChecklist);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final node in document)
-          ?render.block(node),
-      ],
+      children: [for (final node in document) ?render.block(node)],
     );
   }
 }
@@ -325,7 +358,9 @@ class _Renderer {
   Widget? block(md.Node node) {
     if (node is md.Text) {
       final text = node.text.trim();
-      return text.isEmpty ? null : Text(text, style: theme.textTheme.bodyMedium);
+      return text.isEmpty
+          ? null
+          : Text(text, style: theme.textTheme.bodyMedium);
     }
     if (node is! md.Element) return null;
     switch (node.tag) {
@@ -335,7 +370,10 @@ class _Renderer {
             ? const SizedBox.shrink()
             : Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Text.rich(TextSpan(children: spans), style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
+                child: Text.rich(
+                  TextSpan(children: spans),
+                  style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+                ),
               );
       case 'h1':
       case 'h2':
@@ -361,13 +399,14 @@ class _Renderer {
           margin: const EdgeInsets.symmetric(vertical: 6),
           padding: const EdgeInsets.only(left: 12),
           decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: theme.colorScheme.primary, width: 3)),
+            border: Border(
+              left: BorderSide(color: theme.colorScheme.primary, width: 3),
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final child in node.children ?? const [])
-                ?block(child),
+              for (final child in node.children ?? const []) ?block(child),
             ],
           ),
         );
@@ -383,7 +422,12 @@ class _Renderer {
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: Text(code, style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+            child: Text(
+              code,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontFamily: 'monospace',
+              ),
+            ),
           ),
         );
       case 'hr':
@@ -406,12 +450,14 @@ class _Renderer {
     final rows = <Widget>[];
     for (final child in node.children ?? const []) {
       if (child is! md.Element || child.tag != 'li') continue;
-      final inputs = (child.children ?? const []).whereType<md.Element>().where((e) => e.tag == 'input').toList();
-      final rest = (child.children ?? const []).where((e) => e is! md.Element || e.tag != 'input').toList();
-      final content = <Widget>[
-        for (final item in rest)
-          ?block(item),
-      ];
+      final inputs = (child.children ?? const [])
+          .whereType<md.Element>()
+          .where((e) => e.tag == 'input')
+          .toList();
+      final rest = (child.children ?? const [])
+          .where((e) => e is! md.Element || e.tag != 'input')
+          .toList();
+      final content = <Widget>[for (final item in rest) ?block(item)];
       final marker = ordered ? '${number++}.' : '•';
       rows.add(
         Padding(
@@ -424,7 +470,12 @@ class _Renderer {
               else
                 SizedBox(
                   width: 22,
-                  child: Text(marker, style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+                  child: Text(
+                    marker,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               Expanded(
                 child: Padding(
@@ -442,17 +493,17 @@ class _Renderer {
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: rows),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: rows,
+      ),
     );
   }
 
   Widget _listItem(md.Element node) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final child in node.children ?? const [])
-            ?block(child),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [for (final child in node.children ?? const []) ?block(child)],
+  );
 
   Widget _checkbox(md.Element node) {
     final checked = node.attributes['checked'] == 'true';
@@ -467,9 +518,13 @@ class _Renderer {
         child: Padding(
           padding: const EdgeInsets.only(right: 4, top: 2),
           child: Icon(
-            checked ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+            checked
+                ? Icons.check_box_rounded
+                : Icons.check_box_outline_blank_rounded,
             size: 20,
-            color: checked ? theme.colorScheme.primary : theme.colorScheme.outline,
+            color: checked
+                ? theme.colorScheme.primary
+                : theme.colorScheme.outline,
           ),
         ),
       ),
@@ -479,7 +534,8 @@ class _Renderer {
   Widget _table(md.Element node) {
     final rows = <TableRow>[];
     for (final section in (node.children ?? const []).whereType<md.Element>()) {
-      for (final row in (section.children ?? const []).whereType<md.Element>()) {
+      for (final row
+          in (section.children ?? const []).whereType<md.Element>()) {
         if (row.tag != 'tr') continue;
         final cells = <Widget>[];
         for (final cell in (row.children ?? const []).whereType<md.Element>()) {
@@ -517,24 +573,47 @@ class _Renderer {
       } else if (node is md.Element) {
         switch (node.tag) {
           case 'strong':
-            spans.addAll(inline(node.children ?? const [], style: (style ?? const TextStyle()).merge(const TextStyle(fontWeight: FontWeight.w700))));
+            spans.addAll(
+              inline(
+                node.children ?? const [],
+                style: (style ?? const TextStyle()).merge(
+                  const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+            );
           case 'em':
-            spans.addAll(inline(node.children ?? const [], style: (style ?? const TextStyle()).merge(const TextStyle(fontStyle: FontStyle.italic))));
+            spans.addAll(
+              inline(
+                node.children ?? const [],
+                style: (style ?? const TextStyle()).merge(
+                  const TextStyle(fontStyle: FontStyle.italic),
+                ),
+              ),
+            );
           case 'code':
-            spans.add(TextSpan(
-              text: node.textContent,
-              style: (style ?? const TextStyle()).merge(TextStyle(
-                fontFamily: 'monospace',
-                backgroundColor: theme.colorScheme.surfaceContainerHighest,
-              )),
-            ));
+            spans.add(
+              TextSpan(
+                text: node.textContent,
+                style: (style ?? const TextStyle()).merge(
+                  TextStyle(
+                    fontFamily: 'monospace',
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                ),
+              ),
+            );
           case 'a':
-            spans.addAll(inline(node.children ?? const [],
-              style: (style ?? const TextStyle()).merge(TextStyle(
-                color: theme.colorScheme.primary,
-                decoration: TextDecoration.underline,
-              )),
-            ));
+            spans.addAll(
+              inline(
+                node.children ?? const [],
+                style: (style ?? const TextStyle()).merge(
+                  TextStyle(
+                    color: theme.colorScheme.primary,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
+              ),
+            );
           case 'br':
             spans.add(const TextSpan(text: '\n'));
           case 'softbreak':

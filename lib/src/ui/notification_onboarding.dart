@@ -28,10 +28,12 @@ class _NotificationOnboarding extends StatefulWidget {
   const _NotificationOnboarding();
 
   @override
-  State<_NotificationOnboarding> createState() => _NotificationOnboardingState();
+  State<_NotificationOnboarding> createState() =>
+      _NotificationOnboardingState();
 }
 
-class _NotificationOnboardingState extends State<_NotificationOnboarding> with WidgetsBindingObserver {
+class _NotificationOnboardingState extends State<_NotificationOnboarding>
+    with WidgetsBindingObserver {
   bool? _allowed;
   bool? _exact;
   bool? _battery;
@@ -85,19 +87,27 @@ class _NotificationOnboardingState extends State<_NotificationOnboarding> with W
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(Icons.notifications_active_outlined, size: 38, color: scheme.primary),
+              Icon(
+                Icons.notifications_active_outlined,
+                size: 38,
+                color: scheme.primary,
+              ),
               const SizedBox(height: 12),
               Text(
                 'Keep reminders on time',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
                 'Android can delay or silence Odot reminders when the app is battery-optimised or exact alarms are '
                 'blocked. These are system settings; Odot cannot change them for you.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 16),
               _StatusRow(
@@ -119,7 +129,9 @@ class _NotificationOnboardingState extends State<_NotificationOnboarding> with W
               _StatusRow(
                 icon: Icons.alarm_outlined,
                 title: 'Alarms & reminders',
-                subtitle: _exact == true ? 'Allowed' : 'Blocked; reminders may be late',
+                subtitle: _exact == true
+                    ? 'Allowed'
+                    : 'Blocked; reminders may be late',
                 good: _exact == true,
                 onTap: SystemBridge.openExactAlarmSettings,
               ),
@@ -136,7 +148,9 @@ class _NotificationOnboardingState extends State<_NotificationOnboarding> with W
               Text(
                 'You can revisit these from Settings → Notifications.',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -178,22 +192,34 @@ class _StatusRow extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: good ? scheme.primary : scheme.error),
+                Icon(
+                  icon,
+                  size: 20,
+                  color: good ? scheme.primary : scheme.error,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      Text(
+                        title,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         subtitle,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
               ],
             ),
           ),

@@ -1,19 +1,17 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/ui/notes_field.dart';
+import 'package:odot/src/ui/notes_field.dart';
 
 void main() {
   const formatter = MarkdownListFormatter();
 
   TextEditingValue value(String text, [int? offset]) => TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: offset ?? text.length),
-      );
+    text: text,
+    selection: TextSelection.collapsed(offset: offset ?? text.length),
+  );
 
-  TextEditingValue enter(TextEditingValue old) => value(
-        '${old.text}\n',
-        old.selection.baseOffset + 1,
-      );
+  TextEditingValue enter(TextEditingValue old) =>
+      value('${old.text}\n', old.selection.baseOffset + 1);
 
   test('Enter continues a bullet list', () {
     final old = value('- one');

@@ -27,10 +27,10 @@ class AppearanceController extends ChangeNotifier {
 
   String get themeChoice => _themeChoice;
   ThemeMode get themeMode => switch (_themeChoice) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
   String get darkStyle => _darkStyle;
   bool get amoled => _darkStyle == 'amoled';
   String get density => _density;
@@ -51,7 +51,9 @@ class AppearanceController extends ChangeNotifier {
       _darkStyle = prefs.getString(darkPref) ?? 'amoled';
     }
     _density = prefs.getString(densityPref) ?? 'comfortable';
-    _textScale = (prefs.getDouble(textScalePref) ?? 1).clamp(0.8, 1.4).toDouble();
+    _textScale = (prefs.getDouble(textScalePref) ?? 1)
+        .clamp(0.8, 1.4)
+        .toDouble();
     _rowDetails = prefs.getString(rowDetailsPref) ?? 'all';
     _showWeekStats = prefs.getBool(weekStatsPref) ?? false;
     final accent = prefs.getString(accentPref) ?? '';
@@ -62,48 +64,48 @@ class AppearanceController extends ChangeNotifier {
   Future<void> setThemeChoice(String value) async {
     _themeChoice = value;
     notifyListeners();
-    await StringPref(themePref).write(value);
+    await const StringPref(themePref).write(value);
   }
 
   Future<void> setDarkStyle(String value) async {
     _darkStyle = value;
     notifyListeners();
-    await StringPref(darkPref).write(value);
+    await const StringPref(darkPref).write(value);
   }
 
   Future<void> setAccent(String? hex) async {
     _accentHex = hex;
     notifyListeners();
-    await StringPref(accentPref).write(hex ?? '');
+    await const StringPref(accentPref).write(hex ?? '');
   }
 
   Future<void> setDensity(String value) async {
     _density = value;
     notifyListeners();
-    await StringPref(densityPref).write(value);
+    await const StringPref(densityPref).write(value);
   }
 
   Future<void> setRowDetails(String value) async {
     _rowDetails = value;
     notifyListeners();
-    await StringPref(rowDetailsPref).write(value);
+    await const StringPref(rowDetailsPref).write(value);
   }
 
   Future<void> setTextScale(double value) async {
     _textScale = value.clamp(0.8, 1.4).toDouble();
     notifyListeners();
-    await DoublePref(textScalePref).write(_textScale);
+    await const DoublePref(textScalePref).write(_textScale);
   }
 
   Future<void> setShowWeekStats(bool value) async {
     _showWeekStats = value;
     notifyListeners();
-    await BoolPref(weekStatsPref).write(value);
+    await const BoolPref(weekStatsPref).write(value);
   }
 
   Future<void> setUseAllo(bool value) async {
     _useAllo = value;
     notifyListeners();
-    await StringPref(fontPref).write(value ? 'allo' : 'system');
+    await const StringPref(fontPref).write(value ? 'allo' : 'system');
   }
 }

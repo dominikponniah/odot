@@ -16,7 +16,13 @@ import 'vocab/index.dart';
 typedef AttributeKind = String;
 
 class Chip {
-  const Chip({required this.kind, required this.key, required this.spans, required this.value, this.spanKinds});
+  const Chip({
+    required this.kind,
+    required this.key,
+    required this.spans,
+    required this.value,
+    this.spanKinds,
+  });
 
   final AttributeKind kind;
 
@@ -166,9 +172,15 @@ Span _spanOf(String line, List<Token> tokens, int from, int to) {
 
 /// A dismissed span still applies while the line has exactly the same text there.
 List<Span> liveDismissals(String line, [List<Span> dismissed = const []]) =>
-    dismissed.where((d) => d.end <= line.length && line.substring(d.start, d.end) == d.text).toList();
+    dismissed
+        .where(
+          (d) =>
+              d.end <= line.length && line.substring(d.start, d.end) == d.text,
+        )
+        .toList();
 
-bool _overlaps(Span a, List<Span> list) => list.any((b) => a.start < b.end && b.start < a.end);
+bool _overlaps(Span a, List<Span> list) =>
+    list.any((b) => a.start < b.end && b.start < a.end);
 
 int _max(int a, int b) => a > b ? a : b;
 
@@ -184,12 +196,19 @@ int _max(int a, int b) => a > b ? a : b;
   Span? evening,
   ({String value, Span span})? dayPart,
 ) {
-  if (!ctx.dayParts || evening != null || dayPart != null) return (next: to, evening: evening, dayPart: dayPart);
+  if (!ctx.dayParts || evening != null || dayPart != null)
+    return (next: to, evening: evening, dayPart: dayPart);
   final pw = partWordAt(tokens, to, dctx);
   final span = pw != null ? _spanOf(line, tokens, to, to + pw.n) : null;
-  if (pw == null || span == null || _overlaps(span, dismissed)) return (next: to, evening: evening, dayPart: dayPart);
-  if (pw.part == 'evening') return (next: to + pw.n, evening: span, dayPart: dayPart);
-  return (next: to + pw.n, evening: evening, dayPart: (value: pw.part, span: span));
+  if (pw == null || span == null || _overlaps(span, dismissed))
+    return (next: to, evening: evening, dayPart: dayPart);
+  if (pw.part == 'evening')
+    return (next: to + pw.n, evening: span, dayPart: dayPart);
+  return (
+    next: to + pw.n,
+    evening: evening,
+    dayPart: (value: pw.part, span: span),
+  );
 }
 
 /// A time sector phrase read on a line: the sector it means on the line's day, its
@@ -203,17 +222,30 @@ class _SectorHit {
 }
 
 /// A time sector phrase at token `i` that no dismissal covers (time-sectors D8).
-_SectorHit? _sectorAt(String line, List<Token> tokens, int i, ParseContext ctx, DateContext dctx, List<Span> dismissed) {
+_SectorHit? _sectorAt(
+  String line,
+  List<Token> tokens,
+  int i,
+  ParseContext ctx,
+  DateContext dctx,
+  List<Span> dismissed,
+) {
   final sp = sectorPhraseAt(tokens, i, dctx);
   final span = sp != null ? _spanOf(line, tokens, i, i + sp.n) : null;
   if (sp == null || span == null || _overlaps(span, dismissed)) return null;
-  return _SectorHit(resolvePhrase(sp.word, ctx.today, ctx.weekStart)!, span, sp.n);
+  return _SectorHit(
+    resolvePhrase(sp.word, ctx.today, ctx.weekStart)!,
+    span,
+    sp.n,
+  );
 }
 
 /// JS Array.prototype.sort is stable and List.sort is not: chips keep insertion
 /// order on equal starts (a due and an evening chip can share a start).
 List<Chip> _sortedByStart(List<Chip> chips) {
-  final indexed = [for (var i = 0; i < chips.length; i++) (index: i, chip: chips[i])];
+  final indexed = [
+    for (var i = 0; i < chips.length; i++) (index: i, chip: chips[i]),
+  ];
   indexed.sort((a, b) {
     final byStart = a.chip.spans[0].start - b.chip.spans[0].start;
     return byStart != 0 ? byStart : a.index - b.index;
@@ -279,7 +311,9 @@ ParseResult parse(String line, ParseContext ctx) {
         // A #token that names no project stays in the title; the preview says why.
         final miss = projectMiss(tok.text, ctx.projects);
         if (miss != null) {
-          unmatched.add(Unmatched(span: one, reason: miss.reason, count: miss.count));
+          unmatched.add(
+            Unmatched(span: one, reason: miss.reason, count: miss.count),
+          );
         }
       }
       final label = matchLabel(tok.text);
@@ -338,7 +372,8 @@ ParseResult parse(String line, ParseContext ctx) {
       final span = n != 0 ? _spanOf(line, tokens, i, i + n) : null;
       if (span != null && !_overlaps(span, dismissed)) {
         evening = span;
-        if (date == null || date.bare) date = (value: ctx.today, span: span, bare: false);
+        if (date == null || date.bare)
+          date = (value: ctx.today, span: span, bare: false);
         i += n;
         continue;
       }
@@ -347,12 +382,16 @@ ParseResult parse(String line, ParseContext ctx) {
     // "this morning" / "this afternoon" (day-parts D5): like "tonight", only with day parts on.
     if (ctx.dayParts && evening == null && dayPart == null) {
       var matched = false;
-      for (final entry in [('morningWords', 'morning'), ('afternoonWords', 'afternoon')]) {
+      for (final entry in [
+        ('morningWords', 'morning'),
+        ('afternoonWords', 'afternoon'),
+      ]) {
         final n = wordsAt(tokens, i, dctx, entry.$1);
         final span = n != 0 ? _spanOf(line, tokens, i, i + n) : null;
         if (span != null && !_overlaps(span, dismissed)) {
           dayPart = (value: entry.$2, span: span);
-          if (date == null || date.bare) date = (value: ctx.today, span: span, bare: false);
+          if (date == null || date.bare)
+            date = (value: ctx.today, span: span, bare: false);
           i += n;
           matched = true;
           break;
@@ -367,13 +406,16 @@ ParseResult parse(String line, ParseContext ctx) {
     var dm = date != null && !date.bare ? null : matchDateAt(tokens, i, dctx);
     // After a bare month only a complete date phrase counts; another bare month stays text.
     if (date != null && dm != null && dm.bare) dm = null;
-    var tm = time != null ? null : (matchTimeAt(tokens, i, dctx) ?? matchByTimeAt(tokens, i, dctx));
+    var tm = time != null
+        ? null
+        : (matchTimeAt(tokens, i, dctx) ?? matchByTimeAt(tokens, i, dctx));
     var rm = matchRecurrenceAt(tokens, i, dctx);
     // After the first rule only a literal match still counts (it keeps "cada 2 lunes" whole).
     if (recurrence != null && rm != null && !rm.literal) rm = null;
     if (rm == null) {
       final n = ordinalOutOfRangeAt(tokens, i, dctx);
-      if (n != 0) rm = RecurrenceMatch(rule: '', from: i, to: i + n, literal: true);
+      if (n != 0)
+        rm = RecurrenceMatch(rule: '', from: i, to: i + n, literal: true);
     }
     var mm = matchReminderAt(tokens, i, dctx);
     final dSpan = dm != null ? _spanOf(line, tokens, dm.from, dm.to) : null;
@@ -388,7 +430,8 @@ ParseResult parse(String line, ParseContext ctx) {
     if (phraseEnd > _max(dm?.to ?? 0, tm?.to ?? 0)) {
       if (rm != null && rSpan != null && rm.to == phraseEnd) {
         // A literal match is skipped as a unit and stays in the title.
-        if (!rm.literal) recurrence = (value: rm.rule, span: rSpan, start: rm.start);
+        if (!rm.literal)
+          recurrence = (value: rm.rule, span: rSpan, start: rm.start);
         i = rm.to;
       } else if (mm != null && mSpan != null) {
         reminders.add((value: mm.reminder, span: mSpan));
@@ -396,7 +439,16 @@ ParseResult parse(String line, ParseContext ctx) {
       }
     } else if (dm != null && dSpan != null && (tm == null || dm.to >= tm.to)) {
       date = (value: dm.date, span: dSpan, bare: dm.bare);
-      final part = _partAfter(line, tokens, dm.to, ctx, dctx, dismissed, evening, dayPart);
+      final part = _partAfter(
+        line,
+        tokens,
+        dm.to,
+        ctx,
+        dctx,
+        dismissed,
+        evening,
+        dayPart,
+      );
       evening = part.evening;
       dayPart = part.dayPart;
       i = part.next;
@@ -404,7 +456,9 @@ ParseResult parse(String line, ParseContext ctx) {
       time = (value: tm.time, date: tm.date, span: tSpan);
       i = tm.to;
     } else {
-      final sm = ctx.sectors && sector == null ? _sectorAt(line, tokens, i, ctx, dctx, dismissed) : null;
+      final sm = ctx.sectors && sector == null
+          ? _sectorAt(line, tokens, i, ctx, dctx, dismissed)
+          : null;
       if (sm != null) {
         sector = sm;
         i += sm.n;
@@ -422,23 +476,49 @@ ParseResult parse(String line, ParseContext ctx) {
     }
   }
   // A sector phrase, like a someday phrase, counts only if the line ends up without a date.
-  final sectored = sector != null && date == null && time == null && recurrence == null;
-  final parked = someday != null && !sectored && date == null && time == null && deadline == null && recurrence == null;
+  final sectored =
+      sector != null && date == null && time == null && recurrence == null;
+  final parked =
+      someday != null &&
+      !sectored &&
+      date == null &&
+      time == null &&
+      deadline == null &&
+      recurrence == null;
 
   Due? due;
   if (date != null || time != null || recurrence != null) {
-    final dueDate = date?.value ??
-        (recurrence != null ? firstOccurrence(recurrence.value, recurrence.start ?? ctx.today) : (time?.date ?? ctx.today));
+    final dueDate =
+        date?.value ??
+        (recurrence != null
+            ? firstOccurrence(recurrence.value, recurrence.start ?? ctx.today)
+            : (time?.date ?? ctx.today));
     due = Due(dueDate, time?.value);
     if (recurrence != null) {
       // The rule is stored in the form a 1.0 client reads when one means the same thing.
-      recurrence = (value: compatibleRule(recurrence.value, dueDate), span: recurrence.span, start: recurrence.start);
+      recurrence = (
+        value: compatibleRule(recurrence.value, dueDate),
+        span: recurrence.span,
+        start: recurrence.start,
+      );
     }
   }
 
   final chips = <Chip>[];
-  void chip(AttributeKind kind, List<Span> spans, Object? value, [List<AttributeKind>? spanKinds]) =>
-      chips.add(Chip(kind: kind, key: '$kind:${spans[0].start}', spans: spans, value: value, spanKinds: spanKinds));
+  void chip(
+    AttributeKind kind,
+    List<Span> spans,
+    Object? value, [
+    List<AttributeKind>? spanKinds,
+  ]) => chips.add(
+    Chip(
+      kind: kind,
+      key: '$kind:${spans[0].start}',
+      spans: spans,
+      value: value,
+      spanKinds: spanKinds,
+    ),
+  );
 
   final dueParts = <({Span span, AttributeKind kind})>[];
   for (final part in [
@@ -449,9 +529,15 @@ ParseResult parse(String line, ParseContext ctx) {
   }
   dueParts.sort((a, b) => a.span.start - b.span.start);
   if (due != null && dueParts.isNotEmpty) {
-    chip('due', [for (final x in dueParts) x.span], due, [for (final x in dueParts) x.kind]);
+    chip(
+      'due',
+      [for (final x in dueParts) x.span],
+      due,
+      [for (final x in dueParts) x.kind],
+    );
   }
-  if (recurrence != null) chip('recurrence', [recurrence.span], recurrence.value);
+  if (recurrence != null)
+    chip('recurrence', [recurrence.span], recurrence.value);
   for (final r in reminders) {
     chip('reminder', [r.span], r.value);
   }
@@ -465,14 +551,17 @@ ParseResult parse(String line, ParseContext ctx) {
     chip('label', [l.span], l.value);
   }
   if (priority != null) chip('priority', [priority.span], priority.value);
-  if (energies.isNotEmpty) chip('energy', [for (final e in energies) e.span], energies.last.value);
+  if (energies.isNotEmpty)
+    chip('energy', [for (final e in energies) e.span], energies.last.value);
   if (estimate != null) chip('estimate', [estimate.span], estimate.value);
   // The spent chip shares the token's span: dismissing either keeps the whole token as text.
   if (estimate != null && spent != null) chip('spent', [estimate.span], spent);
   final sortedChips = _sortedByStart(chips);
 
   return ParseResult(
-    title: stripSpans(line, [for (final c in sortedChips) ...c.spans], tokenized.quoteSpans),
+    title: stripSpans(line, [
+      for (final c in sortedChips) ...c.spans,
+    ], tokenized.quoteSpans),
     due: due,
     deadline: deadline?.value,
     start: parked ? 'someday' : null,
@@ -504,7 +593,8 @@ List<Span> rebaseDismissed(String prev, String next, List<Span> dismissed) {
     p++;
   }
   var s = 0;
-  while (s < max - p && prev[prev.length - 1 - s] == next[next.length - 1 - s]) {
+  while (s < max - p &&
+      prev[prev.length - 1 - s] == next[next.length - 1 - s]) {
     s++;
   }
   final editStart = p;
@@ -519,11 +609,14 @@ List<Span> rebaseDismissed(String prev, String next, List<Span> dismissed) {
     }
   }
   // The span must still be the same whole words: "may" → "mayo" is a new word.
-  bool boundary(String? ch) => ch == null || ch == ' ' || ch == '"' || RegExp(r'\s').hasMatch(ch);
+  bool boundary(String? ch) =>
+      ch == null || ch == ' ' || ch == '"' || RegExp(r'\s').hasMatch(ch);
   return out
-      .where((d) =>
-          next.substring(d.start, d.end) == d.text &&
-          boundary(d.start - 1 >= 0 ? next[d.start - 1] : null) &&
-          boundary(d.end < next.length ? next[d.end] : null))
+      .where(
+        (d) =>
+            next.substring(d.start, d.end) == d.text &&
+            boundary(d.start - 1 >= 0 ? next[d.start - 1] : null) &&
+            boundary(d.end < next.length ? next[d.end] : null),
+      )
       .toList();
 }

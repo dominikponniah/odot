@@ -4,8 +4,11 @@
 /// The server's default can also be `""` (OpenTodo's own) or `builtin:<id>`;
 /// those keep the app's palette, because the built-in documents are not part of
 /// this response.
-({Map<String, dynamic>? light, Map<String, dynamic>? dark}) instanceThemeSeeds(Map<String, dynamic> json) {
-  final defaults = (json['default'] as Map?)?.cast<String, dynamic>() ?? const {};
+({Map<String, dynamic>? light, Map<String, dynamic>? dark}) instanceThemeSeeds(
+  Map<String, dynamic> json,
+) {
+  final defaults =
+      (json['default'] as Map?)?.cast<String, dynamic>() ?? const {};
   final themes = [
     for (final raw in (json['themes'] as List?) ?? const [])
       if (raw is Map) raw.cast<String, dynamic>(),

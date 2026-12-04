@@ -65,7 +65,11 @@ class AppLock extends ChangeNotifier {
   }
 
   Future<AppLockResult> authenticate({String reason = 'Unlock Odot'}) async {
-    if (_busy) return const AppLockResult(ok: false, error: 'Authentication is already in progress.');
+    if (_busy)
+      return const AppLockResult(
+        ok: false,
+        error: 'Authentication is already in progress.',
+      );
     if (!await canAuthenticate()) {
       return const AppLockResult(
         ok: false,
@@ -85,16 +89,19 @@ class AppLock extends ChangeNotifier {
         _locked = false;
         notifyListeners();
       }
-      return AppLockResult(ok: ok, error: ok ? null : 'Authentication was cancelled.');
+      return AppLockResult(
+        ok: ok,
+        error: ok ? null : 'Authentication was cancelled.',
+      );
     } on LocalAuthException catch (e) {
       final message = switch (e.code) {
         LocalAuthExceptionCode.biometricLockout ||
         LocalAuthExceptionCode.temporaryLockout =>
           'Too many attempts. Try again in a moment, or use your device PIN.',
         LocalAuthExceptionCode.noBiometricHardware ||
-        LocalAuthExceptionCode.noBiometricsEnrolled =>
-          'No fingerprint or face is set up on this device. Use your device PIN, or add biometrics in system settings.',
-        _ => 'Could not authenticate. Use your device PIN, pattern or passcode.',
+        LocalAuthExceptionCode.noBiometricsEnrolled => 'No fingerprint or face is set up on this device. Use your device PIN, or add biometrics in system settings.',
+        _ =>
+          'Could not authenticate. Use your device PIN, pattern or passcode.',
       };
       return AppLockResult(ok: false, error: message);
     } on Object {

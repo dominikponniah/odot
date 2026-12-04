@@ -4,8 +4,8 @@ import 'app_state.dart';
 import 'reminders/debug_log.dart';
 import 'reminders/service.dart';
 import 'system_bridge.dart';
-import 'ui/new_task_sheet.dart';
 import 'ui/app_themes.dart';
+import 'ui/new_task_sheet.dart';
 
 /// The widget's "+" popup: the same composer as the app's plus button, in a
 /// see-through window over whatever app is in front. It opens the replica without
@@ -97,7 +97,11 @@ class _QuickAddHostState extends State<_QuickAddHost> {
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
-        builder: (_) => NewTaskSheet(repo: repo, projects: projects, initialProjectId: projectId),
+        builder: (_) => NewTaskSheet(
+          repo: repo,
+          projects: projects,
+          initialProjectId: projectId,
+        ),
       );
       if (created == true) {
         await DebugLog.add('quick add: task created', source: 'popup');
@@ -112,5 +116,6 @@ class _QuickAddHostState extends State<_QuickAddHost> {
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(backgroundColor: Colors.transparent);
+  Widget build(BuildContext context) =>
+      const Scaffold(backgroundColor: Colors.transparent);
 }

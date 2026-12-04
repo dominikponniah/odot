@@ -8,11 +8,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/quickadd/attributes.dart';
-import 'package:otda/src/quickadd/parse.dart';
+import 'package:odot/src/quickadd/attributes.dart';
+import 'package:odot/src/quickadd/parse.dart';
 
 void main() {
-  final data = jsonDecode(File('test/quickadd/quickadd.vectors.json').readAsStringSync()) as Map<String, dynamic>;
+  final data = jsonDecode(
+    File('test/quickadd/quickadd.vectors.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final cases = (data['cases'] as List).cast<Map<String, dynamic>>();
 
   group('shared quick-add vectors (${cases.length} cases)', () {
@@ -33,7 +35,9 @@ void main() {
           ParseContext(
             today: ctx['today'] as String,
             now: ctx['now'] as String?,
-            languages: [for (final l in (ctx['languages'] as List).cast<String>()) l],
+            languages: [
+              for (final l in (ctx['languages'] as List).cast<String>()) l,
+            ],
             projects: projects,
             dayParts: ctx['dayParts'] == true,
             energy: ctx['energy'] == true,
@@ -60,7 +64,8 @@ void main() {
         }
         if (expected.containsKey('energy')) actual['energy'] = r.energy ?? '';
         if (expected.containsKey('sector')) actual['sector'] = r.sector ?? '';
-        if (expected.containsKey('deadline')) actual['deadline'] = r.deadline ?? '';
+        if (expected.containsKey('deadline'))
+          actual['deadline'] = r.deadline ?? '';
         expect(actual, expected, reason: c['name'] as String);
       });
     }

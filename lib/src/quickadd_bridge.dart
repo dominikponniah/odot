@@ -55,15 +55,15 @@ class ParsedLine {
 }
 
 List<ProjectRef> projectRefs(Iterable<Project> projects) => [
-      for (final project in projects)
-        ProjectRef(
-          id: project.id,
-          name: project.name,
-          archived: project.isArchived,
-          deletedAt: project.isDeleted ? 1 : null,
-          parentId: project.parentId,
-        ),
-    ];
+  for (final project in projects)
+    ProjectRef(
+      id: project.id,
+      name: project.name,
+      archived: project.isArchived,
+      deletedAt: project.isDeleted ? 1 : null,
+      parentId: project.parentId,
+    ),
+];
 
 /// Parses one line with the app's own grammar, in the device's today and now.
 ParsedLine parseLine(

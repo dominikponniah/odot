@@ -1,5 +1,24 @@
 # Work log
 
+## 2026-12-04 16:25 — Section G: tests, CI, metadata and release hygiene
+
+**Goal:** Implement audit items 54–59, then ship v1.7.6 through GitHub.
+
+**Decisions/implementation:**
+- **Tests:** full suite now **719 passed, 1 skipped**, including `audit_g_test.dart` for the priority semantics and sync chip.
+- **Lints:** enabled `unawaited_futures`, `use_build_context_synchronously` (error), `avoid_catches_without_on_clauses`, `prefer_const_constructors`, `always_declare_return_types`, `directives_ordering`, `cancel_subscriptions`, `close_sinks`; ran `dart fix` and fixed the two remaining catches.
+- **CI:** `dart format --set-exit-if-changed` gate, APK artifact upload, third-party actions pinned to commit SHAs, Dependabot for pub and Actions.
+- **Release:** SHA-256 checksums uploaded with the AAB; existing hard-fail signing check retained.
+- **Metadata:** package renamed to `odot`, real description, version `1.7.6+1`.
+- **Spec:** moved the 1.3 MB generated `spec/` materials to the `docs` branch; main documents how to check them out.
+- **Tests for regressions:** audit A tests cover reseed, poison ops, far-future clock, idempotency and coalescing.
+
+**Validation:** `dart analyze lib test` clean; `dart format` clean; full suite **719 passed, 1 skipped**.
+
+**Release:** Section G commit/tag `v1.7.6`; pending GitHub build.
+
+---
+
 ## 2026-12-04 16:05 — Section F: code structure and naming
 
 **Goal:** Implement audit items 46–53, then ship v1.7.5 through GitHub.

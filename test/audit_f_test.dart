@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/api_exception.dart';
+import 'package:odot/src/appearance_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/api_exception.dart';
-import 'package:otda/src/appearance_controller.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

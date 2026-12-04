@@ -58,26 +58,21 @@ class Rule {
   int count;
 
   Rule copy() => Rule(
-        kind: kind,
-        interval: interval,
-        unit: unit,
-        afterCompletion: afterCompletion,
-        days: days,
-        monthDay: monthDay,
-        ordinal: ordinal,
-        weekday: weekday,
-        month: month,
-      );
+    kind: kind,
+    interval: interval,
+    unit: unit,
+    afterCompletion: afterCompletion,
+    days: days,
+    monthDay: monthDay,
+    ordinal: ordinal,
+    weekday: weekday,
+    month: month,
+  );
 }
 
 class RuleParse {
-  const RuleParse.ok(this.rule, this.canonical)
-      : ok = true,
-        error = null;
-  const RuleParse.fail(this.error)
-      : ok = false,
-        rule = null,
-        canonical = null;
+  const RuleParse.ok(this.rule, this.canonical) : ok = true, error = null;
+  const RuleParse.fail(this.error) : ok = false, rule = null, canonical = null;
 
   final bool ok;
   final Rule? rule;
@@ -90,25 +85,61 @@ class RuleParse {
   final String? error;
 }
 
-const List<String> _weekdayNames = ['', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+const List<String> _weekdayNames = [
+  '',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+];
 const Map<String, int> _weekdayAliases = {
-  'monday': 1, 'mon': 1,
-  'tuesday': 2, 'tue': 2,
-  'wednesday': 3, 'wed': 3,
-  'thursday': 4, 'thu': 4,
-  'friday': 5, 'fri': 5,
-  'saturday': 6, 'sat': 6,
-  'sunday': 7, 'sun': 7,
+  'monday': 1,
+  'mon': 1,
+  'tuesday': 2,
+  'tue': 2,
+  'wednesday': 3,
+  'wed': 3,
+  'thursday': 4,
+  'thu': 4,
+  'friday': 5,
+  'fri': 5,
+  'saturday': 6,
+  'sat': 6,
+  'sunday': 7,
+  'sun': 7,
 };
-const Map<String, int> _wordOrdinals = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4, 'last': -1};
+const Map<String, int> _wordOrdinals = {
+  'first': 1,
+  'second': 2,
+  'third': 3,
+  'fourth': 4,
+  'last': -1,
+};
 const List<String> _monthNames = [
-  '', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december',
+  '',
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
 ];
 const List<String> _units = ['day', 'week', 'month', 'year'];
 
 String ordinalSuffix(int n) {
   if (n % 100 >= 11 && n % 100 <= 13) return 'th';
-  return n % 10 == 1 ? 'st' : (n % 10 == 2 ? 'nd' : (n % 10 == 3 ? 'rd' : 'th'));
+  return n % 10 == 1
+      ? 'st'
+      : (n % 10 == 2 ? 'nd' : (n % 10 == 3 ? 'rd' : 'th'));
 }
 
 int? _numericOrdinal(String tok) {
@@ -147,9 +178,16 @@ String? canonicalRule(String input) {
 }
 
 Rule _parseOrThrow(String input) {
-  if (input.length > maxRuleLength) throw const _RuleError('longer than 200 characters');
-  final toks = input.toLowerCase().replaceAll(',', ' , ').split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
-  if (toks.isEmpty || toks[0] != 'every') throw const _RuleError('must start with "every"');
+  if (input.length > maxRuleLength)
+    throw const _RuleError('longer than 200 characters');
+  final toks = input
+      .toLowerCase()
+      .replaceAll(',', ' , ')
+      .split(RegExp(r'\s+'))
+      .where((t) => t.isNotEmpty)
+      .toList();
+  if (toks.isEmpty || toks[0] != 'every')
+    throw const _RuleError('must start with "every"');
   var i = 1;
   String? peek([int k = 0]) => i + k < toks.length ? toks[i + k] : null;
 
@@ -158,14 +196,16 @@ Rule _parseOrThrow(String input) {
     var days = 0;
     while (true) {
       final item = peek();
-      if (item == null || !_weekdayAliases.containsKey(item)) throw _RuleError('expected a weekday, got "$item"');
+      if (item == null || !_weekdayAliases.containsKey(item))
+        throw _RuleError('expected a weekday, got "$item"');
       days |= 1 << _weekdayAliases[item]!;
       i++;
       var j = i;
       if ((j < toks.length ? toks[j] : null) == ',') j++;
       if ((j < toks.length ? toks[j] : null) == 'and') j++;
       if (j == i) return days;
-      if (j >= toks.length) throw const _RuleError('expected a weekday after the list separator');
+      if (j >= toks.length)
+        throw const _RuleError('expected a weekday after the list separator');
       i = j;
     }
   }
@@ -187,7 +227,10 @@ Rule _parseOrThrow(String input) {
     final n = _positiveInt(tok, _maxInterval);
     if (n == null) throw const _RuleError('interval must be from 1 to 999');
     final singular = (peek(1) ?? '').replaceFirst(RegExp(r's$'), '');
-    if (!_units.contains(singular)) throw _RuleError('expected day(s), week(s), month(s) or year(s) after $tok');
+    if (!_units.contains(singular))
+      throw _RuleError(
+        'expected day(s), week(s), month(s) or year(s) after $tok',
+      );
     rule = Rule(kind: 'interval', interval: n, unit: singular);
     i += 2;
     // every N weeks on <weekdays> (quick-add-weekday-recurrence D1).
@@ -209,18 +252,25 @@ Rule _parseOrThrow(String input) {
     final next = peek(1);
     if (next == 'weekday') {
       final ordinal = num ?? word ?? 0;
-      if (ordinal > 4) throw const _RuleError('weekday ordinal must be 1st to 4th or last');
+      if (ordinal > 4)
+        throw const _RuleError('weekday ordinal must be 1st to 4th or last');
       rule = Rule(kind: 'workday', ordinal: ordinal);
       i += 2;
     } else if (next != null && _weekdayAliases.containsKey(next)) {
       // One of the two is set (checked above).
       final ordinal = num ?? word ?? 0;
-      if (ordinal > 4) throw const _RuleError('weekday ordinal must be 1st to 4th or last');
-      rule = Rule(kind: 'nthWeekday', ordinal: ordinal, weekday: _weekdayAliases[next]!);
+      if (ordinal > 4)
+        throw const _RuleError('weekday ordinal must be 1st to 4th or last');
+      rule = Rule(
+        kind: 'nthWeekday',
+        ordinal: ordinal,
+        weekday: _weekdayAliases[next]!,
+      );
       i += 2;
       // `of <month>` (or `in <month>`) makes it yearly (yearly-weekday-of-month D1).
       final monthWord = peek(1) ?? '';
-      if ((peek() == 'of' || peek() == 'in') && _monthAliases.containsKey(monthWord)) {
+      if ((peek() == 'of' || peek() == 'in') &&
+          _monthAliases.containsKey(monthWord)) {
         rule.month = _monthAliases[monthWord]!;
         i += 2;
       }
@@ -231,19 +281,25 @@ Rule _parseOrThrow(String input) {
     }
   }
   if (peek() == 'after') {
-    if (peek(1) != 'completion') throw const _RuleError('expected "completion" after "after"');
-    if (rule.kind != 'interval') throw const _RuleError('"after completion" only applies to day, week, month and year intervals');
+    if (peek(1) != 'completion')
+      throw const _RuleError('expected "completion" after "after"');
+    if (rule.kind != 'interval')
+      throw const _RuleError(
+        '"after completion" only applies to day, week, month and year intervals',
+      );
     rule.afterCompletion = true;
     i += 2;
   }
   if (peek() == 'until') {
     final d = peek(1);
-    if (d == null || _dayNumberIso(d) == null) throw const _RuleError('until needs a date YYYY-MM-DD');
+    if (d == null || _dayNumberIso(d) == null)
+      throw const _RuleError('until needs a date YYYY-MM-DD');
     rule.until = d;
     i += 2;
   } else if (peek() == 'for') {
     final n = _positiveInt(peek(1), _maxCount);
-    if (n == null || (peek(2) != 'times' && peek(2) != 'time')) throw const _RuleError('expected "for N times" with N from 1 to 10000');
+    if (n == null || (peek(2) != 'times' && peek(2) != 'time'))
+      throw const _RuleError('expected "for N times" with N from 1 to 10000');
     rule.count = n;
     i += 3;
   }
@@ -271,15 +327,22 @@ String canonicalOf(Rule r) {
       s += 'weekday';
     case 'weekdays':
       if (r.interval > 1) s += '${r.interval} weeks on ';
-      s += _weekdayNames.asMap().entries.where((e) => e.key > 0 && r.days & (1 << e.key) != 0).map((e) => e.value).join(', ');
+      s += _weekdayNames
+          .asMap()
+          .entries
+          .where((e) => e.key > 0 && r.days & (1 << e.key) != 0)
+          .map((e) => e.value)
+          .join(', ');
     case 'monthDay':
       s += '${r.monthDay}${ordinalSuffix(r.monthDay)}';
     case 'lastDay':
       s += 'last day';
     case 'workday':
-      s += '${r.ordinal < 0 ? 'last' : '${r.ordinal}${ordinalSuffix(r.ordinal)}'} weekday';
+      s +=
+          '${r.ordinal < 0 ? 'last' : '${r.ordinal}${ordinalSuffix(r.ordinal)}'} weekday';
     case 'nthWeekday':
-      s += '${r.ordinal < 0 ? 'last' : '${r.ordinal}${ordinalSuffix(r.ordinal)}'} ${_weekdayNames[r.weekday]}';
+      s +=
+          '${r.ordinal < 0 ? 'last' : '${r.ordinal}${ordinalSuffix(r.ordinal)}'} ${_weekdayNames[r.weekday]}';
       if (r.month != 0) s += ' of ${_monthNames[r.month]}';
   }
   if (r.afterCompletion) s += ' after completion';
@@ -310,7 +373,10 @@ List<int> _civilFromDays(int z) {
   z += 719468;
   final era = _floorDiv(z, 146097);
   final doe = z - era * 146097;
-  final yoe = _floorDiv(doe - _floorDiv(doe, 1460) + _floorDiv(doe, 36524) - _floorDiv(doe, 146096), 365);
+  final yoe = _floorDiv(
+    doe - _floorDiv(doe, 1460) + _floorDiv(doe, 36524) - _floorDiv(doe, 146096),
+    365,
+  );
   final doy = doe - (365 * yoe + _floorDiv(yoe, 4) - _floorDiv(yoe, 100));
   final mp = _floorDiv(5 * doy + 2, 153);
   final d = doy - _floorDiv(153 * mp + 2, 5) + 1;
@@ -344,7 +410,10 @@ String _formatDate(int z) {
 
 int _mustDate(String s, String what) {
   final z = _dayNumberIso(s);
-  if (z == null) throw ArgumentError('recurrence: $what "$s" is not a valid YYYY-MM-DD date');
+  if (z == null)
+    throw ArgumentError(
+      'recurrence: $what "$s" is not a valid YYYY-MM-DD date',
+    );
   return z;
 }
 
@@ -429,7 +498,9 @@ int _inPhaseAfter(Rule r, int anchor, int z) {
   final a = _weekStart(anchor);
   var x = z + 1;
   while (true) {
-    final rem = ((_floorDiv(_weekStart(x) - a, 7) % r.interval) + r.interval) % r.interval;
+    final rem =
+        ((_floorDiv(_weekStart(x) - a, 7) % r.interval) + r.interval) %
+        r.interval;
     if (rem != 0) {
       x = _weekStart(x) + 7 * (r.interval - rem);
       continue;
@@ -490,14 +561,20 @@ String compatibleRule(String rule, String? due) {
   if (!p.ok) return rule;
   final r = p.rule!;
   final z = due == null ? null : _dayNumberIso(due);
-  if (r.kind != 'weekdays' || r.interval <= 1 || z == null || r.days != 1 << _isoWeekday(z)) return p.canonical!;
-  return canonicalOf(Rule(
-    kind: 'interval',
-    interval: r.interval,
-    unit: 'week',
-    until: r.until,
-    count: r.count,
-  ));
+  if (r.kind != 'weekdays' ||
+      r.interval <= 1 ||
+      z == null ||
+      r.days != 1 << _isoWeekday(z))
+    return p.canonical!;
+  return canonicalOf(
+    Rule(
+      kind: 'interval',
+      interval: r.interval,
+      unit: 'week',
+      until: r.until,
+      count: r.count,
+    ),
+  );
 }
 
 /// The next occurrence on or after [today], projected from [due]. This is the
@@ -514,13 +591,14 @@ String nextOccurrence(String rule, String? due, String today) {
   final d = due == null ? item : (_dayNumberIso(due) ?? item);
   var c = _firstAfter(r, d);
   if (c >= item) return _formatDate(c);
-  if (r.kind == 'weekdays' && r.interval > 1) return _formatDate(_inPhaseAfter(r, d, item));
+  if (r.kind == 'weekdays' && r.interval > 1)
+    return _formatDate(_inPhaseAfter(r, d, item));
   if (r.kind != 'interval') return _formatDate(_firstAfter(r, item));
   if (r.unit == 'day' || r.unit == 'week') {
     final size = r.unit == 'week' ? 7 * r.interval : r.interval;
     return _formatDate(d + size * (_floorDiv(item - d, size) + 1));
   }
-  for (var k = 2;; k++) {
+  for (var k = 2; ; k++) {
     c = _step(r, d, k);
     if (c > item) return _formatDate(c);
   }
@@ -544,6 +622,7 @@ String nextAfterCompletion(String rule, String completedOn) {
   final z = _dayNumberIso(completedOn);
   if (!parsed.ok || z == null) return completedOn;
   final r = parsed.rule!;
-  if (r.kind != 'interval') return nextOccurrence(rule, completedOn, completedOn);
+  if (r.kind != 'interval')
+    return nextOccurrence(rule, completedOn, completedOn);
   return _formatDate(_step(r, z, 1));
 }

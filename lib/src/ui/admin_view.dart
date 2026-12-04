@@ -4,9 +4,9 @@ import '../api/api_exception.dart';
 import '../app_state.dart';
 import '../auth/auth_service.dart';
 import '../data/admin_api.dart';
+import '../util/log.dart';
 import '../util/numbers.dart';
 import 'theme.dart';
-import '../util/log.dart';
 
 /// The Server tab: everyone on this instance, invitations, the audit log and
 /// backups. Owner and admins only.
@@ -23,7 +23,10 @@ class AdminView extends StatefulWidget {
 }
 
 class _AdminViewState extends State<AdminView> {
-  late final AdminApi _api = AdminApi(client: widget.state.client!, promptReauth: _confirmPassword);
+  late final AdminApi _api = AdminApi(
+    client: widget.state.client!,
+    promptReauth: _confirmPassword,
+  );
 
   List<Map<String, Object?>> _users = const [];
   List<Map<String, Object?>> _invitations = const [];
@@ -72,7 +75,9 @@ class _AdminViewState extends State<AdminView> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = e.isForbidden ? 'Your account cannot manage this server.' : e.message;
+        _error = e.isForbidden
+            ? 'Your account cannot manage this server.'
+            : e.message;
       });
     } on Object catch (e) {
       // Anything else used to escape this method, leaving the spinner up for ever,
@@ -105,8 +110,14 @@ class _AdminViewState extends State<AdminView> {
           onSubmitted: (text) => Navigator.of(context).pop(text),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(controller.text), child: const Text('Confirm')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('Confirm'),
+          ),
         ],
       ),
     );
@@ -115,7 +126,11 @@ class _AdminViewState extends State<AdminView> {
     if (value.isEmpty) return false;
     final isCode = RegExp(r'^\d{6}$').hasMatch(value);
     try {
-      await const AuthService().reauth(widget.state.client!, password: isCode ? null : value, code: isCode ? value : null);
+      await const AuthService().reauth(
+        widget.state.client!,
+        password: isCode ? null : value,
+        code: isCode ? value : null,
+      );
       return true;
     } on ApiException catch (e) {
       if (mounted) _toast(e.message);
@@ -125,7 +140,8 @@ class _AdminViewState extends State<AdminView> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _run(Future<void> Function() action, String done) async {
@@ -167,7 +183,12 @@ class _AdminViewState extends State<AdminView> {
             _row('Version', widget.state.server?.version ?? ''),
             _row('Storage', _bytes(_storage['database_bytes'])),
             _row('Free space', _bytes(_storage['free_bytes'])),
-            _row('Backups', _backups['enabled'] == true ? (_backups['destination']?.toString() ?? 'on') : 'off'),
+            _row(
+              'Backups',
+              _backups['enabled'] == true
+                  ? (_backups['destination']?.toString() ?? 'on')
+                  : 'off',
+            ),
           ]),
           _section(theme, 'People (${_users.length})', [
             for (final user in _users) _userRow(user),
@@ -176,8 +197,14 @@ class _AdminViewState extends State<AdminView> {
             for (final invitation in _invitations) _invitationRow(invitation),
             if (_invitations.isEmpty)
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Text('Nobody is waiting for an invitation.', style: theme.textTheme.bodyMedium),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                child: Text(
+                  'Nobody is waiting for an invitation.',
+                  style: theme.textTheme.bodyMedium,
+                ),
               ),
             ListTile(
               leading: const Icon(Icons.person_add_alt),
@@ -192,9 +219,11 @@ class _AdminViewState extends State<AdminView> {
             ListTile(
               leading: const Icon(Icons.cloud_upload_outlined),
               title: const Text('Run a backup now'),
-              subtitle: Text(_backups['lastRun'] == null
-                  ? 'No backup has run yet'
-                  : 'Last run ${_ago(_backups['lastRun'])}'),
+              subtitle: Text(
+                _backups['lastRun'] == null
+                    ? 'No backup has run yet'
+                    : 'Last run ${_ago(_backups['lastRun'])}',
+              ),
               onTap: () => _run(_api.runBackup, 'Backup started'),
             ),
           ]),
@@ -203,7 +232,8 @@ class _AdminViewState extends State<AdminView> {
     );
   }
 
-  Widget _section(ThemeData theme, String title, List<Widget> children) => Padding(
+  Widget _section(ThemeData theme, String title, List<Widget> children) =>
+      Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -230,7 +260,8 @@ class _AdminViewState extends State<AdminView> {
                 child: Column(
                   children: [
                     for (var i = 0; i < children.length; i++) ...[
-                      if (i > 0) const Divider(height: 1, indent: 16, endIndent: 16),
+                      if (i > 0)
+                        const Divider(height: 1, indent: 16, endIndent: 16),
                       children[i],
                     ],
                   ],
@@ -242,22 +273,30 @@ class _AdminViewState extends State<AdminView> {
       );
 
   Widget _row(String label, String value) => ListTile(
-        dense: true,
-        title: Text(label),
-        trailing: Text(value, style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            )),
-      );
+    dense: true,
+    title: Text(label),
+    trailing: Text(
+      value,
+      style: Theme.of(context).textTheme.bodyMedium
+          ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+    ),
+  );
 
   Widget _userRow(Map<String, Object?> user) {
     final id = user['id']?.toString() ?? '';
-    final name = user['name']?.toString().isNotEmpty == true ? user['name'].toString() : user['email']?.toString() ?? '';
+    final name = user['name']?.toString().isNotEmpty == true
+        ? user['name'].toString()
+        : user['email']?.toString() ?? '';
     final role = user['role']?.toString() ?? 'member';
     final active = user['status']?.toString() != 'deactivated';
     return ListTile(
-      leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name.substring(0, 1).toUpperCase())),
+      leading: CircleAvatar(
+        child: Text(name.isEmpty ? '?' : name.substring(0, 1).toUpperCase()),
+      ),
       title: Text(name),
-      subtitle: Text('${user['email'] ?? ''} · $role${active ? '' : ' · deactivated'}'),
+      subtitle: Text(
+        '${user['email'] ?? ''} · $role${active ? '' : ' · deactivated'}',
+      ),
       trailing: PopupMenuButton<String>(
         onSelected: (choice) {
           switch (choice) {
@@ -277,13 +316,19 @@ class _AdminViewState extends State<AdminView> {
         itemBuilder: (_) => [
           const PopupMenuItem(value: 'admin', child: Text('Make admin')),
           const PopupMenuItem(value: 'member', child: Text('Make member')),
-          const PopupMenuItem(value: 'owner', child: Text('Transfer ownership')),
+          const PopupMenuItem(
+            value: 'owner',
+            child: Text('Transfer ownership'),
+          ),
           const PopupMenuDivider(),
           if (active)
             const PopupMenuItem(value: 'deactivate', child: Text('Deactivate'))
           else
             const PopupMenuItem(value: 'reactivate', child: Text('Reactivate')),
-          const PopupMenuItem(value: 'reset', child: Text('Send password reset')),
+          const PopupMenuItem(
+            value: 'reset',
+            child: Text('Send password reset'),
+          ),
         ],
       ),
     );
@@ -294,14 +339,20 @@ class _AdminViewState extends State<AdminView> {
     final status = invitation['status']?.toString() ?? '';
     return ListTile(
       leading: Icon(
-        status == 'pending' ? Icons.mail_outline : Icons.mark_email_read_outlined,
-        color: status == 'pending' ? null : Theme.of(context).colorScheme.onSurfaceVariant,
+        status == 'pending'
+            ? Icons.mail_outline
+            : Icons.mark_email_read_outlined,
+        color: status == 'pending'
+            ? null
+            : Theme.of(context).colorScheme.onSurfaceVariant,
       ),
       title: Text(invitation['email']?.toString() ?? 'Open invitation'),
-      subtitle: Text([
-        status,
-        if (expires != null) 'expires ${_date(expires)}',
-      ].where((s) => s.isNotEmpty).join(' · ')),
+      subtitle: Text(
+        [
+          status,
+          if (expires != null) 'expires ${_date(expires)}',
+        ].where((s) => s.isNotEmpty).join(' · '),
+      ),
       // Only a pending invitation can be revoked; the server keeps the others as
       // a record.
       trailing: status != 'pending'
@@ -309,7 +360,10 @@ class _AdminViewState extends State<AdminView> {
           : IconButton(
               tooltip: 'Revoke',
               icon: const Icon(Icons.close),
-              onPressed: () => _run(() => _api.revokeInvitation(invitation['id'].toString()), 'Invitation revoked'),
+              onPressed: () => _run(
+                () => _api.revokeInvitation(invitation['id'].toString()),
+                'Invitation revoked',
+              ),
             ),
     );
   }
@@ -319,7 +373,9 @@ class _AdminViewState extends State<AdminView> {
     return ListTile(
       dense: true,
       leading: Icon(
-        event['outcome']?.toString() == 'failure' ? Icons.error_outline : Icons.check_circle_outline,
+        event['outcome']?.toString() == 'failure'
+            ? Icons.error_outline
+            : Icons.check_circle_outline,
         size: 18,
         color: event['outcome']?.toString() == 'failure' ? Colors.red : null,
       ),
@@ -342,8 +398,14 @@ class _AdminViewState extends State<AdminView> {
           onSubmitted: (text) => Navigator.of(context).pop(text),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(controller.text), child: const Text('Create')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(controller.text),
+            child: const Text('Create'),
+          ),
         ],
       ),
     );

@@ -1,26 +1,33 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/data/list_options.dart';
-import 'package:otda/src/data/models.dart';
+import 'package:odot/src/data/list_options.dart';
+import 'package:odot/src/data/models.dart';
 
 void main() {
-  Task task(String id, Map<String, Object?> raw) => Task(id, {'id': id, ...raw});
+  Task task(String id, Map<String, Object?> raw) =>
+      Task(id, {'id': id, ...raw});
 
-  test('an empty quick-filter preference reads as every filter in default order', () {
-    expect(quickFilterLayout(null).map((e) => e.kind), quickFilterDefaults);
-    expect(quickFilterLayout('').every((e) => e.shown), isTrue);
-  });
+  test(
+    'an empty quick-filter preference reads as every filter in default order',
+    () {
+      expect(quickFilterLayout(null).map((e) => e.kind), quickFilterDefaults);
+      expect(quickFilterLayout('').every((e) => e.shown), isTrue);
+    },
+  );
 
-  test('order, hidden entries and missing entries follow the upstream layout', () {
-    final layout = quickFilterLayout('under30,-quick');
-    expect(layout.map((e) => e.kind), [
-      QuickFilterKind.under30,
-      QuickFilterKind.quick,
-      QuickFilterKind.over60,
-      QuickFilterKind.unestimated,
-    ]);
-    expect(layout.first.shown, isTrue);
-    expect(layout[1].shown, isFalse);
-  });
+  test(
+    'order, hidden entries and missing entries follow the upstream layout',
+    () {
+      final layout = quickFilterLayout('under30,-quick');
+      expect(layout.map((e) => e.kind), [
+        QuickFilterKind.under30,
+        QuickFilterKind.quick,
+        QuickFilterKind.over60,
+        QuickFilterKind.unestimated,
+      ]);
+      expect(layout.first.shown, isTrue);
+      expect(layout[1].shown, isFalse);
+    },
+  );
 
   test('unknown ids are ignored on read but preserved on write', () {
     final layout = quickFilterLayout('quick,-future');
@@ -30,24 +37,51 @@ void main() {
   });
 
   test('duration predicates match the upstream bounds', () {
-    expect(QuickFilterKind.quick.matches(task('a', {'estimate_minutes': 15})), isTrue);
-    expect(QuickFilterKind.quick.matches(task('b', {'estimate_minutes': 16})), isFalse);
-    expect(QuickFilterKind.under30.matches(task('c', {'estimate_minutes': 29})), isTrue);
-    expect(QuickFilterKind.under30.matches(task('d', {'estimate_minutes': 30})), isFalse);
-    expect(QuickFilterKind.over60.matches(task('e', {'estimate_minutes': 61})), isTrue);
+    expect(
+      QuickFilterKind.quick.matches(task('a', {'estimate_minutes': 15})),
+      isTrue,
+    );
+    expect(
+      QuickFilterKind.quick.matches(task('b', {'estimate_minutes': 16})),
+      isFalse,
+    );
+    expect(
+      QuickFilterKind.under30.matches(task('c', {'estimate_minutes': 29})),
+      isTrue,
+    );
+    expect(
+      QuickFilterKind.under30.matches(task('d', {'estimate_minutes': 30})),
+      isFalse,
+    );
+    expect(
+      QuickFilterKind.over60.matches(task('e', {'estimate_minutes': 61})),
+      isTrue,
+    );
     expect(QuickFilterKind.unestimated.matches(task('f', {})), isTrue);
-    expect(QuickFilterKind.unestimated.matches(task('g', {'estimate_minutes': 1})), isFalse);
+    expect(
+      QuickFilterKind.unestimated.matches(task('g', {'estimate_minutes': 1})),
+      isFalse,
+    );
   });
 
-  test('deadline buckets order Earlier, Today, Tomorrow, dates and No deadline', () {
-    const today = '2026-12-02';
-    final labels = [
-      deadlineBucket(task('a', {'deadline': '2026-12-04'}), today),
-      deadlineBucket(task('b', {'deadline': '2026-12-02'}), today),
-      deadlineBucket(task('c', {'deadline': '2026-12-01'}), today),
-      deadlineBucket(task('d', {'deadline': '2026-12-03'}), today),
-      deadlineBucket(task('e', {}), today),
-    ]..sort((a, b) => compareDeadlineBuckets(a, b, today));
-    expect(labels, ['Earlier', 'Today', 'Tomorrow', '2026-12-04', 'No deadline']);
-  });
+  test(
+    'deadline buckets order Earlier, Today, Tomorrow, dates and No deadline',
+    () {
+      const today = '2026-12-02';
+      final labels = [
+        deadlineBucket(task('a', {'deadline': '2026-12-04'}), today),
+        deadlineBucket(task('b', {'deadline': '2026-12-02'}), today),
+        deadlineBucket(task('c', {'deadline': '2026-12-01'}), today),
+        deadlineBucket(task('d', {'deadline': '2026-12-03'}), today),
+        deadlineBucket(task('e', {}), today),
+      ]..sort((a, b) => compareDeadlineBuckets(a, b, today));
+      expect(labels, [
+        'Earlier',
+        'Today',
+        'Tomorrow',
+        '2026-12-04',
+        'No deadline',
+      ]);
+    },
+  );
 }

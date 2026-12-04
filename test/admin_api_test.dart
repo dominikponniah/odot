@@ -4,14 +4,23 @@ library;
 // The administration API against a real server: reads with a session, and one
 // credential route (create + revoke an invitation) which proves the step-up path.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/auth/auth_service.dart';
-import 'package:otda/src/data/admin_api.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/auth/auth_service.dart';
+import 'package:odot/src/data/admin_api.dart';
 
-const server = String.fromEnvironment('OT_SERVER', defaultValue: 'http://127.0.0.1:18080');
-const email = String.fromEnvironment('OT_EMAIL', defaultValue: 'dev@otda.local');
-const password = String.fromEnvironment('OT_PASSWORD', defaultValue: 'otda-test-passphrase-2026');
+const server = String.fromEnvironment(
+  'OT_SERVER',
+  defaultValue: 'http://127.0.0.1:18080',
+);
+const email = String.fromEnvironment(
+  'OT_EMAIL',
+  defaultValue: 'dev@otda.local',
+);
+const password = String.fromEnvironment(
+  'OT_PASSWORD',
+  defaultValue: 'otda-test-passphrase-2026',
+);
 
 void main() {
   late ApiClient client;
@@ -19,7 +28,11 @@ void main() {
 
   setUp(() async {
     client = ApiClient(baseUrl: Uri.parse(server), jar: CookieJar());
-    final outcome = await const AuthService().login(client, email: email, password: password);
+    final outcome = await const AuthService().login(
+      client,
+      email: email,
+      password: password,
+    );
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
     admin = AdminApi(
       client: client,
@@ -49,9 +62,14 @@ void main() {
   });
 
   test('creating and revoking an invitation works through the step-up path', () async {
-    final address = 'otda-check-${DateTime.now().microsecondsSinceEpoch}@example.com';
+    final address =
+        'otda-check-${DateTime.now().microsecondsSinceEpoch}@example.com';
     final created = await admin.invite(email: address);
-    expect(created['id'], isNotNull, reason: 'the server did not return the invitation');
+    expect(
+      created['id'],
+      isNotNull,
+      reason: 'the server did not return the invitation',
+    );
 
     final list = await admin.invitations();
     expect(list.map((i) => i['email']), contains(address));

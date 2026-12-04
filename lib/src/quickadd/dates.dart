@@ -34,7 +34,12 @@ class DateContext {
 
 /// A phrase match over the token range [from, to).
 class DateMatch {
-  const DateMatch({required this.date, required this.from, required this.to, this.bare = false});
+  const DateMatch({
+    required this.date,
+    required this.from,
+    required this.to,
+    this.bare = false,
+  });
 
   final String date;
   final int from;
@@ -43,11 +48,17 @@ class DateMatch {
   /// A month name alone ("September"): a later complete date phrase replaces it.
   final bool bare;
 
-  DateMatch withBare(bool value) => DateMatch(date: date, from: from, to: to, bare: value);
+  DateMatch withBare(bool value) =>
+      DateMatch(date: date, from: from, to: to, bare: value);
 }
 
 class TimeMatch {
-  const TimeMatch({required this.time, this.date, required this.from, required this.to});
+  const TimeMatch({
+    required this.time,
+    this.date,
+    required this.from,
+    required this.to,
+  });
 
   final String time;
 
@@ -81,7 +92,8 @@ String addDays(String iso, int n) {
 
 int daysInMonth(int y, int m) => DateTime(y, m + 1, 0).day;
 
-bool isValidDate(int y, int m, int d) => m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
+bool isValidDate(int y, int m, int d) =>
+    m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
 
 /// Same day N months later, clamped to the end of the target month.
 String addMonths(String iso, int n) {
@@ -123,7 +135,8 @@ String nextNextWeekday(String today, int wd, [int weekStart = 1]) {
 }
 
 /// First day of the following week (Monday unless `weekStart` says otherwise).
-String startOfNextWeek(String today, [int weekStart = 1]) => addDays(today, 7 - daysIntoWeek(today, weekStart));
+String startOfNextWeek(String today, [int weekStart = 1]) =>
+    addDays(today, 7 - daysIntoWeek(today, weekStart));
 
 /// First day of the following month.
 String startOfNextMonth(String today) {
@@ -150,21 +163,27 @@ String clock(int h, int m) => '${_pad2(h)}:${_pad2(m)}';
 final Map<String, List<List<String>>> _normalizedPhrases = {};
 
 /// Normalised word lists for a vocabulary phrase list, memoised per list key.
-List<List<String>> _phrases(List<String> list, String key) => _normalizedPhrases.putIfAbsent(
+List<List<String>> _phrases(List<String> list, String key) =>
+    _normalizedPhrases.putIfAbsent(
       key,
       () => list
-          .map((p) => normalize(p).split(' ').where((w) => w.isNotEmpty).toList())
+          .map(
+            (p) => normalize(p).split(' ').where((w) => w.isNotEmpty).toList(),
+          )
           .toList(),
     );
 
 /// A token at `i`, or null outside the list (the TS original reads `undefined`).
-Token? _tok(List<Token> tokens, int i) => i >= 0 && i < tokens.length ? tokens[i] : null;
+Token? _tok(List<Token> tokens, int i) =>
+    i >= 0 && i < tokens.length ? tokens[i] : null;
 
 bool _wordMatches(Token? token, String word) {
   if (token == null || token.quoted) return false;
   if (token.norm == word) return true;
   // "wed." matches "wed"; but "mi" never matches "mi." (two-letter German abbreviations).
-  return !word.endsWith('.') && token.norm.endsWith('.') && token.norm.substring(0, token.norm.length - 1) == word;
+  return !word.endsWith('.') &&
+      token.norm.endsWith('.') &&
+      token.norm.substring(0, token.norm.length - 1) == word;
 }
 
 /// Number of tokens at `i` consumed by the longest phrase in `list`, or 0. The
@@ -186,7 +205,12 @@ int phraseAt(List<Token> tokens, int i, List<String> list, String key) {
 }
 
 /// Longest-matching entry of a phrase → value map, with the value.
-({int n, T value})? lookupAt<T>(List<Token> tokens, int i, Map<String, T> map, String key) {
+({int n, T value})? lookupAt<T>(
+  List<Token> tokens,
+  int i,
+  Map<String, T> map,
+  String key,
+) {
   ({int n, T value})? best;
   for (final entry in map.entries) {
     final n = phraseAt(tokens, i, [entry.key], '$key:${entry.key}');
@@ -197,7 +221,8 @@ int phraseAt(List<Token> tokens, int i, List<String> list, String key) {
 
 int weekdayAt(List<Token> tokens, int i, Vocabulary v) {
   for (var wd = 0; wd < 7; wd++) {
-    if (phraseAt(tokens, i, v.weekdays[wd], '${v.code}:wd$wd') > 0) return _guardedAt(tokens, i, v) ? -1 : wd;
+    if (phraseAt(tokens, i, v.weekdays[wd], '${v.code}:wd$wd') > 0)
+      return _guardedAt(tokens, i, v) ? -1 : wd;
   }
   return -1;
 }
@@ -211,26 +236,36 @@ final RegExp _commaOrSemicolonEnd = RegExp(r'[,;]$');
 bool _guardedAt(List<Token> tokens, int i, Vocabulary v) {
   final t = _tok(tokens, i);
   if (t == null) return false;
-  if (v.guardedAbbreviations.isEmpty || phraseAt(tokens, i, v.guardedAbbreviations, '${v.code}:guard') == 0) {
+  if (v.guardedAbbreviations.isEmpty ||
+      phraseAt(tokens, i, v.guardedAbbreviations, '${v.code}:guard') == 0) {
     return false;
   }
   final lead = [...v.before, ...v.every, ...v.nextBefore, ...v.thisBefore];
-  if (i > 0 && phraseAt(tokens, i - 1, lead, '${v.code}:guardlead') == 1) return false;
+  if (i > 0 && phraseAt(tokens, i - 1, lead, '${v.code}:guardlead') == 1)
+    return false;
   // The next weekday of a list: "elke ma en wo", "op ma, wo".
-  if (i > 0 && _commaEnd.hasMatch(_tok(tokens, i - 1)!.text) && weekdayAt(tokens, i - 1, v) >= 0) return false;
+  if (i > 0 &&
+      _commaEnd.hasMatch(_tok(tokens, i - 1)!.text) &&
+      weekdayAt(tokens, i - 1, v) >= 0)
+    return false;
   if (i > 1 &&
       phraseAt(tokens, i - 1, v.andWords, '${v.code}:and') == 1 &&
       weekdayAt(tokens, i - 2, v) >= 0) {
     return false;
   }
   final next = _tok(tokens, i + 1);
-  if (next == null || next.quoted || _commaOrSemicolonEnd.hasMatch(t.text)) return true;
-  if (dayNumber(next) != 0 && monthAt(tokens, i + 2, v, true) != 0) return false;
-  if (numericDateRe.hasMatch(next.norm) || hmRe.hasMatch(next.norm)) return false;
+  if (next == null || next.quoted || _commaOrSemicolonEnd.hasMatch(t.text))
+    return true;
+  if (dayNumber(next) != 0 && monthAt(tokens, i + 2, v, true) != 0)
+    return false;
+  if (numericDateRe.hasMatch(next.norm) || hmRe.hasMatch(next.norm))
+    return false;
   final at = phraseAt(tokens, i + 1, v.atWords, '${v.code}:at');
   if (at == 0) return true;
-  final k = i + 1 + at + phraseAt(tokens, i + 1 + at, v.halfWords, '${v.code}:half');
-  return !RegExp(r'^\d{1,2}([:.]\d{2})?$').hasMatch(_tok(tokens, k)?.norm ?? '');
+  final k =
+      i + 1 + at + phraseAt(tokens, i + 1 + at, v.halfWords, '${v.code}:half');
+  return !RegExp(r'^\d{1,2}([:.]\d{2})?$')
+      .hasMatch(_tok(tokens, k)?.norm ?? '');
 }
 
 /// Month index (1–12) of a token; abbreviations only when `allowAbbr`.
@@ -238,7 +273,8 @@ int monthAt(List<Token> tokens, int i, Vocabulary v, bool allowAbbr) {
   for (var m = 0; m < 12; m++) {
     final mv = v.months[m];
     if (phraseAt(tokens, i, mv.names, '${v.code}:mn$m') > 0) return m + 1;
-    if (allowAbbr && phraseAt(tokens, i, mv.abbr, '${v.code}:ma$m') > 0) return m + 1;
+    if (allowAbbr && phraseAt(tokens, i, mv.abbr, '${v.code}:ma$m') > 0)
+      return m + 1;
   }
   return 0;
 }
@@ -263,7 +299,8 @@ int _yearAt(Token? token) {
 ({int n, int count})? countAt(List<Token> tokens, int i, Vocabulary v) {
   final t = _tok(tokens, i);
   if (t == null || t.quoted) return null;
-  if (RegExp(r'^\d{1,3}$').hasMatch(t.norm)) return (n: 1, count: int.parse(t.norm));
+  if (RegExp(r'^\d{1,3}$').hasMatch(t.norm))
+    return (n: 1, count: int.parse(t.norm));
   final one = phraseAt(tokens, i, v.oneWords, '${v.code}:one');
   return one != 0 ? (n: one, count: 1) : null;
 }
@@ -279,7 +316,9 @@ int _yearAt(Token? token) {
 /// The compact unit suffix of "in 4m", "in 2h", "in 3d", "in 2w", "in 3mt", "in 1y".
 /// A bare `m` is minutes; months are `mt`, `mth` or `mo`. Language independent, like
 /// the `+30m` duration tokens.
-final RegExp _compactRe = RegExp(r'^(\d{1,3})(mins?|m|hrs?|h|d|wks?|w|mths?|mt|mos?|yrs?|y)$');
+final RegExp _compactRe = RegExp(
+  r'^(\d{1,3})(mins?|m|hrs?|h|d|wks?|w|mths?|mt|mos?|yrs?|y)$',
+);
 
 const Map<String, String> _compactUnits = {
   'm': 'minute',
@@ -304,13 +343,18 @@ const Map<String, String> _compactUnits = {
 
 /// "in N `<unit>`" at token i: the spoken form ("in 4 minutes", "in a week") or the
 /// compact one ("in 4m", "in 3d"). `n` counts the tokens, the "in" word included.
-({int n, int count, String unit})? _relativeAt(List<Token> tokens, int i, Vocabulary v) {
+({int n, int count, String unit})? _relativeAt(
+  List<Token> tokens,
+  int i,
+  Vocabulary v,
+) {
   final inN = phraseAt(tokens, i, v.inWords, '${v.code}:in');
   if (inN == 0) return null;
   final t = _tok(tokens, i + inN);
   if (t != null && !t.quoted) {
     final m = _compactRe.firstMatch(t.norm);
-    if (m != null) return (n: inN + 1, count: int.parse(m[1]!), unit: _compactUnits[m[2]!]!);
+    if (m != null)
+      return (n: inN + 1, count: int.parse(m[1]!), unit: _compactUnits[m[2]!]!);
   }
   final count = countAt(tokens, i + inN, v);
   if (count == null) return null;
@@ -336,14 +380,24 @@ int wordsAt(List<Token> tokens, int i, DateContext ctx, String field) {
 
 /// A time sector phrase at `i` (time-sectors D8): the longest in any active
 /// language, with the sector word it means, or null.
-({int n, String word})? sectorPhraseAt(List<Token> tokens, int i, DateContext ctx) {
+({int n, String word})? sectorPhraseAt(
+  List<Token> tokens,
+  int i,
+  DateContext ctx,
+) {
   final t = _tok(tokens, i);
   if (t == null || t.quoted) return null;
   ({int n, String word})? best;
   for (final v in ctx.vocabs) {
     for (final entry in v.sectorPhrases.entries) {
-      final n = phraseAt(tokens, i, entry.value, '${v.code}:sector:${entry.key}');
-      if (n != 0 && (best == null || n > best.n)) best = (n: n, word: entry.key);
+      final n = phraseAt(
+        tokens,
+        i,
+        entry.value,
+        '${v.code}:sector:${entry.key}',
+      );
+      if (n != 0 && (best == null || n > best.n))
+        best = (n: n, word: entry.key);
     }
   }
   return best;
@@ -357,7 +411,12 @@ int wordsAt(List<Token> tokens, int i, DateContext ctx, String field) {
   ({int n, String part})? best;
   for (final v in ctx.vocabs) {
     for (final part in ['morning', 'afternoon', 'evening']) {
-      final n = phraseAt(tokens, i, v.partWords[part] ?? const [], '${v.code}:part:$part');
+      final n = phraseAt(
+        tokens,
+        i,
+        v.partWords[part] ?? const [],
+        '${v.code}:part:$part',
+      );
       if (n > (best?.n ?? 0)) best = (n: n, part: part);
     }
   }
@@ -378,8 +437,10 @@ DateMatch? matchDeadlineAt(List<Token> tokens, int i, DateContext ctx) {
       if (n == 0) continue;
       final dm = matchDateAt(tokens, i + n, ctx);
       // "by friday 5pm" has a time a deadline cannot hold: it stays a due date.
-      if (dm == null || (by && matchTimeAt(tokens, dm.to, ctx) != null)) continue;
-      if (best == null || dm.to > best.to) best = DateMatch(date: dm.date, from: i, to: dm.to);
+      if (dm == null || (by && matchTimeAt(tokens, dm.to, ctx) != null))
+        continue;
+      if (best == null || dm.to > best.to)
+        best = DateMatch(date: dm.date, from: i, to: dm.to);
     }
   }
   return best;
@@ -410,7 +471,8 @@ DateMatch? matchDateAt(List<Token> tokens, int i, DateContext ctx) {
 
   for (final v in ctx.vocabs) {
     final dayWord = _dayWordAt(tokens, i, v, ctx);
-    if (dayWord != null) consider(DateMatch(date: dayWord.date, from: i, to: dayWord.n + i));
+    if (dayWord != null)
+      consider(DateMatch(date: dayWord.date, from: i, to: dayWord.n + i));
     // Optional leading preposition / article ("on", "am", "le"), only with a phrase after it.
     final pre = phraseAt(tokens, i, v.before, '${v.code}:before');
     for (final j in pre != 0 ? [i + pre, i] : [i]) {
@@ -432,7 +494,9 @@ DateMatch? matchDateAt(List<Token> tokens, int i, DateContext ctx) {
       final md = _monthDayAt(tokens, j, v, ctx);
       // A month name alone is a weak date, and none at all right after "from",
       // "since", "of", "for" ("invoices from September", D2).
-      if (md != null && md.n == 1 && !(j == i && _monthTextBefore(tokens, i, ctx))) {
+      if (md != null &&
+          md.n == 1 &&
+          !(j == i && _monthTextBefore(tokens, i, ctx))) {
         consider(wrap(md).withBare(true));
       } else if (md != null && md.n > 1) {
         consider(wrap(md));
@@ -448,15 +512,27 @@ DateMatch? matchDateAt(List<Token> tokens, int i, DateContext ctx) {
 bool _monthTextBefore(List<Token> tokens, int i, DateContext ctx) {
   final prev = _tok(tokens, i - 1);
   if (prev == null || prev.quoted) return false;
-  return ctx.vocabs.any((v) => phraseAt(tokens, i - 1, v.monthTextBefore, '${v.code}:mtb') == 1);
+  return ctx.vocabs.any(
+    (v) => phraseAt(tokens, i - 1, v.monthTextBefore, '${v.code}:mtb') == 1,
+  );
 }
 
-({String date, int n})? _dayWordAt(List<Token> tokens, int i, Vocabulary v, DateContext ctx) {
+({String date, int n})? _dayWordAt(
+  List<Token> tokens,
+  int i,
+  Vocabulary v,
+  DateContext ctx,
+) {
   final hit = lookupAt(tokens, i, v.dayWords, '${v.code}:day');
   return hit == null ? null : (date: addDays(ctx.today, hit.value), n: hit.n);
 }
 
-({String date, int n})? _weekdayPhraseAt(List<Token> tokens, int j, Vocabulary v, DateContext ctx) {
+({String date, int n})? _weekdayPhraseAt(
+  List<Token> tokens,
+  int j,
+  Vocabulary v,
+  DateContext ctx,
+) {
   var k = j;
   String? qualifier;
   final nb = phraseAt(tokens, k, v.nextBefore, '${v.code}:nb');
@@ -488,7 +564,9 @@ bool _monthTextBefore(List<Token> tokens, int i, DateContext ctx) {
 
 /// A number from 1 to 4 with an ordinal suffix, plus the French `e`, `ème` and
 /// `re`. Used only before a weekday, so "2e" is a day number nowhere else.
-final RegExp _ordinalRe = RegExp(r'^([1-4])(?:st|nd|rd|th|er|re|eme|e|o|a|º|°|ª|\.)$');
+final RegExp _ordinalRe = RegExp(
+  r'^([1-4])(?:st|nd|rd|th|er|re|eme|e|o|a|º|°|ª|\.)$',
+);
 
 /// An ordinal directly before a weekday at token i. The value is 1–4, or -1 for
 /// last. The weekday itself is not consumed.
@@ -501,7 +579,9 @@ final RegExp _ordinalRe = RegExp(r'^([1-4])(?:st|nd|rd|th|er|re|eme|e|o|a|º|°|
   final t = _tok(tokens, i);
   if (t == null || t.quoted) return null;
   // "segunda, quarta" and "3rd, Friday" are lists, not ordinal weekdays.
-  bool direct(int n) => !_commaOrSemicolonEnd.hasMatch(_tok(tokens, i + n - 1)!.text) && isWeekday(i + n);
+  bool direct(int n) =>
+      !_commaOrSemicolonEnd.hasMatch(_tok(tokens, i + n - 1)!.text) &&
+      isWeekday(i + n);
   final num = _ordinalRe.firstMatch(t.norm);
   if (num != null) return direct(1) ? (n: 1, value: int.parse(num[1]!)) : null;
   final word = lookupAt(tokens, i, v.ordinals, '${v.code}:ord');
@@ -515,7 +595,11 @@ final RegExp _ordinalRe = RegExp(r'^([1-4])(?:st|nd|rd|th|er|re|eme|e|o|a|º|°|
 /// Returns the token count, or 0.
 int ordinalOutOfRangeAt(List<Token> tokens, int i, DateContext ctx) {
   final t = _tok(tokens, i);
-  if (t == null || t.quoted || RegExp(r'^\d+$').hasMatch(t.norm) || dayNumber(t) <= 4 || _commaOrSemicolonEnd.hasMatch(t.text)) {
+  if (t == null ||
+      t.quoted ||
+      RegExp(r'^\d+$').hasMatch(t.norm) ||
+      dayNumber(t) <= 4 ||
+      _commaOrSemicolonEnd.hasMatch(t.text)) {
     return 0;
   }
   return ctx.vocabs.any((v) => weekdayAt(tokens, i + 1, v) >= 0) ? 2 : 0;
@@ -534,9 +618,19 @@ int ofMonthAt(List<Token> tokens, int k, DateContext ctx) {
 /// [article] ordinal weekday [of MONTH [YEAR] | of the month]: that weekday of
 /// this month, or of the next once it has passed; with a month, this year or the
 /// next; with a year, that year only.
-({String date, int n})? _ordinalWeekdayAt(List<Token> tokens, int j, Vocabulary v, DateContext ctx) {
+({String date, int n})? _ordinalWeekdayAt(
+  List<Token> tokens,
+  int j,
+  Vocabulary v,
+  DateContext ctx,
+) {
   var k = j + phraseAt(tokens, j, v.ordinalArticles, '${v.code}:ordart');
-  final ord = weekdayOrdinalAt(tokens, k, v, (w) => weekdayAt(tokens, w, v) >= 0);
+  final ord = weekdayOrdinalAt(
+    tokens,
+    k,
+    v,
+    (w) => weekdayAt(tokens, w, v) >= 0,
+  );
   if (ord == null) return null;
   k += ord.n;
   final wd = weekdayAt(tokens, k, v) + 1;
@@ -548,10 +642,13 @@ int ofMonthAt(List<Token> tokens, int k, DateContext ctx) {
   if (month != 0) {
     k += of + 1;
     final year = _yearAt(_tok(tokens, k));
-    if (year != 0) return (date: nthWeekdayDate(year, month, ord.value, wd), n: k + 1 - j);
+    if (year != 0)
+      return (date: nthWeekdayDate(year, month, ord.value, wd), n: k + 1 - j);
     final date = nthWeekdayDate(ty, month, ord.value, wd);
     return (
-      date: date.compareTo(ctx.today) >= 0 ? date : nthWeekdayDate(ty + 1, month, ord.value, wd),
+      date: date.compareTo(ctx.today) >= 0
+          ? date
+          : nthWeekdayDate(ty + 1, month, ord.value, wd),
       n: k - j,
     );
   }
@@ -559,17 +656,25 @@ int ofMonthAt(List<Token> tokens, int k, DateContext ctx) {
   final date = nthWeekdayDate(ty, tm, ord.value, wd);
   if (date.compareTo(ctx.today) >= 0) return (date: date, n: k - j);
   return (
-    date: tm == 12 ? nthWeekdayDate(ty + 1, 1, ord.value, wd) : nthWeekdayDate(ty, tm + 1, ord.value, wd),
+    date: tm == 12
+        ? nthWeekdayDate(ty + 1, 1, ord.value, wd)
+        : nthWeekdayDate(ty, tm + 1, ord.value, wd),
     n: k - j,
   );
 }
 
-({String date, int n})? _nextPeriodAt(List<Token> tokens, int j, Vocabulary v, DateContext ctx) {
+({String date, int n})? _nextPeriodAt(
+  List<Token> tokens,
+  int j,
+  Vocabulary v,
+  DateContext ctx,
+) {
   var k = j;
   final nb = phraseAt(tokens, k, v.nextBefore, '${v.code}:nb');
   k += nb;
   final unit = _unitAt(tokens, k, v);
-  if (unit == null || (unit.unit != 'week' && unit.unit != 'month')) return null;
+  if (unit == null || (unit.unit != 'week' && unit.unit != 'month'))
+    return null;
   k += unit.n;
   if (nb == 0) {
     final na = phraseAt(tokens, k, v.nextAfter, '${v.code}:na');
@@ -577,12 +682,19 @@ int ofMonthAt(List<Token> tokens, int k, DateContext ctx) {
     k += na;
   }
   return (
-    date: unit.unit == 'week' ? startOfNextWeek(ctx.today, ctx.weekStart ?? 1) : startOfNextMonth(ctx.today),
+    date: unit.unit == 'week'
+        ? startOfNextWeek(ctx.today, ctx.weekStart ?? 1)
+        : startOfNextMonth(ctx.today),
     n: k - j,
   );
 }
 
-({String date, int n})? _inPeriodAt(List<Token> tokens, int j, Vocabulary v, DateContext ctx) {
+({String date, int n})? _inPeriodAt(
+  List<Token> tokens,
+  int j,
+  Vocabulary v,
+  DateContext ctx,
+) {
   final rel = _relativeAt(tokens, j, v);
   if (rel == null) return null;
   switch (rel.unit) {
@@ -599,7 +711,12 @@ int ofMonthAt(List<Token> tokens, int k, DateContext ctx) {
   return null;
 }
 
-({String date, int n})? _monthDayAt(List<Token> tokens, int j, Vocabulary v, DateContext ctx) {
+({String date, int n})? _monthDayAt(
+  List<Token> tokens,
+  int j,
+  Vocabulary v,
+  DateContext ctx,
+) {
   // D [of] MONTH [YEAR]
   final d1 = dayNumber(_tok(tokens, j));
   if (d1 != 0) {
@@ -636,17 +753,25 @@ int ofMonthAt(List<Token> tokens, int k, DateContext ctx) {
 
 /// A day and month ("1 mrt", "March 3", with a year or not) or a numeric date at
 /// j; a month alone is not one.
-({String date, int n})? _fullDateAt(List<Token> tokens, int j, Vocabulary v, DateContext ctx) {
+({String date, int n})? _fullDateAt(
+  List<Token> tokens,
+  int j,
+  Vocabulary v,
+  DateContext ctx,
+) {
   final md = _monthDayAt(tokens, j, v, ctx);
   return md != null && md.n > 1 ? md : _numericDateAt(tokens, j, ctx);
 }
 
 String? _resolveMonthDay(String today, int year, int month, int day) {
-  if (year != 0) return isValidDate(year, month, day) ? toISO(year, month, day) : null;
+  if (year != 0)
+    return isValidDate(year, month, day) ? toISO(year, month, day) : null;
   return nextOccurrence(today, month, day);
 }
 
-final RegExp numericDateRe = RegExp(r'^(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{2}|\d{4}))?\.?$');
+final RegExp numericDateRe = RegExp(
+  r'^(\d{1,2})([/.-])(\d{1,2})(?:\2(\d{2}|\d{4}))?\.?$',
+);
 final RegExp _isoRe = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})$');
 
 /// A phrase that introduces a date ("on", "by", "until", "bis zum") ends right
@@ -662,12 +787,18 @@ bool _dateWordBefore(List<Token> tokens, int j, DateContext ctx) {
   return false;
 }
 
-({String date, int n})? _numericDateAt(List<Token> tokens, int j, DateContext ctx) {
+({String date, int n})? _numericDateAt(
+  List<Token> tokens,
+  int j,
+  DateContext ctx,
+) {
   final t = _tok(tokens, j);
   if (t == null || t.quoted) return null;
   final iso = _isoRe.firstMatch(t.norm);
   if (iso != null) {
-    final y = int.parse(iso[1]!), m = int.parse(iso[2]!), d = int.parse(iso[3]!);
+    final y = int.parse(iso[1]!),
+        m = int.parse(iso[2]!),
+        d = int.parse(iso[3]!);
     return isValidDate(y, m, d) ? (date: toISO(y, m, d), n: 1) : null;
   }
   final m = numericDateRe.firstMatch(t.norm);
@@ -695,7 +826,9 @@ bool _dateWordBefore(List<Token> tokens, int j, DateContext ctx) {
   var month = ctx.dayMonthOrder == DayMonthOrder.dm ? b : a;
   final probeYear = year != 0 ? year : fromISO(ctx.today)[0];
   // "25/12" in a M/D locale can only mean 25 December; dotted forms are never swapped.
-  if (!dotted && !isValidDate(probeYear, month, day) && isValidDate(probeYear, day, month)) {
+  if (!dotted &&
+      !isValidDate(probeYear, month, day) &&
+      isValidDate(probeYear, day, month)) {
     final swap = day;
     day = month;
     month = swap;
@@ -723,8 +856,15 @@ TimeMatch? matchTimeAt(List<Token> tokens, int i, DateContext ctx) {
     final at = phraseAt(tokens, i, v.atWords, '${v.code}:at');
     final j = i + at;
     final named = lookupAt(tokens, j, v.timeWords, '${v.code}:tw');
-    if (named != null) consider(TimeMatch(time: named.value, from: i, to: j + named.n));
-    final c = _clockAt(tokens, j, v, afterAt: at != 0, hourSuffix: anyHourSuffix);
+    if (named != null)
+      consider(TimeMatch(time: named.value, from: i, to: j + named.n));
+    final c = _clockAt(
+      tokens,
+      j,
+      v,
+      afterAt: at != 0,
+      hourSuffix: anyHourSuffix,
+    );
     if (c != null) consider(TimeMatch(time: c.time, from: i, to: j + c.n));
   }
   return best;
@@ -732,7 +872,12 @@ TimeMatch? matchTimeAt(List<Token> tokens, int i, DateContext ctx) {
 
 /// "in 4 minutes", "in 4m", "in 3 hours", "in 2h": the wall clock now plus the
 /// amount, on the day it lands on.
-TimeMatch? _inHoursAt(List<Token> tokens, int i, Vocabulary v, DateContext ctx) {
+TimeMatch? _inHoursAt(
+  List<Token> tokens,
+  int i,
+  Vocabulary v,
+  DateContext ctx,
+) {
   if (ctx.now == null) return null;
   final rel = _relativeAt(tokens, i, v);
   if (rel == null || (rel.unit != 'hour' && rel.unit != 'minute')) return null;
@@ -763,7 +908,12 @@ final RegExp _hRe = RegExp(r'^(\d{1,2})$');
 /// "half 4" (Dutch "om half 4"): half an hour before the hour, 03:30, or 15:30
 /// with a pm word after it ("'s middags"). Only after an "at" word or before an
 /// am or pm word.
-({String time, int n})? _halfAt(List<Token> tokens, int j, Vocabulary v, bool afterAt) {
+({String time, int n})? _halfAt(
+  List<Token> tokens,
+  int j,
+  Vocabulary v,
+  bool afterAt,
+) {
   final half = phraseAt(tokens, j, v.halfWords, '${v.code}:half');
   final t = _tok(tokens, j + half);
   if (half == 0 || t == null || t.quoted || !_hRe.hasMatch(t.norm)) return null;
@@ -771,7 +921,10 @@ final RegExp _hRe = RegExp(r'^(\d{1,2})$');
   final ampm = _meridiem(tokens, j + half + 1, v);
   if (ampm != null) {
     if (h < 1 || h > 12) return null;
-    return (time: clock(_to24(h == 1 ? 12 : h - 1, ampm.pm), 30), n: half + 1 + ampm.n);
+    return (
+      time: clock(_to24(h == 1 ? 12 : h - 1, ampm.pm), 30),
+      n: half + 1 + ampm.n,
+    );
   }
   if (!afterAt || h < 1 || h > 24) return null;
   return (time: clock(h - 1, 30), n: half + 1);
@@ -801,7 +954,9 @@ int _to24(int h, bool pm) {
     final h = int.parse(m1[1]!);
     final min = int.parse(m1[2]!);
     if (min > 59) return null;
-    final ampm = m1[3] != null ? (n: 0, pm: m1[3]!.startsWith('p')) : _meridiem(tokens, j + 1, v);
+    final ampm = m1[3] != null
+        ? (n: 0, pm: m1[3]!.startsWith('p'))
+        : _meridiem(tokens, j + 1, v);
     if (ampm != null) {
       if (h < 1 || h > 12) return null;
       return (time: clock(_to24(h, ampm.pm), min), n: 1 + ampm.n);
@@ -842,7 +997,8 @@ int _to24(int h, bool pm) {
     final hw = hourWord(j + 1);
     // "3 uur 's middags": an am or pm word after the hour word.
     final late = hw != 0 ? _meridiem(tokens, j + 1 + hw, v) : null;
-    if (late != null && h >= 1 && h <= 12) return (time: clock(_to24(h, late.pm), 0), n: 1 + hw + late.n);
+    if (late != null && h >= 1 && h <= 12)
+      return (time: clock(_to24(h, late.pm), 0), n: 1 + hw + late.n);
     if ((!afterAt && hw == 0) || h > 23) return null;
     return (time: clock(h, 0), n: 1 + hw);
   }

@@ -6,7 +6,11 @@ int? daysBetween(String today, String date) {
   final a = DateTime.tryParse(today);
   final b = DateTime.tryParse(date);
   if (a == null || b == null) return null;
-  return DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+  return DateTime.utc(
+    b.year,
+    b.month,
+    b.day,
+  ).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
 }
 
 /// A date the way a person says it: Today, Tomorrow, Yesterday, a weekday for

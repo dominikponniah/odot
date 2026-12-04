@@ -19,9 +19,14 @@ Map<String, Object?> buildWidgetSnapshot(
   int limit = 30,
   int? ack,
   Set<String> pinned = const {},
-}) =>
-    _assemble(_candidates(tasks, today, pinned: pinned), projects,
-        projectId: projectId, today: today, limit: limit, ack: ack);
+}) => _assemble(
+  _candidates(tasks, today, pinned: pinned),
+  projects,
+  projectId: projectId,
+  today: today,
+  limit: limit,
+  ack: ack,
+);
 
 /// Every snapshot a push needs ('all' and one per project id), sharing the part that is the same for
 /// all of them. Working out which day each task belongs to costs a pass over every task per repeating
@@ -39,7 +44,14 @@ Map<String, Map<String, Object?>> buildWidgetSnapshots(
   final candidates = _candidates(tasks, today, pinned: pinned);
   return {
     for (final id in projectIds)
-      id: _assemble(candidates, projects, projectId: id == 'all' ? null : id, today: today, limit: limit, ack: ack),
+      id: _assemble(
+        candidates,
+        projects,
+        projectId: id == 'all' ? null : id,
+        today: today,
+        limit: limit,
+        ack: ack,
+      ),
   };
 }
 
@@ -63,13 +75,18 @@ const _sectionOrder = [
   'Done today',
 ];
 
-List<_Candidate> _candidates(List<Task> tasks, String today, {Set<String> pinned = const {}}) {
+List<_Candidate> _candidates(
+  List<Task> tasks,
+  String today, {
+  Set<String> pinned = const {},
+}) {
   final rows = <_Candidate>[];
   bool finishedToday(Task task) {
     final millis = task.completedAt;
     if (millis == null || task.isDeleted) return false;
     final when = DateTime.fromMillisecondsSinceEpoch(millis);
-    final day = '${when.year.toString().padLeft(4, '0')}-'
+    final day =
+        '${when.year.toString().padLeft(4, '0')}-'
         '${when.month.toString().padLeft(2, '0')}-'
         '${when.day.toString().padLeft(2, '0')}';
     return day == today;
@@ -96,9 +113,15 @@ List<_Candidate> _candidates(List<Task> tasks, String today, {Set<String> pinned
     // takes the current occurrence when it is due today or already overdue and only
     // projects when the series has moved past it.
     final due = task.dueDate;
-    final current = isRecurring(task) && !task.isCompleted && due != null && due.compareTo(today) <= 0;
-    final day = current ? due : upcomingDay(task, tasks, today) ??
-        (task.isCompleted || isRecurring(task) ? null : due);
+    final current =
+        isRecurring(task) &&
+        !task.isCompleted &&
+        due != null &&
+        due.compareTo(today) <= 0;
+    final day = current
+        ? due
+        : upcomingDay(task, tasks, today) ??
+              (task.isCompleted || isRecurring(task) ? null : due);
     if (day == null) {
       // A task added from the widget's own "+" often has no date yet; hiding it
       // would make the widget look like the add did nothing. It waits under
@@ -112,13 +135,17 @@ List<_Candidate> _candidates(List<Task> tasks, String today, {Set<String> pinned
   }
 
   rows.sort((a, b) {
-    final section = _sectionOrder.indexOf(a.section).compareTo(_sectionOrder.indexOf(b.section));
+    final section = _sectionOrder
+        .indexOf(a.section)
+        .compareTo(_sectionOrder.indexOf(b.section));
     if (section != 0) return section;
     if (a.section == 'Done today') {
       // Most recently ticked first.
       return (b.task.completedAt ?? 0).compareTo(a.task.completedAt ?? 0);
     }
-    return '${a.day}${a.task.dueTime ?? ''}'.compareTo('${b.day}${b.task.dueTime ?? ''}');
+    return '${a.day}${a.task.dueTime ?? ''}'.compareTo(
+      '${b.day}${b.task.dueTime ?? ''}',
+    );
   });
   return rows;
 }
@@ -138,7 +165,8 @@ Map<String, Object?> _assemble(
   var more = 0;
   for (final candidate in candidates) {
     final task = candidate.task;
-    if (projectId != null && projectId != 'all' && task.projectId != projectId) continue;
+    if (projectId != null && projectId != 'all' && task.projectId != projectId)
+      continue;
     if (shown >= limit) {
       more++;
       continue;
@@ -155,9 +183,13 @@ Map<String, Object?> _assemble(
     // ids. `sid` + `occ` name the same occurrence for both, which is how the widget keeps a tap on
     // one attached to the other.
     final recordOf = task.raw['series_id']?.toString();
-    final sid = (recordOf != null && recordOf.isNotEmpty) ? recordOf : (isRecurring(task) ? task.id : null);
+    final sid = (recordOf != null && recordOf.isNotEmpty)
+        ? recordOf
+        : (isRecurring(task) ? task.id : null);
     final occurrence = task.raw['occurrence_date']?.toString();
-    final occ = (occurrence != null && occurrence.isNotEmpty) ? occurrence : (sid != null && day.isNotEmpty ? day : null);
+    final occ = (occurrence != null && occurrence.isNotEmpty)
+        ? occurrence
+        : (sid != null && day.isNotEmpty ? day : null);
     entries.add({
       't': 'task',
       'id': task.id,
@@ -169,11 +201,14 @@ Map<String, Object?> _assemble(
       'done': task.isCompleted,
       'sid': ?sid,
       if (sid != null && occ != null) 'occ': occ,
-      if (names[task.projectId ?? ''] != null) 'project': names[task.projectId ?? ''],
+      if (names[task.projectId ?? ''] != null)
+        'project': names[task.projectId ?? ''],
     });
   }
 
-  final project = projectId == null || projectId == 'all' ? null : projects.where((p) => p.id == projectId).firstOrNull;
+  final project = projectId == null || projectId == 'all'
+      ? null
+      : projects.where((p) => p.id == projectId).firstOrNull;
   return {
     'v': 1,
     'generatedAt': DateTime.now().millisecondsSinceEpoch,
@@ -181,7 +216,12 @@ Map<String, Object?> _assemble(
     'ack': ?ack,
     'project': project == null
         ? null
-        : {'id': project.id, 'name': project.name, 'emoji': '', 'color': project.color ?? '#64748b'},
+        : {
+            'id': project.id,
+            'name': project.name,
+            'emoji': '',
+            'color': project.color ?? '#64748b',
+          },
     'refreshing': false,
     'rows': entries,
     'more': more,
@@ -190,10 +230,15 @@ Map<String, Object?> _assemble(
 
 /// The project index the native picker reads with the app closed.
 List<Map<String, Object?>> projectsIndex(List<Project> projects) => [
-      for (final project in projects)
-        if (!project.isDeleted)
-          {'id': project.id, 'name': project.name, 'emoji': '', 'color': project.color ?? '#64748b'},
-    ];
+  for (final project in projects)
+    if (!project.isDeleted)
+      {
+        'id': project.id,
+        'name': project.name,
+        'emoji': '',
+        'color': project.color ?? '#64748b',
+      },
+];
 
 String _sectionFor(String day, String today) {
   if (day.compareTo(today) < 0) return 'Overdue';
@@ -212,7 +257,20 @@ String _addDays(String day, int days) {
 }
 
 String _shortDay(String day) {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   final date = DateTime.tryParse(day);
   if (date == null) return day;
   return '${date.day} ${months[date.month - 1]}';

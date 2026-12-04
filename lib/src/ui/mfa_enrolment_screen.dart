@@ -5,9 +5,8 @@ import '../api/api_exception.dart';
 import '../app_state.dart';
 import '../auth/mfa_service.dart';
 import 'reauth.dart';
-import 'widgets.dart';
-
 import 'sign_out_dialog.dart';
+import 'widgets.dart';
 
 /// The server owner requires a second factor and this account has none: the
 /// only route the server allows is enrolment, so the shell shows this instead

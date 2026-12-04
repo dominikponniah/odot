@@ -76,8 +76,12 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
     final saved = await _showRecoveryKey(prepared.recoveryKey);
     if (!saved) return;
     await _run(
-      () => lifecycle.enable(prepared, onProgress: (p) => setState(() => _progress = p)),
-      success: 'Encryption is on. Every personal field was rewritten as ciphertext.',
+      () => lifecycle.enable(
+        prepared,
+        onProgress: (p) => setState(() => _progress = p),
+      ),
+      success:
+          'Encryption is on. Every personal field was rewritten as ciphertext.',
     );
     await _loadPending();
   }
@@ -92,8 +96,13 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
     }
     await _run(
       () => pending == E2eeMigrationMode.decrypt
-          ? lifecycle.finishDisable(onProgress: (p) => setState(() => _progress = p))
-          : lifecycle.migrate(mode: pending, onProgress: (p) => setState(() => _progress = p)),
+          ? lifecycle.finishDisable(
+              onProgress: (p) => setState(() => _progress = p),
+            )
+          : lifecycle.migrate(
+              mode: pending,
+              onProgress: (p) => setState(() => _progress = p),
+            ),
     );
     await _loadPending();
   }
@@ -113,7 +122,12 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
       }
       return true;
     } on Object catch (e) {
-      if (mounted) setState(() => _error = e is E2eeError ? e.message : 'That passphrase did not unlock the account.');
+      if (mounted)
+        setState(
+          () => _error = e is E2eeError
+              ? e.message
+              : 'That passphrase did not unlock the account.',
+        );
       return false;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -135,14 +149,25 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
           'password confirmation.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep encryption')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Turn off')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep encryption'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Turn off'),
+          ),
         ],
       ),
     );
     if (confirmed != true) return;
     if (!mounted) return;
-    if (!await askReauth(context, widget.state, enrolled: widget.state.mfaStatus?.enrolled ?? false)) return;
+    if (!await askReauth(
+      context,
+      widget.state,
+      enrolled: widget.state.mfaStatus?.enrolled ?? false,
+    ))
+      return;
     await _run(
       () => lifecycle.disable(onProgress: (p) => setState(() => _progress = p)),
       success: 'Encryption is off. Content is plaintext and the key record was deleted.',
@@ -162,8 +187,14 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
           'cannot be read there. The current value of every field stays.',
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Purge')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Purge'),
+          ),
         ],
       ),
     );
@@ -190,8 +221,7 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
       if (success != null) _say(success);
     } on ApiException catch (e) {
       final message = switch (e.code) {
-        'encryption_conflict' =>
-          'Another device enabled encryption first. Unlock with its passphrase instead.',
+        'encryption_conflict' => 'Another device enabled encryption first. Unlock with its passphrase instead.',
         'reauth_required' => 'That change needs a fresh password confirmation.',
         'network' || 'timeout' => 'The rewrite is saved on this device and will resume when the server is reachable.',
         _ => e.message,
@@ -217,14 +247,14 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
   }
 
   Future<String?> _askPassphrase() => showDialog<String>(
-        context: context,
-        builder: (context) => const _PassphraseDialog(),
-      );
+    context: context,
+    builder: (context) => const _PassphraseDialog(),
+  );
 
   Future<String?> _askUnlockPassphrase() => showDialog<String>(
-        context: context,
-        builder: (context) => const _UnlockDialog(),
-      );
+    context: context,
+    builder: (context) => const _UnlockDialog(),
+  );
 
   Future<bool> _showRecoveryKey(String key) async {
     final acknowledged = await showDialog<bool>(
@@ -250,12 +280,22 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
           children: [
             Row(
               children: [
-                Icon(enabled ? Icons.lock_rounded : Icons.lock_open_rounded, size: 19, color: scheme.primary),
+                Icon(
+                  enabled ? Icons.lock_rounded : Icons.lock_open_rounded,
+                  size: 19,
+                  color: scheme.primary,
+                ),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    enabled ? (unlocked ? 'Encryption is on and unlocked' : 'Encryption is on and locked') : 'Encryption is off',
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+                    enabled
+                        ? (unlocked
+                              ? 'Encryption is on and unlocked'
+                              : 'Encryption is on and locked')
+                        : 'Encryption is off',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 SettingsStatusBadge(
@@ -268,9 +308,11 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
             Text(
               enabled
                   ? 'Personal fields are ciphertext on the server. Shared projects stay readable to their members and are never encrypted. '
-                      'The passphrase is remembered on this device after the first unlock.'
+                        'The passphrase is remembered on this device after the first unlock.'
                   : 'Content fields are stored in the clear on your server. Turning encryption on rewrites them as ciphertext and shows a recovery key once.',
-              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             if (_pending != null) ...[
               const SizedBox(height: 8),
@@ -293,7 +335,10 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
             ],
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: scheme.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(color: scheme.error, fontSize: 12),
+              ),
             ],
             const SizedBox(height: 8),
             if (!enabled) ...[
@@ -301,7 +346,8 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
                 SettingsAction(
                   icon: Icons.sync_rounded,
                   title: 'Finish turning encryption off',
-                  subtitle: 'Decrypt the fields left from an interrupted rewrite',
+                  subtitle:
+                      'Decrypt the fields left from an interrupted rewrite',
                   onTap: _busy ? null : _finishPending,
                 ),
               SizedBox(
@@ -324,14 +370,16 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
                 SettingsAction(
                   icon: Icons.sync_rounded,
                   title: 'Finish the rewrite',
-                  subtitle: 'Continue sealing or decrypting the remaining fields',
+                  subtitle:
+                      'Continue sealing or decrypting the remaining fields',
                   onTap: _busy ? null : _finishPending,
                 ),
               Divider(height: 1, color: scheme.cardBorder),
               SettingsAction(
                 icon: Icons.cleaning_services_outlined,
                 title: 'Purge content history',
-                subtitle: 'Delete superseded encrypted versions from the server',
+                subtitle:
+                    'Delete superseded encrypted versions from the server',
                 onTap: _busy ? null : _purge,
               ),
               Divider(height: 1, color: scheme.cardBorder),
@@ -380,7 +428,10 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
       return;
     }
     if (!_understand) {
-      setState(() => _error = 'Confirm that you understand the passphrase cannot be recovered.');
+      setState(
+        () => _error =
+            'Confirm that you understand the passphrase cannot be recovered.',
+      );
       return;
     }
     Navigator.of(context).pop(_pass.text);
@@ -404,13 +455,17 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
               controller: _pass,
               autofocus: true,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Passphrase (12+ characters)'),
+              decoration: const InputDecoration(
+                labelText: 'Passphrase (12+ characters)',
+              ),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _again,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Repeat the passphrase'),
+              decoration: const InputDecoration(
+                labelText: 'Repeat the passphrase',
+              ),
               onSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: 8),
@@ -425,12 +480,21 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
               onChanged: (value) => setState(() => _understand = value == true),
             ),
             if (_error != null)
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                ),
+              ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
         FilledButton(onPressed: _submit, child: const Text('Continue')),
       ],
     );
@@ -465,8 +529,14 @@ class _UnlockDialogState extends State<_UnlockDialog> {
         onSubmitted: (value) => Navigator.of(context).pop(value),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.of(context).pop(_pass.text), child: const Text('Unlock')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_pass.text),
+          child: const Text('Unlock'),
+        ),
       ],
     );
   }
@@ -505,7 +575,10 @@ class _RecoveryKeyDialogState extends State<_RecoveryKeyDialog> {
             ),
             child: SelectableText(
               widget.recoveryKey,
-              style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -513,7 +586,9 @@ class _RecoveryKeyDialogState extends State<_RecoveryKeyDialog> {
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: widget.recoveryKey));
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recovery key copied.')));
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Recovery key copied.')),
+                );
               }
             },
             icon: const Icon(Icons.copy_rounded, size: 16),
@@ -523,7 +598,10 @@ class _RecoveryKeyDialogState extends State<_RecoveryKeyDialog> {
             value: _saved,
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
-            title: const Text('I saved the recovery key.', style: TextStyle(fontSize: 13)),
+            title: const Text(
+              'I saved the recovery key.',
+              style: TextStyle(fontSize: 13),
+            ),
             onChanged: (value) => setState(() => _saved = value == true),
           ),
         ],

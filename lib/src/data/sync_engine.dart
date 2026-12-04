@@ -7,11 +7,11 @@ import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../e2ee/crypto.dart';
 import '../e2ee/fields.dart';
-import '../e2ee/session.dart';
 import '../e2ee/scope.dart';
+import '../e2ee/session.dart';
+import '../util/log.dart';
 import 'clock.dart';
 import 'db.dart';
-import '../util/log.dart';
 
 /// How far a running exchange has got. [total] is the number of operation-log
 /// positions the server said were left when the exchange started, or null when
@@ -106,6 +106,7 @@ class SyncEngine {
 
   Stream<void> get changes => _status.stream;
   DateTime? get lastSync => _lastSync;
+
   /// The last exchange failure, so the caller can decide how to word it: the raw
   /// socket text is not what a person should read.
   ApiException? get failure => _failure;
@@ -149,7 +150,10 @@ class SyncEngine {
   /// 105,000 operations, so 106 pages, and the gate needs to say how far it is.
   /// One exchange at a time. A timer, a wake-up and pull-to-refresh can collide;
   /// they all await the same future instead of receiving an empty "success".
-  Future<SyncResult> exchange({bool fullSync = false, void Function(SyncProgress)? onProgress}) {
+  Future<SyncResult> exchange({
+    bool fullSync = false,
+    void Function(SyncProgress)? onProgress,
+  }) {
     final inFlight = _inFlight;
     if (inFlight != null) {
       _runAgain = true;
@@ -161,8 +165,17 @@ class SyncEngine {
       _inFlight = null;
       if (_runAgain && !localOnly) {
         _runAgain = false;
-        unawaited(exchange().catchError((Object _) => const SyncResult(
-            applied: 0, pulled: 0, rejected: 0, pending: 0, pages: 0)));
+        unawaited(
+          exchange().catchError(
+            (Object _) => const SyncResult(
+              applied: 0,
+              pulled: 0,
+              rejected: 0,
+              pending: 0,
+              pages: 0,
+            ),
+          ),
+        );
       }
     }).ignore();
     return future;
@@ -171,14 +184,30 @@ class SyncEngine {
   Future<SyncResult>? _inFlight;
   bool _runAgain = false;
 
-  Future<SyncResult> _exchangeOnce({bool fullSync = false, void Function(SyncProgress)? onProgress}) async {
+  Future<SyncResult> _exchangeOnce({
+    bool fullSync = false,
+    void Function(SyncProgress)? onProgress,
+  }) async {
     if (localOnly) {
-      return const SyncResult(applied: 0, pulled: 0, rejected: 0, pending: 0, pages: 0);
+      return const SyncResult(
+        applied: 0,
+        pulled: 0,
+        rejected: 0,
+        pending: 0,
+        pages: 0,
+      );
     }
     if (_deviceId.isEmpty) {
       _deviceId = await _loadDeviceId();
     }
-    if (_running) return const SyncResult(applied: 0, pulled: 0, rejected: 0, pending: 0, pages: 0);
+    if (_running)
+      return const SyncResult(
+        applied: 0,
+        pulled: 0,
+        rejected: 0,
+        pending: 0,
+        pages: 0,
+      );
     // An encrypted account with no key here must not pull: the batch would land as
     // ciphertext in the replica. The app asks for the passphrase instead.
     _running = true;
@@ -192,13 +221,17 @@ class SyncEngine {
     var more = true;
     final sent = <String>{};
     var startCursor = _cursor;
-    final scope = E2eeSession.instance.enabled ? await E2eeScope.load(db) : null;
+    final scope = E2eeSession.instance.enabled
+        ? await E2eeScope.load(db)
+        : null;
     // The head is a cheap push-only exchange (no pull). Its cursor is the last
     // position of this account's log, so `head - start` is what this copy has to
     // cover: enough for a progress bar. A server that does not know push_only
     // answers with a page instead; then the total stays unknown.
     final head = fullSync ? await _probeHead() : null;
-    final total = head != null && head > startCursor ? head - startCursor : null;
+    final total = head != null && head > startCursor
+        ? head - startCursor
+        : null;
 
     try {
       final maxPages = fullSync ? _maxFullSyncPages : _maxPages;
@@ -208,10 +241,12 @@ class SyncEngine {
         final ops = <Map<String, dynamic>>[];
         final batchIds = <String>[];
         for (final row in queued) {
-          if (!sent.add(row['id'] as String)) continue; // already pushed, not yet acknowledged
+          if (!sent.add(row['id'] as String))
+            continue; // already pushed, not yet acknowledged
           final requestEntity = row['entity'] as String;
           final requestId = row['entity_id'] as String;
-          final personal = scope == null || await scope.personal(requestEntity, requestId);
+          final personal =
+              scope == null || await scope.personal(requestEntity, requestId);
           ops.add({
             'id': row['id'],
             'entity': requestEntity,
@@ -239,7 +274,9 @@ class SyncEngine {
           if (_backfillSeq > 0) 'backfillAck': _backfillSeq,
         };
 
-        odotLog('sync: posting page ${pages + 1} with ${ops.length} op(s), cursor=$_cursor');
+        odotLog(
+          'sync: posting page ${pages + 1} with ${ops.length} op(s), cursor=$_cursor',
+        );
         final Object? response;
         try {
           response = await client.post('/api/v1/sync', body: body);
@@ -249,7 +286,9 @@ class SyncEngine {
         }
         final json = response as Map<String, dynamic>;
         pages++;
-        odotLog('sync: page $pages applied=${json['applied']} ops=${(json['ops'] as List?)?.length ?? 0}');
+        odotLog(
+          'sync: page $pages applied=${json['applied']} ops=${(json['ops'] as List?)?.length ?? 0}',
+        );
 
         // The server took the batch (applied or duplicates): the outbox rows go.
         if (ops.isNotEmpty) {
@@ -269,9 +308,13 @@ class SyncEngine {
           rejectedIds.add(id);
           final row = queuedById[id];
           if (row != null) {
-            final reason = (r['reason'] ?? r['message'] ?? r['code'] ?? 'rejected').toString();
+            final reason =
+                (r['reason'] ?? r['message'] ?? r['code'] ?? 'rejected')
+                    .toString();
             await db.recordRejected(row, reason);
-            odotLog('sync: rejected ${row['entity']}/${row['entity_id']}/${row['field']}: $reason');
+            odotLog(
+              'sync: rejected ${row['entity']}/${row['entity_id']}/${row['field']}: $reason',
+            );
           }
         }
         await db.dropOutbox(rejectedIds);
@@ -288,7 +331,9 @@ class SyncEngine {
           }
           final op = raw.cast<String, dynamic>();
           try {
-            final opened = E2eeSession.instance.enabled ? E2eeSession.instance.openOp(op) : op;
+            final opened = E2eeSession.instance.enabled
+                ? E2eeSession.instance.openOp(op)
+                : op;
             page.add(opened);
           } on Object catch (e) {
             await db.quarantineOp(op, 'decrypt: $e');
@@ -297,7 +342,8 @@ class SyncEngine {
         }
         await db.applyOps(
           page,
-          onQuarantine: (op, reason) => odotLog('sync: quarantined ${op['id']}: $reason'),
+          onQuarantine: (op, reason) =>
+              odotLog('sync: quarantined ${op['id']}: $reason'),
         );
         // Plaintext that arrives for a personal field (a REST write, an import or
         // an old client) is encrypted on sight: queue the sealed value, keep the
@@ -309,13 +355,29 @@ class SyncEngine {
             final id = op['entityId']?.toString() ?? '';
             final field = op['field']?.toString() ?? '';
             final value = op['value'];
-            if (!isContentField(entity, field) || value is! String || value.isEmpty || isEnvelope(value)) {
+            if (!isContentField(entity, field) ||
+                value is! String ||
+                value.isEmpty ||
+                isEnvelope(value)) {
               continue;
             }
             if (!await incomingScope.personal(entity, id)) continue;
-            final sealed = E2eeSession.instance.seal(entity, id, field, value, personal: true);
+            final sealed = E2eeSession.instance.seal(
+              entity,
+              id,
+              field,
+              value,
+              personal: true,
+            );
             if (sealed is String && sealed != value) {
-              await db.enqueueField(entity, id, field, sealed, await clock.next(), _deviceId);
+              await db.enqueueField(
+                entity,
+                id,
+                field,
+                sealed,
+                await clock.next(),
+                _deviceId,
+              );
             }
           }
         }
@@ -325,7 +387,11 @@ class SyncEngine {
         pulled += page.length;
 
         for (final p in (json['purged'] as List?) ?? const []) {
-          if (p is Map) await db.purgeEntity(p['entity'].toString(), p['entityId'].toString());
+          if (p is Map)
+            await db.purgeEntity(
+              p['entity'].toString(),
+              p['entityId'].toString(),
+            );
         }
 
         _cursor = (json['cursor'] as num?)?.toInt() ?? _cursor;
@@ -335,17 +401,20 @@ class SyncEngine {
         await Future<void>.delayed(Duration.zero);
         await db.setMetaInt('sync.cursor', _cursor);
         _backfillSeq = (json['backfillSeq'] as num?)?.toInt() ?? 0;
-        if (_backfillSeq > 0) await db.setMetaInt('sync.backfillSeq', _backfillSeq);
+        if (_backfillSeq > 0)
+          await db.setMetaInt('sync.backfillSeq', _backfillSeq);
         more = json['hasMore'] == true;
         // A page can leave the outbox non-empty (more queued than one batch);
         // go round again to send it even when the pull is finished.
         if (!more && await db.outboxCount() > 0) more = true;
-        onProgress?.call(SyncProgress(
-          pulled: pulled,
-          pages: pages,
-          done: _cursor - startCursor,
-          total: total,
-        ));
+        onProgress?.call(
+          SyncProgress(
+            pulled: pulled,
+            pages: pages,
+            done: _cursor - startCursor,
+            total: total,
+          ),
+        );
 
         final serverTime = (json['serverTime'] as num?)?.toInt();
         if (serverTime != null) await clock.adopt(serverTime);
@@ -369,7 +438,9 @@ class SyncEngine {
             _generation = generation;
             await db.setMeta('sync.generation', generation);
             more = true;
-            onProgress?.call(SyncProgress(pulled: pulled, pages: pages, done: 0, total: null));
+            onProgress?.call(
+              SyncProgress(pulled: pulled, pages: pages, done: 0, total: null),
+            );
             continue;
           }
           _generation = generation;
@@ -385,16 +456,31 @@ class SyncEngine {
         if (!fullSync) {
           _pending = await db.outboxCount();
           _lastSync = DateTime.now();
-          return SyncResult(applied: applied, pulled: pulled, rejected: rejected, pending: _pending, pages: pages);
+          return SyncResult(
+            applied: applied,
+            pulled: pulled,
+            rejected: rejected,
+            pending: _pending,
+            pages: pages,
+          );
         }
-        throw ApiException(0, 'sync_incomplete',
-            'the server has more history than one pass can carry; try again to continue');
+        throw const ApiException(
+          0,
+          'sync_incomplete',
+          'the server has more history than one pass can carry; try again to continue',
+        );
       }
       _fullSyncDone = true;
       await db.setMetaInt('sync.full', 1);
       _pending = await db.outboxCount();
       _lastSync = DateTime.now();
-      return SyncResult(applied: applied, pulled: pulled, rejected: rejected, pending: _pending, pages: pages);
+      return SyncResult(
+        applied: applied,
+        pulled: pulled,
+        rejected: rejected,
+        pending: _pending,
+        pages: pages,
+      );
     } on ApiException catch (e) {
       _failure = e;
       rethrow;
@@ -413,15 +499,19 @@ class SyncEngine {
   /// the bar, not correctness.
   Future<int?> _probeHead() async {
     try {
-      final response = await client.post('/api/v1/sync', body: {
-        'device': _deviceId,
-        'cursor': _cursor,
-        'ops': const <Object>[],
-        'features': [..._features, 'push_only'],
-      });
+      final response = await client.post(
+        '/api/v1/sync',
+        body: {
+          'device': _deviceId,
+          'cursor': _cursor,
+          'ops': const <Object>[],
+          'features': [..._features, 'push_only'],
+        },
+      );
       if (response is! Map) return null;
       final ops = response['ops'];
-      if (response['hasMore'] == true || (ops is List && ops.isNotEmpty)) return null;
+      if (response['hasMore'] == true || (ops is List && ops.isNotEmpty))
+        return null;
       final cursor = (response['cursor'] as num?)?.toInt();
       return cursor == null || cursor < _cursor ? null : cursor;
     } on Object catch (e) {
@@ -473,7 +563,10 @@ class SyncEngine {
     _liveStopped = false;
     if (_deviceId.isEmpty) _deviceId = await _loadDeviceId();
     try {
-      final response = await client.openStream('/api/v1/sync/events', query: {'device': _deviceId});
+      final response = await client.openStream(
+        '/api/v1/sync/events',
+        query: {'device': _deviceId},
+      );
       if (response.statusCode != 200) {
         _scheduleReconnect();
         return;
@@ -486,23 +579,23 @@ class SyncEngine {
           .transform(utf8.decoder)
           .transform(const LineSplitter())
           .listen(
-        (line) {
-          _touchLive();
-          if (line.startsWith('event:')) {
-            event = line.substring(6).trim();
-          } else if (line.startsWith('data:')) {
-            buffer.write(line.substring(5).trim());
-          } else if (line.isEmpty) {
-            final data = buffer.toString();
-            buffer.clear();
-            if (event == 'ops' && data.isNotEmpty) _onWake(data);
-            event = '';
-          }
-        },
-        onError: (_) => _closeLive(),
-        onDone: _closeLive,
-        cancelOnError: true,
-      );
+            (line) {
+              _touchLive();
+              if (line.startsWith('event:')) {
+                event = line.substring(6).trim();
+              } else if (line.startsWith('data:')) {
+                buffer.write(line.substring(5).trim());
+              } else if (line.isEmpty) {
+                final data = buffer.toString();
+                buffer.clear();
+                if (event == 'ops' && data.isNotEmpty) _onWake(data);
+                event = '';
+              }
+            },
+            onError: (_) => _closeLive(),
+            onDone: _closeLive,
+            cancelOnError: true,
+          );
       _touchLive();
       _status.add(null);
     } on Object {
@@ -519,8 +612,17 @@ class SyncEngine {
       // a malformed wake-up still means "something changed"
     }
     if (cursor != null && cursor <= _cursor) return; // already read past it
-    unawaited(exchange().catchError((Object _) => const SyncResult(
-        applied: 0, pulled: 0, rejected: 0, pending: 0, pages: 0)));
+    unawaited(
+      exchange().catchError(
+        (Object _) => const SyncResult(
+          applied: 0,
+          pulled: 0,
+          rejected: 0,
+          pending: 0,
+          pages: 0,
+        ),
+      ),
+    );
   }
 
   void _closeLive() {

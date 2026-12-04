@@ -4,11 +4,11 @@
 // widget harness (real SQLite inside `testWidgets`' fake-async zone is a fight
 // not worth having). The widget itself is smoke-tested for its preview line.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/quickadd_bridge.dart';
-import 'package:otda/src/ui/new_task_sheet.dart';
+import 'package:odot/src/quickadd_bridge.dart';
+import 'package:odot/src/ui/new_task_sheet.dart';
 
 void main() {
-  final parsed = ParsedLine(
+  final parsed = const ParsedLine(
     title: 'Buy milk',
     fields: {
       'due': {'date': '2026-11-19', 'time': '15:00'},
@@ -46,12 +46,20 @@ void main() {
   });
 
   test('a control date keeps the parsed time when no time was set', () {
-    final fields = composeTaskFields(parsed: parsed, priority: 4, dueDate: '2026-12-24', dueTime: null);
+    final fields = composeTaskFields(
+      parsed: parsed,
+      priority: 4,
+      dueDate: '2026-12-24',
+      dueTime: null,
+    );
     expect(fields['due'], {'date': '2026-12-24'});
   });
 
   test('an empty line sets only the default priority', () {
-    final fields = composeTaskFields(parsed: const ParsedLine(title: ''), priority: 4);
+    final fields = composeTaskFields(
+      parsed: const ParsedLine(title: ''),
+      priority: 4,
+    );
     expect(fields['priority'], 4);
     expect(fields.containsKey('due'), isFalse);
     expect(fields.containsKey('estimate_minutes'), isFalse);

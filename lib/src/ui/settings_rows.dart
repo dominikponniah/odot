@@ -55,7 +55,9 @@ class SettingsAction extends StatelessWidget {
                       subtitle!,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(color: subtitleColor ?? scheme.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: subtitleColor ?? scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ],
@@ -66,7 +68,11 @@ class SettingsAction extends StatelessWidget {
             else if (onTap != null)
               Padding(
                 padding: const EdgeInsets.only(left: 8),
-                child: Icon(Icons.chevron_right_rounded, size: 18, color: scheme.onSurfaceVariant),
+                child: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
           ],
         ),
@@ -88,10 +94,14 @@ class SettingsStatusBadge extends StatelessWidget {
     final color = good ? scheme.primary : scheme.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: color, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -119,7 +129,12 @@ class SettingsRow extends StatelessWidget {
         children: [
           Expanded(
             flex: 5,
-            child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(
+              label,
+              style: style,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -171,7 +186,10 @@ class SettingsChoiceRow extends StatelessWidget {
                   ListTile(
                     title: Text(entry.value),
                     trailing: entry.key == value
-                        ? Icon(Icons.check_rounded, color: theme.colorScheme.primary)
+                        ? Icon(
+                            Icons.check_rounded,
+                            color: theme.colorScheme.primary,
+                          )
                         : null,
                     onTap: () => Navigator.of(context).pop(entry.key),
                   ),
@@ -188,7 +206,12 @@ class SettingsChoiceRow extends StatelessWidget {
           children: [
             Expanded(
               flex: 5,
-              child: Text(label, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(
+                label,
+                style: style,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -198,11 +221,18 @@ class SettingsChoiceRow extends StatelessWidget {
                 textAlign: TextAlign.right,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: style?.copyWith(color: theme.colorScheme.primary, fontWeight: FontWeight.w600),
+                style: style?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
             const SizedBox(width: 6),
-            Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.onSurfaceVariant),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ],
         ),
       ),

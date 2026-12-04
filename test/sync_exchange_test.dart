@@ -10,18 +10,27 @@ library;
 //   --dart-define=OT_EMAIL=... --dart-define=OT_PASSWORD=...
 // The test is skipped when the server does not answer.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/auth/auth_service.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/auth/auth_service.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-const server = String.fromEnvironment('OT_SERVER', defaultValue: 'http://127.0.0.1:18080');
-const email = String.fromEnvironment('OT_EMAIL', defaultValue: 'dev@otda.local');
-const password = String.fromEnvironment('OT_PASSWORD', defaultValue: 'otda-test-passphrase-2026');
+const server = String.fromEnvironment(
+  'OT_SERVER',
+  defaultValue: 'http://127.0.0.1:18080',
+);
+const email = String.fromEnvironment(
+  'OT_EMAIL',
+  defaultValue: 'dev@otda.local',
+);
+const password = String.fromEnvironment(
+  'OT_PASSWORD',
+  defaultValue: 'otda-test-passphrase-2026',
+);
 
 void main() {
   setUpAll(() {
@@ -36,7 +45,11 @@ void main() {
 
   setUp(() async {
     client = ApiClient(baseUrl: Uri.parse(server), jar: CookieJar());
-    final outcome = await const AuthService().login(client, email: email, password: password);
+    final outcome = await const AuthService().login(
+      client,
+      email: email,
+      password: password,
+    );
     expect(outcome.signedIn, isNotNull, reason: 'sign-in to $server failed');
 
     db = await OdotDb.open(path: inMemoryDatabasePath);
@@ -64,7 +77,11 @@ void main() {
         .whereType<Map>()
         .map((t) => t['title']?.toString())
         .toList();
-    expect(titles, contains(title), reason: 'the server does not have the task we pushed');
+    expect(
+      titles,
+      contains(title),
+      reason: 'the server does not have the task we pushed',
+    );
   });
 
   test('a server task reaches the device', () async {
@@ -84,8 +101,13 @@ void main() {
     await repo.setCompleted(task, true);
     await engine.exchange();
 
-    final json = await client.get('/api/v1/tasks/${task.id}') as Map<String, dynamic>;
-    expect(json['completed_at'], isNotNull, reason: 'the server did not record the completion');
+    final json =
+        await client.get('/api/v1/tasks/${task.id}') as Map<String, dynamic>;
+    expect(
+      json['completed_at'],
+      isNotNull,
+      reason: 'the server did not record the completion',
+    );
   });
 
   test('deleting locally removes the task on the server', () async {

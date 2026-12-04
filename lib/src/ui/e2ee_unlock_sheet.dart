@@ -11,7 +11,10 @@ import '../e2ee/session.dart';
 ///
 /// Returns true when the device is unlocked. Accounts without a key record never see
 /// this sheet: [E2eeSession.enabled] is false and nothing asks.
-Future<bool> showE2eeUnlockSheet(BuildContext context, {bool canPostpone = true}) async {
+Future<bool> showE2eeUnlockSheet(
+  BuildContext context, {
+  bool canPostpone = true,
+}) async {
   final session = E2eeSession.instance;
   final record = session.record;
   if (record == null) return true;
@@ -74,7 +77,11 @@ class _UnlockSheetState extends State<_UnlockSheet> {
   Future<void> _submit() async {
     final secret = _secret.text.trim();
     if (secret.isEmpty) {
-      setState(() => _error = _recovery ? 'Enter your recovery key' : 'Enter your passphrase');
+      setState(
+        () => _error = _recovery
+            ? 'Enter your recovery key'
+            : 'Enter your passphrase',
+      );
       return;
     }
     setState(() {
@@ -92,7 +99,10 @@ class _UnlockSheetState extends State<_UnlockSheet> {
     } on E2eeError catch (e) {
       setState(() => _error = e.message);
     } on Object {
-      setState(() => _error = 'Could not unlock with that ${_recovery ? 'recovery key' : 'passphrase'}');
+      setState(
+        () => _error =
+            'Could not unlock with that ${_recovery ? 'recovery key' : 'passphrase'}',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -148,7 +158,10 @@ class _UnlockSheetState extends State<_UnlockSheet> {
               Icon(Icons.lock_outline, color: theme.colorScheme.primary),
               const SizedBox(width: 10),
               Expanded(
-                child: Text('This account is encrypted', style: theme.textTheme.titleLarge),
+                child: Text(
+                  'This account is encrypted',
+                  style: theme.textTheme.titleLarge,
+                ),
               ),
             ],
           ),
@@ -194,11 +207,17 @@ class _UnlockSheetState extends State<_UnlockSheet> {
             children: [
               Expanded(
                 child: TextButton(
-                  onPressed: _busy ? null : () => setState(() {
-                    _recovery = !_recovery;
-                    _error = null;
-                  }),
-                  child: Text(_recovery ? 'Use the passphrase' : 'Forgot it? Use the recovery key'),
+                  onPressed: _busy
+                      ? null
+                      : () => setState(() {
+                          _recovery = !_recovery;
+                          _error = null;
+                        }),
+                  child: Text(
+                    _recovery
+                        ? 'Use the passphrase'
+                        : 'Forgot it? Use the recovery key',
+                  ),
                 ),
               ),
             ],
@@ -207,7 +226,11 @@ class _UnlockSheetState extends State<_UnlockSheet> {
           FilledButton(
             onPressed: _busy ? null : _submit,
             child: _busy
-                ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    height: 18,
+                    width: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const Text('Unlock'),
           ),
           if (widget.canPostpone) ...[

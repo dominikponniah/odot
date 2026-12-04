@@ -22,7 +22,8 @@ List<(String, Task)> occurrencesBetween(
 
     if (parsed == null || !parsed.ok) {
       // One-off (or a rule we cannot read): only its own due date can place it.
-      if (due != null && due.compareTo(from) >= 0 && due.compareTo(to) <= 0) out.add((due, task));
+      if (due != null && due.compareTo(from) >= 0 && due.compareTo(to) <= 0)
+        out.add((due, task));
       continue;
     }
 
@@ -38,7 +39,13 @@ List<(String, Task)> occurrencesBetween(
     // one occurrence from a window that opens after an older due date must still
     // return it. The step guard only stops a rule that cannot advance.
     var added = 0;
-    for (var guard = 0; day.compareTo(to) <= 0 && added < maxPerTask && guard < maxPerTask * 4 + 400; guard++) {
+    for (
+      var guard = 0;
+      day.compareTo(to) <= 0 &&
+          added < maxPerTask &&
+          guard < maxPerTask * 4 + 400;
+      guard++
+    ) {
       if (until != null && day.compareTo(until) > 0) break;
       if (day.compareTo(from) >= 0) {
         out.add((day, task));
@@ -90,7 +97,8 @@ String _nextDay(String day) => _shift(day, 1);
 String _previousDay(String day) => _shift(day, -1);
 
 /// `day` shifted by whole months, clamped to the first of the month.
-String firstOfMonth(String day, int monthDelta) {  final parsed = DateTime.tryParse(day) ?? DateTime.now();
+String firstOfMonth(String day, int monthDelta) {
+  final parsed = DateTime.tryParse(day) ?? DateTime.now();
   final shifted = DateTime(parsed.year, parsed.month + monthDelta, 1);
   return '${shifted.year.toString().padLeft(4, '0')}-'
       '${shifted.month.toString().padLeft(2, '0')}-01';

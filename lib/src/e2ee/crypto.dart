@@ -37,7 +37,9 @@ class E2eeError implements Exception {
 
 Uint8List randomBytes(int count) {
   final random = Random.secure();
-  return Uint8List.fromList(List<int>.generate(count, (_) => random.nextInt(256)));
+  return Uint8List.fromList(
+    List<int>.generate(count, (_) => random.nextInt(256)),
+  );
 }
 
 Uint8List aadFor(String entity, String entityId, String field) =>
@@ -48,13 +50,25 @@ Uint8List _stampBytes(int stamp) {
   return bytes.buffer.asUint8List();
 }
 
-Uint8List _aadForV2(String entity, String entityId, String field, Uint8List stamp) =>
-    Uint8List.fromList([
-      ...utf8.encode('opentodo/e2ee/v2\u0000$entity\u0000$entityId\u0000$field\u0000'),
-      ...stamp,
-    ]);
+Uint8List _aadForV2(
+  String entity,
+  String entityId,
+  String field,
+  Uint8List stamp,
+) => Uint8List.fromList([
+  ...utf8.encode(
+    'opentodo/e2ee/v2\u0000$entity\u0000$entityId\u0000$field\u0000',
+  ),
+  ...stamp,
+]);
 
-Uint8List _gcm({required bool encrypt, required Uint8List key, required Uint8List nonce, required List<int> data, required Uint8List aad}) {
+Uint8List _gcm({
+  required bool encrypt,
+  required Uint8List key,
+  required Uint8List nonce,
+  required List<int> data,
+  required Uint8List aad,
+}) {
   final cipher = GCMBlockCipher(AESEngine())
     ..init(encrypt, AEADParameters(KeyParameter(key), 128, nonce, aad));
   return cipher.process(Uint8List.fromList(data));
@@ -101,7 +115,8 @@ String decryptValue({
       throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
     }
     final raw = unb64url(value.substring(prefixV2.length));
-    if (raw.length < 8 + 12 + 16) throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
+    if (raw.length < 8 + 12 + 16)
+      throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
     final stampBytes = Uint8List.sublistView(raw, 0, 8);
     final stamp = ByteData.sublistView(stampBytes).getUint64(0, Endian.big);
     if (stamp <= 0 || stamp > _maxV2Stamp || stamp != ts) {
@@ -126,7 +141,8 @@ String decryptValue({
     throw const E2eeError('not_encrypted', 'this value is not a ciphertext');
   }
   final raw = unb64url(value.substring(prefixV1.length));
-  if (raw.length < 12 + 16) throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
+  if (raw.length < 12 + 16)
+    throw const E2eeError('cannot_decrypt', '[Cannot decrypt]');
   final nonce = Uint8List.sublistView(raw, 0, 12);
   final sealed = Uint8List.sublistView(raw, 12);
   try {
@@ -157,7 +173,10 @@ String encryptValueV2({
   Uint8List? nonce,
 }) {
   if (ts <= 0 || ts > _maxV2Stamp) {
-    throw const E2eeError('invalid_stamp', 'the operation timestamp is out of range');
+    throw const E2eeError(
+      'invalid_stamp',
+      'the operation timestamp is out of range',
+    );
   }
   final n = nonce ?? randomBytes(12);
   final stamp = _stampBytes(ts);
@@ -185,7 +204,10 @@ const _tagBytes = 16;
 
 Uint8List _fileNonce(Uint8List prefix, int index, bool finalChunk) {
   if (index >= (1 << 24)) {
-    throw const E2eeError('file_too_large', 'the file is too large for the attachment envelope');
+    throw const E2eeError(
+      'file_too_large',
+      'the file is too large for the attachment envelope',
+    );
   }
   final nonce = Uint8List(12)..setAll(0, prefix);
   nonce[8] = (index >> 16) & 0xff;
@@ -209,9 +231,11 @@ Uint8List encryptFileBytes({
   Uint8List? prefix,
   int chunkSize = fileChunkSize,
 }) {
-  if (chunkSize <= 0) throw const E2eeError('bad_file_size', 'the chunk size must be positive');
+  if (chunkSize <= 0)
+    throw const E2eeError('bad_file_size', 'the chunk size must be positive');
   final p = prefix ?? randomBytes(8);
-  if (p.length != 8) throw const E2eeError('bad_file_prefix', 'the file prefix must be 8 bytes');
+  if (p.length != 8)
+    throw const E2eeError('bad_file_prefix', 'the file prefix must be 8 bytes');
   final header = Uint8List(_fileHeaderLength)
     ..setAll(0, utf8.encode(fileMagic))
     ..setAll(9, p);
@@ -219,7 +243,7 @@ Uint8List encryptFileBytes({
   size.setUint32(5, chunkSize, Endian.big);
   final aad = _fileAad(attachmentId, header);
   final out = BytesBuilder(copy: false)..add(header);
-  for (var index = 0;; index++) {
+  for (var index = 0; ; index++) {
     final start = index * chunkSize;
     final end = min(start + chunkSize, plaintext.length);
     final finalChunk = end == plaintext.length;
@@ -246,14 +270,24 @@ Uint8List decryptFileBytes({
   required Uint8List envelope,
 }) {
   if (envelope.length < _fileHeaderLength + _tagBytes) {
-    throw const E2eeError('cannot_decrypt_file', 'the file is too short to be an attachment');
+    throw const E2eeError(
+      'cannot_decrypt_file',
+      'the file is too short to be an attachment',
+    );
   }
   if (utf8.decode(envelope.sublist(0, 5)) != fileMagic) {
-    throw const E2eeError('cannot_decrypt_file', 'this is not an Odot attachment; the app may need an update');
+    throw const E2eeError(
+      'cannot_decrypt_file',
+      'this is not an Odot attachment; the app may need an update',
+    );
   }
   final header = envelope.sublist(0, _fileHeaderLength);
   final chunkSize = ByteData.sublistView(header).getUint32(5, Endian.big);
-  if (chunkSize == 0) throw const E2eeError('cannot_decrypt_file', 'the file has an invalid chunk size');
+  if (chunkSize == 0)
+    throw const E2eeError(
+      'cannot_decrypt_file',
+      'the file has an invalid chunk size',
+    );
   final prefix = header.sublist(9, _fileHeaderLength);
   final aad = _fileAad(attachmentId, header);
   final sealedSize = chunkSize + _tagBytes;
@@ -268,13 +302,15 @@ Uint8List decryptFileBytes({
       throw const E2eeError('cannot_decrypt_file', 'the file is truncated');
     }
     try {
-      out.add(_gcm(
-        encrypt: false,
-        key: key,
-        nonce: _fileNonce(prefix, index, index == count - 1),
-        data: chunk,
-        aad: aad,
-      ));
+      out.add(
+        _gcm(
+          encrypt: false,
+          key: key,
+          nonce: _fileNonce(prefix, index, index == count - 1),
+          data: chunk,
+          aad: aad,
+        ),
+      );
     } on Object {
       throw const E2eeError(
         'cannot_decrypt_file',
@@ -290,13 +326,20 @@ Uint8List decryptFileBytes({
 /// The accepted iteration range the app enforces on a key record. A broken or
 /// hostile server must not be able to weaken the derivation or hang the device.
 void checkIterations(int iterations) {
-  if (iterations < acceptedIterationsMin || iterations > acceptedIterationsMax) {
-    throw E2eeError('bad_iterations',
-        'the key record from the server uses $iterations iterations, outside the accepted range');
+  if (iterations < acceptedIterationsMin ||
+      iterations > acceptedIterationsMax) {
+    throw E2eeError(
+      'bad_iterations',
+      'the key record from the server uses $iterations iterations, outside the accepted range',
+    );
   }
 }
 
-Uint8List derivePassphraseKey(String passphrase, Uint8List salt, int iterations) {
+Uint8List derivePassphraseKey(
+  String passphrase,
+  Uint8List salt,
+  int iterations,
+) {
   final derivator = PBKDF2KeyDerivator(HMac(SHA256Digest(), 64))
     ..init(Pbkdf2Parameters(salt, iterations, 32));
   return derivator.process(Uint8List.fromList(utf8.encode(passphrase)));
@@ -304,7 +347,14 @@ Uint8List derivePassphraseKey(String passphrase, Uint8List salt, int iterations)
 
 Uint8List deriveRecoveryKey(Uint8List raw) {
   final derivator = HKDFKeyDerivator(SHA256Digest())
-    ..init(HkdfParameters(raw, 32, Uint8List(32), Uint8List.fromList(utf8.encode(recoveryInfo))));
+    ..init(
+      HkdfParameters(
+        raw,
+        32,
+        Uint8List(32),
+        Uint8List.fromList(utf8.encode(recoveryInfo)),
+      ),
+    );
   return derivator.process(Uint8List(0));
 }
 
@@ -327,7 +377,10 @@ Uint8List aesKeyWrap(Uint8List kek, Uint8List plain) {
   }
   final n = plain.length ~/ 8;
   final a = Uint8List.fromList(_kwIv);
-  final r = [for (var i = 0; i < n; i++) Uint8List.fromList(plain.sublist(i * 8, i * 8 + 8))];
+  final r = [
+    for (var i = 0; i < n; i++)
+      Uint8List.fromList(plain.sublist(i * 8, i * 8 + 8)),
+  ];
   for (var j = 0; j < 6; j++) {
     for (var i = 0; i < n; i++) {
       final block = Uint8List(16)
@@ -351,7 +404,10 @@ Uint8List aesKeyUnwrap(Uint8List kek, Uint8List wrapped) {
   }
   final n = wrapped.length ~/ 8 - 1;
   final a = Uint8List.fromList(wrapped.sublist(0, 8));
-  final r = [for (var i = 0; i < n; i++) Uint8List.fromList(wrapped.sublist(8 + i * 8, 16 + i * 8))];
+  final r = [
+    for (var i = 0; i < n; i++)
+      Uint8List.fromList(wrapped.sublist(8 + i * 8, 16 + i * 8)),
+  ];
   for (var j = 5; j >= 0; j--) {
     for (var i = n - 1; i >= 0; i--) {
       final t = n * j + i + 1;
@@ -368,7 +424,10 @@ Uint8List aesKeyUnwrap(Uint8List kek, Uint8List wrapped) {
   }
   for (var i = 0; i < 8; i++) {
     if (a[i] != _kwIv[i]) {
-      throw const E2eeError('wrong_secret', 'the passphrase or recovery key is not correct');
+      throw const E2eeError(
+        'wrong_secret',
+        'the passphrase or recovery key is not correct',
+      );
     }
   }
   return Uint8List.fromList([for (final block in r) ...block]);
@@ -401,7 +460,11 @@ Uint8List _fromBase32(String text) {
   var bits = 0;
   for (final char in text.toUpperCase().split('')) {
     final value = _base32Alphabet.indexOf(char);
-    if (value < 0) throw const E2eeError('bad_recovery_key', 'this is not a valid recovery key');
+    if (value < 0)
+      throw const E2eeError(
+        'bad_recovery_key',
+        'this is not a valid recovery key',
+      );
     buffer = (buffer << 5) | value;
     bits += 5;
     if (bits >= 8) {
@@ -414,23 +477,32 @@ Uint8List _fromBase32(String text) {
 }
 
 String _recoveryChecksum(Uint8List raw) =>
-    _base32(Uint8List.fromList(SHA256Digest().process(raw).sublist(0, 3))).substring(0, 4);
+    _base32(Uint8List.fromList(SHA256Digest().process(raw).sublist(0, 3)))
+        .substring(0, 4);
 
 /// 52 base32 characters of the key plus 4 of checksum, in groups of four.
 String recoveryKeyToText(Uint8List raw) {
   final body = _base32(raw);
   final text = '$body${_recoveryChecksum(raw)}';
-  return [for (var i = 0; i < text.length; i += 4) text.substring(i, i + 4)].join('-');
+  return [for (var i = 0; i < text.length; i += 4) text.substring(i, i + 4)]
+      .join('-');
 }
 
 Uint8List recoveryKeyFromText(String text) {
   final clean = text.replaceAll(RegExp(r'[\s-]'), '').toUpperCase();
-  if (clean.length != 56) throw const E2eeError('bad_recovery_key', 'this is not a valid recovery key');
+  if (clean.length != 56)
+    throw const E2eeError(
+      'bad_recovery_key',
+      'this is not a valid recovery key',
+    );
   final body = clean.substring(0, 52);
   final given = clean.substring(52);
   final raw = _fromBase32(body);
   if (raw.length != 32 || _recoveryChecksum(raw) != given) {
-    throw const E2eeError('bad_recovery_key', 'this is not a valid recovery key');
+    throw const E2eeError(
+      'bad_recovery_key',
+      'this is not a valid recovery key',
+    );
   }
   return raw;
 }

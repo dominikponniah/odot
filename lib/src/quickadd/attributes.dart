@@ -103,12 +103,22 @@ ProjectRef? matchProjectPath(String token, List<ProjectRef> projects) {
 
 /// Why a `#token` names no project: none starts with it, or several do
 /// (smart-title-tokens D4).
-({String reason, int? count})? projectMiss(String token, List<ProjectRef> projects) {
-  if (!token.startsWith('#') || token.length < 2 || matchProject(token, projects) != null) return null;
+({String reason, int? count})? projectMiss(
+  String token,
+  List<ProjectRef> projects,
+) {
+  if (!token.startsWith('#') ||
+      token.length < 2 ||
+      matchProject(token, projects) != null)
+    return null;
   final want = foldName(token.substring(1).split('/').last);
   if (want.isEmpty) return null;
-  final n = projects.where((p) => _live(p) && foldName(p.name).startsWith(want)).length;
-  return n > 1 && !token.contains('/') ? (reason: 'ambiguous', count: n) : (reason: 'none', count: null);
+  final n = projects
+      .where((p) => _live(p) && foldName(p.name).startsWith(want))
+      .length;
+  return n > 1 && !token.contains('/')
+      ? (reason: 'ambiguous', count: n)
+      : (reason: 'none', count: null);
 }
 
 final RegExp _labelTrailing = RegExp(r'[,;]+$');
@@ -122,7 +132,10 @@ String? matchLabel(String token) {
 
 /// `p1`–`p4` (any case) → priority.
 int? matchPriority(String token) {
-  final m = RegExp(r'^p([1-4])$', caseSensitive: false).firstMatch(token.replaceFirst(_labelTrailing, ''));
+  final m = RegExp(
+    r'^p([1-4])$',
+    caseSensitive: false,
+  ).firstMatch(token.replaceFirst(_labelTrailing, ''));
   return m == null ? null : int.parse(m[1]!);
 }
 
@@ -130,7 +143,10 @@ int? matchPriority(String token) {
 /// trailing comma dropped → the energy (task-energy D4); null otherwise, so `~6`
 /// stays text.
 String? matchEnergy(String token) {
-  final m = RegExp(r'^~([a-z]+)$', caseSensitive: false).firstMatch(token.replaceFirst(_labelTrailing, ''));
+  final m = RegExp(
+    r'^~([a-z]+)$',
+    caseSensitive: false,
+  ).firstMatch(token.replaceFirst(_labelTrailing, ''));
   if (m == null) return null;
   final w = m[1]!.toLowerCase();
   for (final e in ['deep', 'medium', 'low']) {
@@ -139,9 +155,12 @@ String? matchEnergy(String token) {
   return null;
 }
 
-const String _spentPart = r'(\d+(?:[.,]\d+)?h(?:\d{1,2}(?:m|min)?)?|\d+(?:m|min|mins|minutes))';
+const String _spentPart =
+    r'(\d+(?:[.,]\d+)?h(?:\d{1,2}(?:m|min)?)?|\d+(?:m|min|mins|minutes))';
 final RegExp _spentRe = RegExp('^$_spentPart/$_spentPart\$');
-final RegExp _spentHours = RegExp(r'^(\d+(?:[.,]\d+)?)h(?:(\d{1,2})(?:m|min)?)?$');
+final RegExp _spentHours = RegExp(
+  r'^(\d+(?:[.,]\d+)?)h(?:(\d{1,2})(?:m|min)?)?$',
+);
 final RegExp _spentMinutes = RegExp(r'^(\d+)(?:m|min|mins|minutes)$');
 
 /// One part of a spent token in minutes, or null (both parts carry a unit).
@@ -163,14 +182,20 @@ int? _spentPartOf(String s) {
 /// `30m/2h`, `1h/1h30`, `45min/2h`. Both parts need a unit, so a day-month date
 /// such as `30/12` never matches, and there is no `+`.
 ({int spent, int estimate})? matchSpent(String token) {
-  final m = _spentRe.firstMatch(token.replaceFirst(_labelTrailing, '').toLowerCase());
+  final m = _spentRe.firstMatch(
+    token.replaceFirst(_labelTrailing, '').toLowerCase(),
+  );
   if (m == null) return null;
   final spent = _spentPartOf(m[1]!);
   final estimate = _spentPartOf(m[2]!);
-  return spent != null && estimate != null ? (spent: spent, estimate: estimate) : null;
+  return spent != null && estimate != null
+      ? (spent: spent, estimate: estimate)
+      : null;
 }
 
-final RegExp _durationHours = RegExp(r'^(\d+(?:[.,]\d+)?)h(?:(\d{1,2})(?:m|min)?)?$');
+final RegExp _durationHours = RegExp(
+  r'^(\d+(?:[.,]\d+)?)h(?:(\d{1,2})(?:m|min)?)?$',
+);
 final RegExp _durationMinutes = RegExp(r'^(\d+)(m|min|mins|minutes)$');
 final RegExp _durationBare = RegExp(r'^(\d+)$');
 
@@ -202,6 +227,7 @@ int? matchDuration(String token, {required bool bareHourIsTime}) {
       if (bare != null) minutes = int.parse(bare[1]!);
     }
   }
-  if (minutes == null || minutes < 1 || minutes > maxEstimateMinutes) return null;
+  if (minutes == null || minutes < 1 || minutes > maxEstimateMinutes)
+    return null;
   return minutes;
 }

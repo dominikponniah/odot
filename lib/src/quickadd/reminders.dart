@@ -12,13 +12,13 @@ import 'vocab/index.dart';
 /// wall-clock moment.
 class ReminderPhrase {
   const ReminderPhrase.offset(int this.minutes)
-      : kind = 'offset',
-        date = null,
-        time = null;
+    : kind = 'offset',
+      date = null,
+      time = null;
 
   const ReminderPhrase.moment({this.date, required String this.time})
-      : kind = 'moment',
-        minutes = null;
+    : kind = 'moment',
+      minutes = null;
 
   /// 'offset' or 'moment'.
   final String kind;
@@ -38,24 +38,39 @@ class ReminderPhrase {
 
   @override
   bool operator ==(Object other) =>
-      other is ReminderPhrase && other.kind == kind && other.minutes == minutes && other.date == date && other.time == time;
+      other is ReminderPhrase &&
+      other.kind == kind &&
+      other.minutes == minutes &&
+      other.date == date &&
+      other.time == time;
 
   @override
   int get hashCode => Object.hash(kind, minutes, date, time);
 
   @override
-  String toString() => kind == 'offset' ? 'ReminderPhrase.offset($minutes)' : 'ReminderPhrase.moment($date, $time)';
+  String toString() => kind == 'offset'
+      ? 'ReminderPhrase.offset($minutes)'
+      : 'ReminderPhrase.moment($date, $time)';
 }
 
 class ReminderMatch {
-  const ReminderMatch({required this.reminder, required this.from, required this.to});
+  const ReminderMatch({
+    required this.reminder,
+    required this.from,
+    required this.to,
+  });
 
   final ReminderPhrase reminder;
   final int from;
   final int to;
 }
 
-const Map<String, int> _unitMinutes = {'minute': 1, 'hour': 60, 'day': 1440, 'week': 10080};
+const Map<String, int> _unitMinutes = {
+  'minute': 1,
+  'hour': 60,
+  'day': 1440,
+  'week': 10080,
+};
 
 ({int n, int minutes})? _offsetUnitAt(List<Token> tokens, int i, Vocabulary v) {
   for (final unit in ['minute', 'hour', 'day', 'week']) {
@@ -74,7 +89,8 @@ const Map<String, int> _unitMinutes = {'minute': 1, 'hour': 60, 'day': 1440, 'we
     final count = countAt(tokens, k, v);
     if (count != null) {
       final unit = _offsetUnitAt(tokens, k + count.n, v);
-      if (unit != null) amount = (n: count.n + unit.n, minutes: count.count * unit.minutes);
+      if (unit != null)
+        amount = (n: count.n + unit.n, minutes: count.count * unit.minutes);
     }
     final t = k >= 0 && k < tokens.length ? tokens[k] : null;
     if (amount == null && t != null && !t.quoted) {
@@ -82,21 +98,34 @@ const Map<String, int> _unitMinutes = {'minute': 1, 'hour': 60, 'day': 1440, 'we
       if (m != null) amount = (n: 1, minutes: m);
     }
     if (amount == null || amount.minutes <= 0) continue;
-    final before = phraseAt(tokens, k + amount.n, v.beforeWords, '${v.code}:rbefore');
-    final after = before != 0 ? 0 : phraseAt(tokens, k + amount.n, v.afterWords, '${v.code}:rafter');
+    final before = phraseAt(
+      tokens,
+      k + amount.n,
+      v.beforeWords,
+      '${v.code}:rbefore',
+    );
+    final after = before != 0
+        ? 0
+        : phraseAt(tokens, k + amount.n, v.afterWords, '${v.code}:rafter');
     if (before == 0 && after == 0) continue;
     final n = amount.n + (before != 0 ? before : after);
-    if (best == null || n > best.n) best = (n: n, minutes: before != 0 ? -amount.minutes : amount.minutes);
+    if (best == null || n > best.n)
+      best = (n: n, minutes: before != 0 ? -amount.minutes : amount.minutes);
   }
   return best;
 }
 
 /// A moment at token k: [date] time or time [date].
-({int n, String? date, String time})? _momentAt(List<Token> tokens, int k, DateContext ctx) {
+({int n, String? date, String time})? _momentAt(
+  List<Token> tokens,
+  int k,
+  DateContext ctx,
+) {
   final dateFirst = matchDateAt(tokens, k, ctx);
   if (dateFirst != null) {
     final item = matchTimeAt(tokens, dateFirst.to, ctx);
-    if (item != null) return (n: item.to - k, date: dateFirst.date, time: item.time);
+    if (item != null)
+      return (n: item.to - k, date: dateFirst.date, time: item.time);
   }
   final entry = matchTimeAt(tokens, k, ctx);
   if (entry == null) return null;
@@ -116,30 +145,42 @@ ReminderMatch? matchReminderAt(List<Token> tokens, int i, DateContext ctx) {
   }
   if (word == 0) return null;
   final r = parseReminderAt(tokens, i + word, ctx);
-  return r == null ? null : ReminderMatch(reminder: r.reminder, from: i, to: r.to);
+  return r == null
+      ? null
+      : ReminderMatch(reminder: r.reminder, from: i, to: r.to);
 }
 
 /// The reminder body (offset or moment) at token k, without the reminder word.
-({ReminderPhrase reminder, int to})? parseReminderAt(List<Token> tokens, int k, DateContext ctx) {
+({ReminderPhrase reminder, int to})? parseReminderAt(
+  List<Token> tokens,
+  int k,
+  DateContext ctx,
+) {
   final off = _offsetAt(tokens, k, ctx);
   final mom = _momentAt(tokens, k, ctx);
   if (off != null && (mom == null || off.n >= mom.n)) {
     return (reminder: ReminderPhrase.offset(off.minutes), to: k + off.n);
   }
-  if (mom != null) return (reminder: ReminderPhrase.moment(date: mom.date, time: mom.time), to: k + mom.n);
+  if (mom != null)
+    return (
+      reminder: ReminderPhrase.moment(date: mom.date, time: mom.time),
+      to: k + mom.n,
+    );
   return null;
 }
 
 /// How a typed reminder is stored once the due date is known (design D3).
 class ResolvedReminder {
   const ResolvedReminder.relative(int this.offsetMinutes)
-      : kind = 'relative',
-        date = null,
-        time = null;
+    : kind = 'relative',
+      date = null,
+      time = null;
 
-  const ResolvedReminder.absolute({required String this.date, required String this.time})
-      : kind = 'absolute',
-        offsetMinutes = null;
+  const ResolvedReminder.absolute({
+    required String this.date,
+    required String this.time,
+  }) : kind = 'absolute',
+       offsetMinutes = null;
 
   /// 'relative' or 'absolute'.
   final String kind;
@@ -162,19 +203,31 @@ int _minutesOf(String hhmm) {
 /// moment is relative to the due time (09:00 for a date-only due) on wall-clock
 /// days and minutes; without a due a moment is absolute, its date today, or
 /// tomorrow when the time has passed.
-ResolvedReminder resolveReminder(ReminderPhrase r, Map<String, Object?>? due, String today, String now) {
+ResolvedReminder resolveReminder(
+  ReminderPhrase r,
+  Map<String, Object?>? due,
+  String today,
+  String now,
+) {
   if (r.kind == 'offset') return ResolvedReminder.relative(r.minutes!);
   if (due != null) {
-    final dueAt = _dayNumberOf(due['date'] as String) * 1440 + _minutesOf((due['time'] as String?) ?? '09:00');
-    final at = _dayNumberOf(r.date ?? due['date'] as String) * 1440 + _minutesOf(r.time!);
+    final dueAt =
+        _dayNumberOf(due['date'] as String) * 1440 +
+        _minutesOf((due['time'] as String?) ?? '09:00');
+    final at =
+        _dayNumberOf(r.date ?? due['date'] as String) * 1440 +
+        _minutesOf(r.time!);
     return ResolvedReminder.relative(at - dueAt);
   }
-  if (r.date != null) return ResolvedReminder.absolute(date: r.date!, time: r.time!);
-  if (_minutesOf(r.time!) > _minutesOf(now)) return ResolvedReminder.absolute(date: today, time: r.time!);
+  if (r.date != null)
+    return ResolvedReminder.absolute(date: r.date!, time: r.time!);
+  if (_minutesOf(r.time!) > _minutesOf(now))
+    return ResolvedReminder.absolute(date: today, time: r.time!);
   final p = today.split('-').map(int.parse).toList();
   final next = DateTime.utc(p[0], p[1], p[2] + 1);
   return ResolvedReminder.absolute(
-    date: '${next.year.toString().padLeft(4, '0')}-${next.month.toString().padLeft(2, '0')}-${next.day.toString().padLeft(2, '0')}',
+    date:
+        '${next.year.toString().padLeft(4, '0')}-${next.month.toString().padLeft(2, '0')}-${next.day.toString().padLeft(2, '0')}',
     time: r.time!,
   );
 }

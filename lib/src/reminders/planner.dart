@@ -73,11 +73,14 @@ List<PlannedReminder> planReminders(
       if (!task.isDeleted && task.isCompleted && task.raw['series_id'] != null)
         '${task.raw['series_id']}|${task.raw['occurrence_date']}',
   };
-  final candidates = tasks.where((task) =>
-      !task.isDeleted &&
-      !task.isCompleted &&
-      task.raw['series_id'] == null && // a finished occurrence is history, not a reminder
-      task.dueDate != null);
+  final candidates = tasks.where(
+    (task) =>
+        !task.isDeleted &&
+        !task.isCompleted &&
+        task.raw['series_id'] ==
+            null && // a finished occurrence is history, not a reminder
+        task.dueDate != null,
+  );
 
   final out = <PlannedReminder>[];
   for (final (day, task) in occurrencesBetween(candidates, from, to)) {
@@ -92,39 +95,72 @@ List<PlannedReminder> planReminders(
     if (finished.contains('${task.id}|$day')) continue;
 
     final snoozeKey = '${task.id}|$day';
-    final base = tz.TZDateTime(zone, date.year, date.month, date.day, hour, minute);
-    final at = snoozedUntil[snoozeKey] ??
+    final base = tz.TZDateTime(
+      zone,
+      date.year,
+      date.month,
+      date.day,
+      hour,
+      minute,
+    );
+    final at =
+        snoozedUntil[snoozeKey] ??
         base.subtract(Duration(minutes: offsets[task.id] ?? 0));
     if (!at.isAfter(now)) continue;
 
-    out.add(PlannedReminder(
-      id: reminderId(task.id, day),
-      taskId: task.id,
-      day: day,
-      at: at,
-      title: task.title.isEmpty ? 'Task' : task.title,
-      body: _body(task, day, today, time, projectNames),
-    ));
+    out.add(
+      PlannedReminder(
+        id: reminderId(task.id, day),
+        taskId: task.id,
+        day: day,
+        at: at,
+        title: task.title.isEmpty ? 'Task' : task.title,
+        body: _body(task, day, today, time, projectNames),
+      ),
+    );
   }
   out.sort((a, b) => a.at.compareTo(b.at));
   return out.take(maxCount).toList();
 }
 
 /// `Project · Today 9:00` — the project when there is one, then the day and time.
-String _body(Task task, String day, String today, String time, Map<String, String> projectNames) {
+String _body(
+  Task task,
+  String day,
+  String today,
+  String time,
+  Map<String, String> projectNames,
+) {
   final project = projectNames[task.projectId ?? ''];
   final when = day == today ? 'Today' : _shortDay(day);
   final clock = time;
-  return [if (project != null && project.isNotEmpty) project, '$when $clock'].join(' · ');
+  return [
+    if (project != null && project.isNotEmpty) project,
+    '$when $clock',
+  ].join(' · ');
 }
 
 String _shortDay(String day) {
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
   final date = DateTime.tryParse(day);
   if (date == null) return day;
   return '${date.day} ${months[date.month - 1]}';
 }
 
-String _iso(DateTime value) => '${value.year.toString().padLeft(4, '0')}-'
+String _iso(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-'
     '${value.month.toString().padLeft(2, '0')}-'
     '${value.day.toString().padLeft(2, '0')}';

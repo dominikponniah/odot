@@ -19,9 +19,15 @@ const QuickAddSettings defaultQuickAddSettings = QuickAddSettings();
 /// The language tags handed to the parser: the device's explicit list, else the
 /// interface language (omitted or 'system' when none is chosen) followed by the
 /// device's languages. English is always active.
-List<String> resolveLanguages(QuickAddSettings s, List<String> device, [String? language]) {
+List<String> resolveLanguages(
+  QuickAddSettings s,
+  List<String> device, [
+  String? language,
+]) {
   if (s.languages != null) return activeLanguages(s.languages!);
-  return activeLanguages(language != null && language != 'system' ? [language, ...device] : device);
+  return activeLanguages(
+    language != null && language != 'system' ? [language, ...device] : device,
+  );
 }
 
 /// What decided the numeric date order.
@@ -35,16 +41,24 @@ enum DayMonthOrderSource { dateFormat, language }
   Map<String, Object?>? prefs,
 ]) {
   final format = prefs?['date_format'];
-  if (format == 'day-month') return (order: DayMonthOrder.dm, source: DayMonthOrderSource.dateFormat);
-  if (format == 'month-day') return (order: DayMonthOrder.md, source: DayMonthOrderSource.dateFormat);
-  return (order: _languageDayMonthOrder(s, device), source: DayMonthOrderSource.language);
+  if (format == 'day-month')
+    return (order: DayMonthOrder.dm, source: DayMonthOrderSource.dateFormat);
+  if (format == 'month-day')
+    return (order: DayMonthOrder.md, source: DayMonthOrderSource.dateFormat);
+  return (
+    order: _languageDayMonthOrder(s, device),
+    source: DayMonthOrderSource.language,
+  );
 }
 
 /// Numeric date order: the date format preference, else M/D only when the first
 /// preference is US-style English ("en", "en-US"), D/M for every other bundled
 /// language and for English outside the US.
-DayMonthOrder resolveDayMonthOrder(QuickAddSettings s, List<String> device, [Map<String, Object?>? prefs]) =>
-    dayMonthOrderSource(s, device, prefs).order;
+DayMonthOrder resolveDayMonthOrder(
+  QuickAddSettings s,
+  List<String> device, [
+  Map<String, Object?>? prefs,
+]) => dayMonthOrderSource(s, device, prefs).order;
 
 DayMonthOrder _languageDayMonthOrder(QuickAddSettings s, List<String> device) {
   String? first;
@@ -52,7 +66,9 @@ DayMonthOrder _languageDayMonthOrder(QuickAddSettings s, List<String> device) {
     if (s.languages!.isNotEmpty) first = s.languages![0];
   } else {
     for (final t in device) {
-      if (vocabularies.containsKey(t.toLowerCase().split(RegExp('[-_]')).first)) {
+      if (vocabularies.containsKey(
+        t.toLowerCase().split(RegExp('[-_]')).first,
+      )) {
         first = t;
         break;
       }
@@ -62,7 +78,10 @@ DayMonthOrder _languageDayMonthOrder(QuickAddSettings s, List<String> device) {
   final parts = first.toLowerCase().split(RegExp('[-_]'));
   final lang = parts[0];
   final region = parts.length > 1 ? parts[1] : null;
-  if (lang == 'en') return region == null || region == 'us' ? DayMonthOrder.md : DayMonthOrder.dm;
+  if (lang == 'en')
+    return region == null || region == 'us'
+        ? DayMonthOrder.md
+        : DayMonthOrder.dm;
   return vocabularies[lang]?.dayMonthOrder ?? DayMonthOrder.md;
 }
 

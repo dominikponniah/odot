@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 /// matching set, so the everyday ones are mapped here and anything else falls
 /// back to a generic workspace mark — better than the sprout every workspace used
 /// to show, whatever its owner chose.
-IconData workspaceIcon(String name) => _icons[name] ?? Icons.workspaces_outlined;
+IconData workspaceIcon(String name) =>
+    _icons[name] ?? Icons.workspaces_outlined;
 
 /// The names [workspaceIcon] knows, for an icon picker.
 List<String> get workspaceIconNames => _icons.keys.toList();

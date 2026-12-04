@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/ui/format.dart';
+import 'package:odot/src/ui/format.dart';
 
 void main() {
   const today = '2026-11-18'; // a Wednesday

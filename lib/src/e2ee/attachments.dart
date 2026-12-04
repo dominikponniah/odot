@@ -63,7 +63,8 @@ class AttachmentService {
     return dir;
   }
 
-  Future<File> _storedFile(String id) async => File(p.join((await _attachmentsDir()).path, '$id.bin'));
+  Future<File> _storedFile(String id) async =>
+      File(p.join((await _attachmentsDir()).path, '$id.bin'));
 
   Future<List<Attachment>> list(String taskId) => repo.attachments(taskId);
 
@@ -76,23 +77,35 @@ class AttachmentService {
     required Uint8List bytes,
   }) async {
     if (bytes.length > maxFileBytes) {
-      throw const AttachmentError('too_large', 'Files larger than 64 MB are not supported.');
+      throw const AttachmentError(
+        'too_large',
+        'Files larger than 64 MB are not supported.',
+      );
     }
     final personal = await (await E2eeScope.load(db)).personal('task', taskId);
     final encrypt = session.enabled && personal;
     if (encrypt && !session.unlocked) {
-      throw const AttachmentError('locked', 'Unlock encryption on this device before adding a file.');
+      throw const AttachmentError(
+        'locked',
+        'Unlock encryption on this device before adding a file.',
+      );
     }
     final id = Repo.newId();
     final key = session.accountKey;
     final stored = encrypt
-        ? await Isolate.run(() => encryptFileBytes(key: key!, attachmentId: id, plaintext: bytes))
+        ? await Isolate.run(
+            () =>
+                encryptFileBytes(key: key!, attachmentId: id, plaintext: bytes),
+          )
         : bytes;
     if (encrypt && stored.length > bytes.length) {
       // The envelope only adds 16 bytes per MiB; the check is here because the
       // server's limit applies to the stored form.
       if (stored.length - bytes.length > 1024 * 1024) {
-        throw const AttachmentError('too_large', 'The encrypted file is too large.');
+        throw const AttachmentError(
+          'too_large',
+          'The encrypted file is too large.',
+        );
       }
     }
     final file = await _storedFile(id);
@@ -126,15 +139,24 @@ class AttachmentService {
   /// succeeded, which is the same outcome.
   Future<void> upload(String attachmentId) async {
     final attachment = (await _find(attachmentId));
-    if (attachment == null) throw const AttachmentError('not_found', 'That attachment no longer exists.');
+    if (attachment == null)
+      throw const AttachmentError(
+        'not_found',
+        'That attachment no longer exists.',
+      );
     if (attachment.isLink) return;
     final file = await _storedFile(attachment.fileKey);
     if (!await file.exists()) {
-      throw const AttachmentError('missing_file', 'The file is not on this device any more.');
+      throw const AttachmentError(
+        'missing_file',
+        'The file is not on this device any more.',
+      );
     }
     try {
-      await client.putBytes('/api/v1/attachments/${Uri.encodeComponent(attachment.fileKey)}/content',
-          await file.readAsBytes());
+      await client.putBytes(
+        '/api/v1/attachments/${Uri.encodeComponent(attachment.fileKey)}/content',
+        await file.readAsBytes(),
+      );
     } on ApiException catch (e) {
       if (e.code != 'already_uploaded') rethrow;
     }
@@ -157,24 +179,43 @@ class AttachmentService {
   /// encrypted. Nothing is returned unless every chunk passed.
   Future<OpenedAttachment> open(Attachment attachment) async {
     if (attachment.isLink) {
-      throw const AttachmentError('link', 'This attachment is a link, not a file.');
+      throw const AttachmentError(
+        'link',
+        'This attachment is a link, not a file.',
+      );
     }
     if (attachment.encrypted && !session.unlocked) {
-      throw const AttachmentError('locked', 'Unlock encryption to open this file.');
+      throw const AttachmentError(
+        'locked',
+        'Unlock encryption to open this file.',
+      );
     }
     final stored = await client.getBytes(
       '/api/v1/attachments/${Uri.encodeComponent(attachment.fileKey)}/content',
       timeout: const Duration(minutes: 3),
     );
     if (stored.length > maxFileBytes + (2 * 1024 * 1024)) {
-      throw const AttachmentError('too_large', 'This file is too large to open safely.');
+      throw const AttachmentError(
+        'too_large',
+        'This file is too large to open safely.',
+      );
     }
-    if (attachment.sha256.isNotEmpty && sha256Hex(stored) != attachment.sha256) {
-      throw const AttachmentError('check_failed', 'The downloaded file failed its check; nothing was opened.');
+    if (attachment.sha256.isNotEmpty &&
+        sha256Hex(stored) != attachment.sha256) {
+      throw const AttachmentError(
+        'check_failed',
+        'The downloaded file failed its check; nothing was opened.',
+      );
     }
     final key = session.accountKey;
     final bytes = attachment.encrypted
-        ? await Isolate.run(() => decryptFileBytes(key: key!, attachmentId: attachment.fileKey, envelope: stored))
+        ? await Isolate.run(
+            () => decryptFileBytes(
+              key: key!,
+              attachmentId: attachment.fileKey,
+              envelope: stored,
+            ),
+          )
         : stored;
     return OpenedAttachment(bytes, attachment.name, attachment.mime);
   }
@@ -185,7 +226,9 @@ class AttachmentService {
     final dir = Directory(p.join(base.path, 'opened'));
     if (!await dir.exists()) await dir.create(recursive: true);
     final safe = opened.name.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
-    final file = File(p.join(dir.path, '${DateTime.now().microsecondsSinceEpoch}-$safe'));
+    final file = File(
+      p.join(dir.path, '${DateTime.now().microsecondsSinceEpoch}-$safe'),
+    );
     await file.writeAsBytes(opened.bytes, flush: true);
     return file;
   }
@@ -214,17 +257,32 @@ class AttachmentService {
       if (await local.exists()) {
         final stored = await local.readAsBytes();
         plain = old.encrypted
-            ? await Isolate.run(() => decryptFileBytes(key: key!, attachmentId: old.fileKey, envelope: stored))
+            ? await Isolate.run(
+                () => decryptFileBytes(
+                  key: key!,
+                  attachmentId: old.fileKey,
+                  envelope: stored,
+                ),
+              )
             : stored;
       } else {
         if (old.uploadedAt == null) {
-          throw AttachmentError('missing_file', '“${old.name}” is not on this device and was never uploaded.');
+          throw AttachmentError(
+            'missing_file',
+            '“${old.name}” is not on this device and was never uploaded.',
+          );
         }
         plain = (await open(old)).bytes;
       }
       final id = Repo.newId();
       final stored = encrypt
-          ? await Isolate.run(() => encryptFileBytes(key: key!, attachmentId: id, plaintext: plain))
+          ? await Isolate.run(
+              () => encryptFileBytes(
+                key: key!,
+                attachmentId: id,
+                plaintext: plain,
+              ),
+            )
           : plain;
       await (await _storedFile(id)).writeAsBytes(stored, flush: true);
       await repo.createEntity('attachment', id, {
@@ -243,7 +301,12 @@ class AttachmentService {
         'uploaded_at': null,
         'deleted_at': null,
       });
-      await repo.setField('attachment', old.id, 'deleted_at', DateTime.now().millisecondsSinceEpoch);
+      await repo.setField(
+        'attachment',
+        old.id,
+        'deleted_at',
+        DateTime.now().millisecondsSinceEpoch,
+      );
       try {
         await upload(id);
       } on ApiException {
@@ -254,12 +317,20 @@ class AttachmentService {
     }
   }
 
-  Future<void> remove(Attachment attachment) async {    try {
-      await client.delete('/api/v1/attachments/${Uri.encodeComponent(attachment.id)}');
+  Future<void> remove(Attachment attachment) async {
+    try {
+      await client.delete(
+        '/api/v1/attachments/${Uri.encodeComponent(attachment.id)}',
+      );
     } on ApiException {
       // The local tombstone still hides it; the next sync settles the server.
     }
-    await repo.setField('attachment', attachment.id, 'deleted_at', DateTime.now().millisecondsSinceEpoch);
+    await repo.setField(
+      'attachment',
+      attachment.id,
+      'deleted_at',
+      DateTime.now().millisecondsSinceEpoch,
+    );
     try {
       final file = await _storedFile(attachment.fileKey);
       if (await file.exists()) await file.delete();

@@ -43,9 +43,12 @@ class TaskSheet extends StatefulWidget {
 }
 
 class _TaskSheetState extends State<TaskSheet> {
-  late final TextEditingController _title = TextEditingController(text: widget.task.title);
-  late final TextEditingController _notes =
-      TextEditingController(text: widget.task.raw['description']?.toString() ?? '');
+  late final TextEditingController _title = TextEditingController(
+    text: widget.task.title,
+  );
+  late final TextEditingController _notes = TextEditingController(
+    text: widget.task.raw['description']?.toString() ?? '',
+  );
   late bool _completed = widget.task.isCompleted;
   late int _priority = widget.task.priority;
   late String? _projectId = widget.task.projectId;
@@ -77,7 +80,8 @@ class _TaskSheetState extends State<TaskSheet> {
 
   /// A finished occurrence has no rule of its own; these carry the series it came
   /// from, so the sheet can show and edit the real rule.
-  late final String? _seriesId = switch (widget.task.raw['series_id']?.toString()) {
+  late final String? _seriesId = switch (widget.task.raw['series_id']
+      ?.toString()) {
     null || '' => null,
     final value => value,
   };
@@ -107,7 +111,9 @@ class _TaskSheetState extends State<TaskSheet> {
     final row = await widget.repo.db.entity('task', id);
     if (!mounted) return;
     setState(() {
-      _seriesDue = row?['due'] is Map ? Map<String, Object?>.from(row!['due'] as Map) : null;
+      _seriesDue = row?['due'] is Map
+          ? Map<String, Object?>.from(row!['due'] as Map)
+          : null;
       if (_recurrence.isEmpty) {
         _recurrence = row?['recurrence']?.toString() ?? '';
       }
@@ -118,7 +124,11 @@ class _TaskSheetState extends State<TaskSheet> {
   AttachmentService? get _attachmentService {
     final client = widget.repo.engine.client;
     if (widget.authorId.isEmpty) return null;
-    return AttachmentService(repo: widget.repo, client: client, authorId: widget.authorId);
+    return AttachmentService(
+      repo: widget.repo,
+      client: client,
+      authorId: widget.authorId,
+    );
   }
 
   Future<void> _loadAttachments() async {
@@ -148,7 +158,9 @@ class _TaskSheetState extends State<TaskSheet> {
       final messenger = ScaffoldMessenger.of(context);
       await widget.repo.setCompleted(child, true);
       await refreshTaskSurfaces(widget.repo);
-      messenger.showSnackBar(const SnackBar(content: Text('Done for now — it comes round again')));
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Done for now — it comes round again')),
+      );
     } else {
       await widget.repo.setCompleted(child, !child.isCompleted);
       await refreshTaskSurfaces(widget.repo);
@@ -183,7 +195,12 @@ class _TaskSheetState extends State<TaskSheet> {
     for (var i = 0; i < moved.length; i++) {
       final current = (moved[i].raw['position'] as num?)?.toDouble();
       if (current != i.toDouble()) {
-        await widget.repo.setField('task', moved[i].id, 'position', i.toDouble());
+        await widget.repo.setField(
+          'task',
+          moved[i].id,
+          'position',
+          i.toDouble(),
+        );
       }
     }
     await refreshTaskSurfaces(widget.repo);
@@ -212,7 +229,8 @@ class _TaskSheetState extends State<TaskSheet> {
     if (!mounted) return;
     setState(() {
       _sections = sections;
-      if (_sectionId != null && !sections.any((s) => s.id == _sectionId)) _sectionId = null;
+      if (_sectionId != null && !sections.any((s) => s.id == _sectionId))
+        _sectionId = null;
     });
   }
 
@@ -237,7 +255,9 @@ class _TaskSheetState extends State<TaskSheet> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
-    final initial = _due?['date'] != null ? DateTime.tryParse(_due!['date'].toString()) ?? now : now;
+    final initial = _due?['date'] != null
+        ? DateTime.tryParse(_due!['date'].toString()) ?? now
+        : now;
     final picked = await showDatePicker(
       context: context,
       initialDate: initial,
@@ -259,7 +279,13 @@ class _TaskSheetState extends State<TaskSheet> {
       if (exceptionDatesOf(widget.task.id, all).contains(date)) {
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('${friendlyDate(date, _todayIso())} is already done for this series.')));
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                '${friendlyDate(date, _todayIso())} is already done for this series.',
+              ),
+            ),
+          );
         return;
       }
       final shift = oldDate == null ? null : daysBetween(oldDate, date);
@@ -271,7 +297,10 @@ class _TaskSheetState extends State<TaskSheet> {
         String? movedStart;
         String? movedDeadline;
         for (final field in ['start', 'deadline']) {
-          final old = current?.raw[field]?.toString() ?? widget.task.raw[field]?.toString() ?? '';
+          final old =
+              current?.raw[field]?.toString() ??
+              widget.task.raw[field]?.toString() ??
+              '';
           if (old.isEmpty || old == 'someday') continue;
           final moved = _shiftDate(old, shift);
           await widget.repo.setField('task', widget.task.id, field, moved);
@@ -296,7 +325,11 @@ class _TaskSheetState extends State<TaskSheet> {
   static String _shiftDate(String date, int days) {
     final parsed = DateTime.tryParse(date);
     if (parsed == null) return date;
-    final moved = DateTime.utc(parsed.year, parsed.month, parsed.day).add(Duration(days: days));
+    final moved = DateTime.utc(
+      parsed.year,
+      parsed.month,
+      parsed.day,
+    ).add(Duration(days: days));
     return '${moved.year.toString().padLeft(4, '0')}-'
         '${moved.month.toString().padLeft(2, '0')}-'
         '${moved.day.toString().padLeft(2, '0')}';
@@ -330,7 +363,10 @@ class _TaskSheetState extends State<TaskSheet> {
         await _setRepeatDue(result.due);
       }
       if (result.reminderMinutes != reminder) {
-        await widget.repo.setTaskReminderOffset(widget.task, result.reminderMinutes);
+        await widget.repo.setTaskReminderOffset(
+          widget.task,
+          result.reminderMinutes,
+        );
       }
       await refreshTaskSurfaces(widget.repo);
     } on Object catch (e) {
@@ -359,7 +395,12 @@ class _TaskSheetState extends State<TaskSheet> {
       return;
     }
     final canonical = rules.parseRule(rule).canonical ?? rule;
-    await widget.repo.setField('task', _repeatTargetId, 'recurrence', canonical);
+    await widget.repo.setField(
+      'task',
+      _repeatTargetId,
+      'recurrence',
+      canonical,
+    );
     if (mounted) setState(() => _recurrence = canonical);
   }
 
@@ -402,10 +443,14 @@ class _TaskSheetState extends State<TaskSheet> {
     final parts = (current ?? '09:00').split(':');
     final picked = await showTimePicker(
       context: context,
-      initialTime: TimeOfDay(hour: int.tryParse(parts.first) ?? 9, minute: int.tryParse(parts.last) ?? 0),
+      initialTime: TimeOfDay(
+        hour: int.tryParse(parts.first) ?? 9,
+        minute: int.tryParse(parts.last) ?? 0,
+      ),
     );
     if (picked == null) return;
-    final time = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    final time =
+        '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
     final value = <String, Object?>{'date': _due!['date'], 'time': time};
     await widget.repo.setField('task', widget.task.id, 'due', value);
     setState(() => _due = value);
@@ -468,12 +513,18 @@ class _TaskSheetState extends State<TaskSheet> {
             ListTile(
               title: const Text('Someday'),
               subtitle: const Text('Parked until you move it'),
-              trailing: _start == 'someday' ? const Icon(Icons.check_rounded) : null,
+              trailing: _start == 'someday'
+                  ? const Icon(Icons.check_rounded)
+                  : null,
               onTap: () => Navigator.of(context).pop('someday'),
             ),
             ListTile(
               leading: const Icon(Icons.event_available_outlined),
-              title: Text(_start != null && _start != 'someday' ? 'Change date' : 'Pick a date…'),
+              title: Text(
+                _start != null && _start != 'someday'
+                    ? 'Change date'
+                    : 'Pick a date…',
+              ),
               onTap: () => Navigator.of(context).pop('__date'),
             ),
             const SizedBox(height: 8),
@@ -505,13 +556,17 @@ class _TaskSheetState extends State<TaskSheet> {
             children: [
               ListTile(
                 title: const Text('No estimate'),
-                trailing: _estimate == null ? const Icon(Icons.check_rounded) : null,
+                trailing: _estimate == null
+                    ? const Icon(Icons.check_rounded)
+                    : null,
                 onTap: () => Navigator.of(context).pop('__none'),
               ),
               for (final minutes in presets)
                 ListTile(
                   title: Text(durationLabel(minutes)),
-                  trailing: _estimate == minutes ? const Icon(Icons.check_rounded) : null,
+                  trailing: _estimate == minutes
+                      ? const Icon(Icons.check_rounded)
+                      : null,
                   onTap: () => Navigator.of(context).pop('$minutes'),
                 ),
               ListTile(
@@ -528,7 +583,9 @@ class _TaskSheetState extends State<TaskSheet> {
     if (choice == null || !mounted) return;
     int? minutes;
     if (choice == '__custom') {
-      final controller = TextEditingController(text: _estimate?.toString() ?? '');
+      final controller = TextEditingController(
+        text: _estimate?.toString() ?? '',
+      );
       final typed = await showDialog<String>(
         context: context,
         builder: (context) => AlertDialog(
@@ -537,12 +594,21 @@ class _TaskSheetState extends State<TaskSheet> {
             controller: controller,
             autofocus: true,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Minutes', suffixText: 'min'),
+            decoration: const InputDecoration(
+              labelText: 'Minutes',
+              suffixText: 'min',
+            ),
             onSubmitted: (text) => Navigator.of(context).pop(text),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.of(context).pop(controller.text), child: const Text('Set')),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('Set'),
+            ),
           ],
         ),
       );
@@ -552,7 +618,9 @@ class _TaskSheetState extends State<TaskSheet> {
       if (minutes == null || minutes < 1 || minutes > 10080) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Use a whole number of minutes, up to one week.')),
+            const SnackBar(
+              content: Text('Use a whole number of minutes, up to one week.'),
+            ),
           );
         }
         return;
@@ -560,7 +628,12 @@ class _TaskSheetState extends State<TaskSheet> {
     } else if (choice != '__none') {
       minutes = int.tryParse(choice);
     }
-    await widget.repo.setField('task', widget.task.id, 'estimate_minutes', minutes);
+    await widget.repo.setField(
+      'task',
+      widget.task.id,
+      'estimate_minutes',
+      minutes,
+    );
     if (mounted) setState(() => _estimate = minutes);
   }
 
@@ -577,7 +650,9 @@ class _TaskSheetState extends State<TaskSheet> {
           _allLabels.where((label) => label.id == id).first.name,
     ];
     if (names.isEmpty) return 'Labels';
-    return names.length <= 2 ? names.join(', ') : '${names.take(2).join(', ')} +${names.length - 2}';
+    return names.length <= 2
+        ? names.join(', ')
+        : '${names.take(2).join(', ')} +${names.length - 2}';
   }
 
   Future<void> _setLabels(List<String> ids) async {
@@ -595,7 +670,9 @@ class _TaskSheetState extends State<TaskSheet> {
       builder: (context) => StatefulBuilder(
         builder: (context, setSheetState) => SafeArea(
           child: Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(context).viewInsets.bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -645,7 +722,9 @@ class _TaskSheetState extends State<TaskSheet> {
                 if (_allLabels.isEmpty)
                   const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('No labels yet. Type a name above to make one.'),
+                    child: Text(
+                      'No labels yet. Type a name above to make one.',
+                    ),
                   )
                 else
                   Flexible(
@@ -710,23 +789,40 @@ class _TaskSheetState extends State<TaskSheet> {
     try {
       for (final file in picked) {
         final bytes = await file.readAsBytes();
-        final mime = lookupMimeType(file.name, headerBytes: bytes) ?? 'application/octet-stream';
-        await service.add(taskId: widget.task.id, name: file.name, mime: mime, bytes: bytes);
+        final mime =
+            lookupMimeType(file.name, headerBytes: bytes) ??
+            'application/octet-stream';
+        await service.add(
+          taskId: widget.task.id,
+          name: file.name,
+          mime: mime,
+          bytes: bytes,
+        );
       }
       await _loadAttachments();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(picked.length == 1 ? 'File attached.' : '${picked.length} files attached.')),
+          SnackBar(
+            content: Text(
+              picked.length == 1
+                  ? 'File attached.'
+                  : '${picked.length} files attached.',
+            ),
+          ),
         );
       }
     } on AttachmentError catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
     } on Object catch (e) {
       if (mounted) {
-        final message = e is Exception && e.toString().contains('attachments_disabled')
+        final message =
+            e is Exception && e.toString().contains('attachments_disabled')
             ? 'Attachments are turned off on this server.'
             : 'The file could not be attached: $e';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _attachmentsBusy = false);
@@ -746,7 +842,11 @@ class _TaskSheetState extends State<TaskSheet> {
         await service.upload(attachment.id);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Uploaded. The server confirms it on the next sync.')),
+            const SnackBar(
+              content: Text(
+                'Uploaded. The server confirms it on the next sync.',
+              ),
+            ),
           );
         }
         return;
@@ -766,17 +866,24 @@ class _TaskSheetState extends State<TaskSheet> {
         );
       } else {
         await SharePlus.instance.share(
-          ShareParams(files: [XFile(file.path, mimeType: opened.mime)], subject: opened.name),
+          ShareParams(
+            files: [XFile(file.path, mimeType: opened.mime)],
+            subject: opened.name,
+          ),
         );
       }
     } on AttachmentError catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
     } on Object catch (e) {
       if (mounted) {
-        final message = e is Exception && e.toString().contains('attachments_disabled')
+        final message =
+            e is Exception && e.toString().contains('attachments_disabled')
             ? 'Attachments are turned off on this server.'
             : 'The file could not be opened: $e';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _attachmentsBusy = false);
@@ -792,8 +899,14 @@ class _TaskSheetState extends State<TaskSheet> {
         title: const Text('Remove this file?'),
         content: Text(attachment.name),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep')),
-          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Remove')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove'),
+          ),
         ],
       ),
     );
@@ -804,13 +917,17 @@ class _TaskSheetState extends State<TaskSheet> {
 
   String _attachmentState(Attachment attachment) {
     if (attachment.isLink) return 'Link';
-    if (attachment.encrypted && !E2eeSession.instance.unlocked) return 'Encrypted · unlock to open';
+    if (attachment.encrypted && !E2eeSession.instance.unlocked)
+      return 'Encrypted · unlock to open';
     if (attachment.uploadedAt == null) return 'Uploading · tap to retry';
     final kb = attachment.size / 1024;
-    return attachment.encrypted ? '${_sizeLabel(kb)} · encrypted' : _sizeLabel(kb);
+    return attachment.encrypted
+        ? '${_sizeLabel(kb)} · encrypted'
+        : _sizeLabel(kb);
   }
 
-  static String _sizeLabel(double kb) => kb < 1024 ? '${kb.round()} KB' : '${(kb / 1024).toStringAsFixed(1)} MB';
+  static String _sizeLabel(double kb) =>
+      kb < 1024 ? '${kb.round()} KB' : '${(kb / 1024).toStringAsFixed(1)} MB';
 
   Future<void> _pickEnergy() async {
     final choice = await showChoiceSheet<String>(
@@ -842,7 +959,11 @@ class _TaskSheetState extends State<TaskSheet> {
         ChoiceItem(1, 'Priority 1', icon: Icons.flag_rounded),
         ChoiceItem(2, 'Priority 2', icon: Icons.flag_rounded),
         ChoiceItem(3, 'Priority 3', icon: Icons.flag_rounded),
-        ChoiceItem(4, 'Priority 4 (default)', icon: Icons.outlined_flag_rounded),
+        ChoiceItem(
+          4,
+          'Priority 4 (default)',
+          icon: Icons.outlined_flag_rounded,
+        ),
       ],
     );
     if (choice == null || !mounted) return;
@@ -904,7 +1025,12 @@ class _TaskSheetState extends State<TaskSheet> {
   }
 
   Future<void> _clearEstimate() async {
-    await widget.repo.setField('task', widget.task.id, 'estimate_minutes', null);
+    await widget.repo.setField(
+      'task',
+      widget.task.id,
+      'estimate_minutes',
+      null,
+    );
     if (mounted) setState(() => _estimate = null);
   }
 
@@ -983,13 +1109,21 @@ class _TaskSheetState extends State<TaskSheet> {
 
   /// What is set on the task, as chips: tap one to change it, tap its cross to
   /// clear it. The project is always shown, since it says where the task lives.
-  List<ValueChip> _valueChips(String today, String? date, String? time, String? sectionName, ColorScheme scheme) {
+  List<ValueChip> _valueChips(
+    String today,
+    String? date,
+    String? time,
+    String? sectionName,
+    ColorScheme scheme,
+  ) {
     return [
       if (date != null)
         ValueChip(
           icon: Icons.event_rounded,
           label: friendlyDate(date, today),
-          color: (daysBetween(today, date) ?? 0) < 0 ? scheme.error : detailColor(DetailKind.date),
+          color: (daysBetween(today, date) ?? 0) < 0
+              ? scheme.error
+              : detailColor(DetailKind.date),
           onTap: _pickDate,
           onClear: _clearDue,
         ),
@@ -1012,7 +1146,9 @@ class _TaskSheetState extends State<TaskSheet> {
       if (_start != null)
         ValueChip(
           icon: Icons.play_circle_outline,
-          label: _start == 'someday' ? 'Someday' : 'From ${friendlyDate(_start!, today)}',
+          label: _start == 'someday'
+              ? 'Someday'
+              : 'From ${friendlyDate(_start!, today)}',
           color: detailColor(DetailKind.start),
           onTap: _pickStart,
           onClear: _clearStart,
@@ -1122,9 +1258,20 @@ class _TaskSheetState extends State<TaskSheet> {
     );
   }
 
-  Widget _subtaskRow(int index, ThemeData theme, ColorScheme scheme, String today, Map<String, String> labelNames) {
+  Widget _subtaskRow(
+    int index,
+    ThemeData theme,
+    ColorScheme scheme,
+    String today,
+    Map<String, String> labelNames,
+  ) {
     final child = _children[index];
-    final chips = taskDetailChips(child, today: today, scheme: scheme, labelNames: labelNames);
+    final chips = taskDetailChips(
+      child,
+      today: today,
+      scheme: scheme,
+      labelNames: labelNames,
+    );
     return Row(
       key: ValueKey(child.id),
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -1149,8 +1296,12 @@ class _TaskSheetState extends State<TaskSheet> {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w500,
-                      decoration: child.isCompleted ? TextDecoration.lineThrough : null,
-                      color: child.isCompleted ? scheme.onSurfaceVariant : scheme.onSurface,
+                      decoration: child.isCompleted
+                          ? TextDecoration.lineThrough
+                          : null,
+                      color: child.isCompleted
+                          ? scheme.onSurfaceVariant
+                          : scheme.onSurface,
                     ),
                   ),
                   if (chips.isNotEmpty)
@@ -1166,7 +1317,11 @@ class _TaskSheetState extends State<TaskSheet> {
         IconButton(
           tooltip: 'Edit subtask',
           visualDensity: VisualDensity.compact,
-          icon: Icon(Icons.edit_outlined, size: 20, color: scheme.onSurfaceVariant),
+          icon: Icon(
+            Icons.edit_outlined,
+            size: 20,
+            color: scheme.onSurfaceVariant,
+          ),
           onPressed: () => _editChild(child),
         ),
         ReorderableDelayedDragStartListener(
@@ -1176,7 +1331,10 @@ class _TaskSheetState extends State<TaskSheet> {
             label: 'Hold to reorder',
             child: Padding(
               padding: const EdgeInsets.fromLTRB(6, 10, 2, 10),
-              child: Icon(Icons.drag_handle_rounded, color: scheme.onSurfaceVariant),
+              child: Icon(
+                Icons.drag_handle_rounded,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
         ),
@@ -1189,14 +1347,20 @@ class _TaskSheetState extends State<TaskSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final now = DateTime.now();
-    final today = '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    final today =
+        '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
     final date = _due?['date']?.toString();
     final time = _due?['time']?.toString();
-    final sectionName = _sections.where((s) => s.id == _sectionId).firstOrNull?.name;
+    final sectionName = _sections
+        .where((s) => s.id == _sectionId)
+        .firstOrNull
+        ?.name;
     const gutter = EdgeInsets.only(left: 10);
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(6, 0, 16, 12),
@@ -1206,14 +1370,20 @@ class _TaskSheetState extends State<TaskSheet> {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  TaskCheck(done: _completed, priority: _priority, onChanged: _toggleDone),
+                  TaskCheck(
+                    done: _completed,
+                    priority: _priority,
+                    onChanged: _toggleDone,
+                  ),
                   Expanded(
                     child: TextField(
                       controller: _title,
                       minLines: 1,
                       maxLines: 4,
                       style: theme.textTheme.titleLarge?.copyWith(
-                        decoration: _completed ? TextDecoration.lineThrough : null,
+                        decoration: _completed
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                       decoration: const InputDecoration(
                         border: InputBorder.none,
@@ -1232,8 +1402,15 @@ class _TaskSheetState extends State<TaskSheet> {
               Padding(
                 // Same left edge as the icon bar and the notes card below, and the same right edge,
                 // so the chips, the icons and the cards line up as one column.
-                padding: const EdgeInsets.only(left: 10, right: 0, top: 2, bottom: 4),
-                child: ChipGrid(chips: _valueChips(today, date, time, sectionName, scheme)),
+                padding: const EdgeInsets.only(
+                  left: 10,
+                  right: 0,
+                  top: 2,
+                  bottom: 4,
+                ),
+                child: ChipGrid(
+                  chips: _valueChips(today, date, time, sectionName, scheme),
+                ),
               ),
               if (_children.isNotEmpty) ...[
                 const SizedBox(height: 8),
@@ -1327,10 +1504,7 @@ class _TaskSheetState extends State<TaskSheet> {
               const SizedBox(height: 12),
               Padding(
                 padding: gutter,
-                child: NotesField(
-                  controller: _notes,
-                  onSave: _saveNotes,
-                ),
+                child: NotesField(controller: _notes, onSave: _saveNotes),
               ),
               const SizedBox(height: 8),
               Padding(
@@ -1352,7 +1526,13 @@ class _TaskSheetState extends State<TaskSheet> {
                         tooltip: 'Add a file',
                         onPressed: _attachmentsBusy ? null : _addFiles,
                         icon: _attachmentsBusy
-                            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
                             : const Icon(Icons.attach_file_rounded, size: 20),
                       ),
                   ],
@@ -1363,7 +1543,9 @@ class _TaskSheetState extends State<TaskSheet> {
                   padding: const EdgeInsets.fromLTRB(10, 0, 8, 8),
                   child: Text(
                     'No files yet.',
-                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 )
               else
@@ -1375,20 +1557,28 @@ class _TaskSheetState extends State<TaskSheet> {
                       attachment.encrypted && !E2eeSession.instance.unlocked
                           ? Icons.lock_outline
                           : attachment.mime.startsWith('image/')
-                              ? Icons.image_outlined
-                              : attachment.isLink
-                                  ? Icons.link_rounded
-                                  : Icons.insert_drive_file_outlined,
+                          ? Icons.image_outlined
+                          : attachment.isLink
+                          ? Icons.link_rounded
+                          : Icons.insert_drive_file_outlined,
                       size: 20,
                     ),
-                    title: Text(attachment.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    title: Text(
+                      attachment.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(_attachmentState(attachment)),
                     trailing: IconButton(
                       tooltip: 'Remove',
                       icon: const Icon(Icons.close_rounded, size: 18),
-                      onPressed: _attachmentsBusy ? null : () => _removeAttachment(attachment),
+                      onPressed: _attachmentsBusy
+                          ? null
+                          : () => _removeAttachment(attachment),
                     ),
-                    onTap: _attachmentsBusy ? null : () => _openAttachment(attachment),
+                    onTap: _attachmentsBusy
+                        ? null
+                        : () => _openAttachment(attachment),
                   ),
               const SizedBox(height: 4),
               // Three actions and Done used to share a row of labelled buttons, and
@@ -1409,7 +1599,10 @@ class _TaskSheetState extends State<TaskSheet> {
                       color: scheme.onSurfaceVariant,
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => TaskPageScreen(repo: widget.repo, task: widget.task),
+                          builder: (_) => TaskPageScreen(
+                            repo: widget.repo,
+                            task: widget.task,
+                          ),
                         ),
                       ),
                       icon: const Icon(Icons.public_rounded),
@@ -1419,7 +1612,10 @@ class _TaskSheetState extends State<TaskSheet> {
                       color: scheme.onSurfaceVariant,
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => TaskHistoryScreen(task: widget.task, repo: widget.repo),
+                          builder: (_) => TaskHistoryScreen(
+                            task: widget.task,
+                            repo: widget.repo,
+                          ),
                         ),
                       ),
                       icon: const Icon(Icons.history_rounded),

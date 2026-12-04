@@ -8,10 +8,14 @@ class Due {
   final String date;
   final String? time;
 
-  Map<String, Object?> toJson() => {'date': date, if (time != null) 'time': time};
+  Map<String, Object?> toJson() => {
+    'date': date,
+    if (time != null) 'time': time,
+  };
 
   @override
-  bool operator ==(Object other) => other is Due && other.date == date && other.time == time;
+  bool operator ==(Object other) =>
+      other is Due && other.date == date && other.time == time;
 
   @override
   int get hashCode => Object.hash(date, time);

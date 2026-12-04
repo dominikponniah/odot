@@ -24,7 +24,8 @@ class ExportFile {
 
   String get name => p.basename(path);
 
-  String get mime => format == ExportFormat.zip ? 'application/zip' : 'application/json';
+  String get mime =>
+      format == ExportFormat.zip ? 'application/zip' : 'application/json';
 }
 
 /// Downloads `GET /api/v1/export?format=…` to a temporary file.
@@ -46,7 +47,10 @@ class ExportService {
   }) async {
     final http.StreamedResponse response;
     try {
-      response = await client.openStream('/api/v1/export', query: {'format': format.name});
+      response = await client.openStream(
+        '/api/v1/export',
+        query: {'format': format.name},
+      );
     } on Object {
       rethrow;
     }
@@ -64,7 +68,9 @@ class ExportService {
       onProgress?.call(received, total);
     }
     final dir = await (directory ?? getTemporaryDirectory)();
-    final name = format == ExportFormat.zip ? 'opentodo-export.zip' : 'opentodo-export.json';
+    final name = format == ExportFormat.zip
+        ? 'opentodo-export.zip'
+        : 'opentodo-export.json';
     final file = File(p.join(dir.path, name));
     await file.writeAsBytes(builder.takeBytes(), flush: true);
     return ExportFile(file.path, received, format);

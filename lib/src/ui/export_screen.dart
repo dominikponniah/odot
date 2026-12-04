@@ -58,11 +58,14 @@ class _ExportScreenState extends State<ExportScreen> {
       if (mounted) setState(() => _error = 'Export cancelled.');
     } on ApiException catch (e) {
       if (mounted) {
-        setState(() => _error = switch (e.code) {
-              'network' || 'timeout' => 'Could not reach the server.',
-              'insufficient_scope' => 'This token is not allowed to export the account.',
-              _ => e.message.isEmpty ? 'The export failed.' : e.message,
-            });
+        setState(
+          () => _error = switch (e.code) {
+            'network' || 'timeout' => 'Could not reach the server.',
+            'insufficient_scope' =>
+              'This token is not allowed to export the account.',
+            _ => e.message.isEmpty ? 'The export failed.' : e.message,
+          },
+        );
       }
     } on Object catch (e) {
       if (mounted) setState(() => _error = 'The export failed: $e');
@@ -73,13 +76,15 @@ class _ExportScreenState extends State<ExportScreen> {
 
   Future<void> _share(ExportFile file) async {
     final encrypted = E2eeSession.instance.enabled;
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile(file.path, mimeType: file.mime)],
-      subject: 'OpenTodo export',
-      text: encrypted
-          ? 'OpenTodo export (encrypted account: content is ciphertext; the wrapped key is in the file).'
-          : 'OpenTodo export',
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile(file.path, mimeType: file.mime)],
+        subject: 'OpenTodo export',
+        text: encrypted
+            ? 'OpenTodo export (encrypted account: content is ciphertext; the wrapped key is in the file).'
+            : 'OpenTodo export',
+      ),
+    );
   }
 
   @override
@@ -96,7 +101,9 @@ class _ExportScreenState extends State<ExportScreen> {
         children: [
           Text(
             'Download everything this account holds, then share the file with another app.',
-            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 16),
           Card(
@@ -108,7 +115,9 @@ class _ExportScreenState extends State<ExportScreen> {
                   // ignore: deprecated_member_use
                   groupValue: _format,
                   // ignore: deprecated_member_use
-                  onChanged: _busy ? null : (value) => setState(() => _format = value!),
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => _format = value!),
                   title: const Text('ZIP archive'),
                   subtitle: const Text('Tasks, projects and attachment files'),
                 ),
@@ -117,7 +126,9 @@ class _ExportScreenState extends State<ExportScreen> {
                   // ignore: deprecated_member_use
                   groupValue: _format,
                   // ignore: deprecated_member_use
-                  onChanged: _busy ? null : (value) => setState(() => _format = value!),
+                  onChanged: _busy
+                      ? null
+                      : (value) => setState(() => _format = value!),
                   title: const Text('JSON'),
                   subtitle: const Text('One document, no files'),
                 ),
@@ -134,13 +145,20 @@ class _ExportScreenState extends State<ExportScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.lock_outline, size: 18, color: scheme.onErrorContainer),
+                  Icon(
+                    Icons.lock_outline,
+                    size: 18,
+                    color: scheme.onErrorContainer,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'This account is end-to-end encrypted: the export holds ciphertext and the '
                       'wrapped key record. Keep the passphrase safe; without it the file cannot be read.',
-                      style: TextStyle(color: scheme.onErrorContainer, fontSize: 13),
+                      style: TextStyle(
+                        color: scheme.onErrorContainer,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -179,7 +197,9 @@ class _ExportScreenState extends State<ExportScreen> {
             const SizedBox(height: 4),
             Text(
               _done!.path,
-              style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             TextButton.icon(
               onPressed: () => _share(_done!),

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/data/models.dart';
-import 'package:otda/src/data/series.dart';
+import 'package:odot/src/data/models.dart';
+import 'package:odot/src/data/series.dart';
 
 void main() {
   test('an occurrence record carries the metadata the series has', () {

@@ -40,15 +40,15 @@ class SecureBiometricBackend implements BiometricBackend {
       enforceBiometrics: true,
       requireBiometricsPerOperation: true,
       biometricPromptTitle: 'Unlock Odot',
-      biometricPromptSubtitle: 'Use your fingerprint or face to unlock encryption',
+      biometricPromptSubtitle:
+          'Use your fingerprint or face to unlock encryption',
     ),
-    iOptions: IOSOptions(
-      accessControlFlags: [AccessControlFlag.userPresence],
-    ),
+    iOptions: IOSOptions(accessControlFlags: [AccessControlFlag.userPresence]),
   );
 
   @override
-  Future<void> writeIdentity(String value) => _plain.write(key: _identitySlot, value: value);
+  Future<void> writeIdentity(String value) =>
+      _plain.write(key: _identitySlot, value: value);
 
   @override
   Future<String?> readIdentity() => _plain.read(key: _identitySlot);
@@ -57,7 +57,8 @@ class SecureBiometricBackend implements BiometricBackend {
   Future<void> deleteIdentity() => _plain.delete(key: _identitySlot);
 
   @override
-  Future<void> writeKey(String value) => _protected.write(key: _keySlot, value: value);
+  Future<void> writeKey(String value) =>
+      _protected.write(key: _keySlot, value: value);
 
   @override
   Future<String?> readKey() => _protected.read(key: _keySlot);
@@ -72,7 +73,7 @@ class SecureBiometricBackend implements BiometricBackend {
 /// platform key; the next read throws and the copy is dropped.
 class BiometricUnlock {
   BiometricUnlock({BiometricBackend? backend, this.supportedOverride})
-      : _backend = backend ?? SecureBiometricBackend();
+    : _backend = backend ?? SecureBiometricBackend();
 
   static final instance = BiometricUnlock();
 
@@ -80,7 +81,10 @@ class BiometricUnlock {
   final bool? supportedOverride;
 
   bool get supported =>
-      supportedOverride ?? (!kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS));
+      supportedOverride ??
+      (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS));
 
   /// Whether this account key has a wrapped copy here. Reads only the non-secret
   /// identity slot, so it never prompts.
@@ -103,7 +107,9 @@ class BiometricUnlock {
       // biometric prompt later. Reading it back forces that prompt now, so
       // "enabled" only appears after the fingerprint/face actually resolves.
       final raw = await _backend.readKey();
-      final map = raw == null ? null : (jsonDecode(raw) as Map).cast<String, dynamic>();
+      final map = raw == null
+          ? null
+          : (jsonDecode(raw) as Map).cast<String, dynamic>();
       if (map == null || map['id'] != id || map['key'] != b64url(accountKey)) {
         throw StateError('biometric copy did not survive the round trip');
       }
@@ -117,7 +123,11 @@ class BiometricUnlock {
   /// records report 0), and including the wrapped material invalidates the copy
   /// when the passphrase is changed.
   String _identity(KeyRecord record) => digest.sha256
-      .convert(utf8.encode('${record.salt}|${record.wrappedByPassphrase}|${record.createdAt}'))
+      .convert(
+        utf8.encode(
+          '${record.salt}|${record.wrappedByPassphrase}|${record.createdAt}',
+        ),
+      )
       .toString();
 
   /// Unwraps the key. A copy belonging to another key record is deleted rather

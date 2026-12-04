@@ -1,8 +1,8 @@
 // A recurring task must not disappear from Upcoming just because its stored due
 // date has passed: it is listed on its next occurrence instead.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/data/models.dart';
-import 'package:otda/src/data/recurrence.dart';
+import 'package:odot/src/data/models.dart';
+import 'package:odot/src/data/recurrence.dart';
 
 Task task(Map<String, Object?> raw) => Task('t', {'id': 't', ...raw});
 
@@ -22,18 +22,54 @@ void main() {
       'completed_at': 1,
     });
 
-    expect(recurrenceFor(record, [series, record]), 'every day until 2026-12-27');
-    expect(recurrenceLabelOf(recurrenceFor(record, [series, record])), 'every day until 2026-12-27');
-    expect(recurrenceFor(record, [record]), '', reason: 'no series in the replica');
+    expect(
+      recurrenceFor(record, [series, record]),
+      'every day until 2026-12-27',
+    );
+    expect(
+      recurrenceLabelOf(recurrenceFor(record, [series, record])),
+      'every day until 2026-12-27',
+    );
+    expect(
+      recurrenceFor(record, [record]),
+      '',
+      reason: 'no series in the replica',
+    );
     expect(recurrenceFor(series, [series]), 'every day until 2026-12-27');
   });
 
   test('a plain task ahead uses its due date', () {
-    expect(upcomingDay(task({'due': {'date': '2026-11-21'}}), [task({'due': {'date': '2026-11-21'}})], today), '2026-11-21');
+    expect(
+      upcomingDay(
+        task({
+          'due': {'date': '2026-11-21'},
+        }),
+        [
+          task({
+            'due': {'date': '2026-11-21'},
+          }),
+        ],
+        today,
+      ),
+      '2026-11-21',
+    );
   });
 
   test('a plain task in the past is not upcoming', () {
-    expect(upcomingDay(task({'due': {'date': '2026-11-10'}}), [task({'due': {'date': '2026-11-10'}})], today), isNull);
+    expect(
+      upcomingDay(
+        task({
+          'due': {'date': '2026-11-10'},
+        }),
+        [
+          task({
+            'due': {'date': '2026-11-10'},
+          }),
+        ],
+        today,
+      ),
+      isNull,
+    );
   });
 
   test('a monthly task whose due has passed shows its next occurrence', () {
@@ -130,13 +166,21 @@ void main() {
   });
 
   test('an undated task only appears when it repeats', () {
-    expect(upcomingDay(task({'due': null}), [task({'due': null})], today), isNull);
+    expect(
+      upcomingDay(task({'due': null}), [
+        task({'due': null}),
+      ], today),
+      isNull,
+    );
     final recurring = task({'due': null, 'recurrence': 'every month'});
     expect(upcomingDay(recurring, [recurring], today), isNotNull);
   });
 
   test('the rule label is canonical where it parses', () {
-    expect(recurrenceLabel(task({'recurrence': 'Every  2nd  Tuesday'})), 'every 2nd tuesday');
+    expect(
+      recurrenceLabel(task({'recurrence': 'Every  2nd  Tuesday'})),
+      'every 2nd tuesday',
+    );
     expect(isRecurring(task({'recurrence': 'every day'})), isTrue);
     expect(isRecurring(task({})), isFalse);
   });

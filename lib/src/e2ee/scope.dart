@@ -28,7 +28,8 @@ class E2eeScope {
             if (entry is! Map) continue;
             final members = entry['members'];
             final id = entry['projectId']?.toString() ?? '';
-            if (id.isNotEmpty && members is List && members.length > 1) shared.add(id);
+            if (id.isNotEmpty && members is List && members.length > 1)
+              shared.add(id);
           }
         }
       } on FormatException {
@@ -39,7 +40,8 @@ class E2eeScope {
     return E2eeScope._(db, shared);
   }
 
-  bool projectShared(String? projectId) => projectId != null && _sharedProjects.contains(projectId);
+  bool projectShared(String? projectId) =>
+      projectId != null && _sharedProjects.contains(projectId);
 
   Future<Map<String, Object?>?> _entity(String entity, String id) async {
     final key = '$entity:$id';
@@ -67,7 +69,8 @@ class E2eeScope {
       case 'attachment':
       case 'time_entry':
         final taskId = await _ref(entity, id, 'task_id');
-        return taskId == null || !projectShared(await _ref('task', taskId, 'project_id'));
+        return taskId == null ||
+            !projectShared(await _ref('task', taskId, 'project_id'));
       default:
         return true;
     }

@@ -63,11 +63,17 @@ class E2eeSession {
   Future<k.KeyRecord?> fetchRecord(ApiClient client) async {
     e2eeLog('record: asking the server');
     try {
-      final json = await client.get('/api/v1/encryption/keys').timeout(const Duration(seconds: 8));
+      final json = await client
+          .get('/api/v1/encryption/keys')
+          .timeout(const Duration(seconds: 8));
       final map = json is Map ? json['keys'] : null;
-      final fetched = map is Map ? k.KeyRecord.fromJson(map.cast<String, Object?>()) : null;
+      final fetched = map is Map
+          ? k.KeyRecord.fromJson(map.cast<String, Object?>())
+          : null;
       record = fetched;
-      e2eeLog('record: ${fetched == null ? 'none' : 'present, ${fetched.iterations} iterations'}');
+      e2eeLog(
+        'record: ${fetched == null ? 'none' : 'present, ${fetched.iterations} iterations'}',
+      );
       if (fetched == null) {
         // Encryption was turned off on the server: the saved key has nothing left
         // to decrypt and must not survive into a later re-enable.
@@ -75,7 +81,10 @@ class E2eeSession {
         return null;
       }
       await _checkSavedKeyAgainst(fetched);
-      await _storage.write(key: _recordSlot, value: jsonEncode(fetched.toJson()));
+      await _storage.write(
+        key: _recordSlot,
+        value: jsonEncode(fetched.toJson()),
+      );
       return fetched;
     } on ApiException catch (e) {
       if (e.status == 404) {
@@ -99,7 +108,9 @@ class E2eeSession {
     final saved = await _storage.read(key: _recordSlot);
     if (saved != null) {
       try {
-        record ??= k.KeyRecord.fromJson((jsonDecode(saved) as Map).cast<String, Object?>());
+        record ??= k.KeyRecord.fromJson(
+          (jsonDecode(saved) as Map).cast<String, Object?>(),
+        );
       } on Object {
         // a corrupt copy is worthless; the server sends the record again
       }
@@ -107,7 +118,8 @@ class E2eeSession {
     await _restoreSavedKey();
   }
 
-  String _recordTag(k.KeyRecord value) => '${value.salt}|${value.wrappedByPassphrase}|${value.createdAt}';
+  String _recordTag(k.KeyRecord value) =>
+      '${value.salt}|${value.wrappedByPassphrase}|${value.createdAt}';
 
   /// Reads the saved key entry. Supports the old raw-base64 shape as well as the
   /// JSON shape that carries the record it belongs to.
@@ -141,7 +153,11 @@ class E2eeSession {
         }),
       );
 
-  bool _sameSavedAccount(int savedCreatedAt, String savedTag, k.KeyRecord current) {
+  bool _sameSavedAccount(
+    int savedCreatedAt,
+    String savedTag,
+    k.KeyRecord current,
+  ) {
     if (savedTag.isEmpty) return true; // older entry: let the key be used once
     if (savedTag == _recordTag(current)) return true;
     // A passphrase change keeps createdAt and only rewraps the same account key.
@@ -194,18 +210,28 @@ class E2eeSession {
     if (_accountKey != null) await _writeKeyEntry(fetched, _accountKey!);
   }
 
-  Future<void> unlockWithPassphrase(k.KeyRecord fromServer, String passphrase) async {
+  Future<void> unlockWithPassphrase(
+    k.KeyRecord fromServer,
+    String passphrase,
+  ) async {
     // 600,000 PBKDF2 rounds is seconds of pure-Dart hashing: on the UI isolate that
     // is long enough for Android to call the app dead, which is the crash after
     // "Unlock". It runs in its own isolate and only the result comes back.
     e2eeLog('unlock: deriving');
-    final key = await _offUiIsolate(() => k.unlockWithPassphrase(fromServer, passphrase));
+    final key = await _offUiIsolate(
+      () => k.unlockWithPassphrase(fromServer, passphrase),
+    );
     e2eeLog('unlock: unwrapped ${key.length} bytes');
     await _adopt(fromServer, key);
   }
 
-  Future<void> unlockWithRecoveryKey(k.KeyRecord fromServer, String text) async {
-    final key = await _offUiIsolate(() => k.unlockWithRecoveryKey(fromServer, text));
+  Future<void> unlockWithRecoveryKey(
+    k.KeyRecord fromServer,
+    String text,
+  ) async {
+    final key = await _offUiIsolate(
+      () => k.unlockWithRecoveryKey(fromServer, text),
+    );
     await _adopt(fromServer, key);
   }
 
@@ -238,7 +264,10 @@ class E2eeSession {
     // the tagged JSON shape, and the retired E2EE biometric copy is removed: app
     // lock is now the only biometric surface.
     await _writeKeyEntry(fromServer, key);
-    await _storage.write(key: _recordSlot, value: jsonEncode(fromServer.toJson()));
+    await _storage.write(
+      key: _recordSlot,
+      value: jsonEncode(fromServer.toJson()),
+    );
     await BiometricUnlock.instance.disable();
   }
 
@@ -274,9 +303,14 @@ class E2eeSession {
 
   /// Stores the record on the server (PUT); the recovery key is shown by the UI.
   Future<void> putRecord(ApiClient client, k.KeyRecord toStore) async {
-    final json = await client.put('/api/v1/encryption/keys', body: toStore.toJson());
+    final json = await client.put(
+      '/api/v1/encryption/keys',
+      body: toStore.toJson(),
+    );
     final map = json is Map ? json['keys'] : null;
-    record = map is Map ? k.KeyRecord.fromJson(map.cast<String, Object?>()) : toStore;
+    record = map is Map
+        ? k.KeyRecord.fromJson(map.cast<String, Object?>())
+        : toStore;
   }
 
   /// Keeps a key generated on this device. Enabling stores the record first, so
@@ -294,21 +328,51 @@ class E2eeSession {
 
   /// Encrypts one outgoing value, or returns it unchanged when the field is
   /// plaintext by design. Empty and null values are never encrypted.
-  Object? seal(String entity, String entityId, String field, Object? value, {bool personal = true}) {
+  Object? seal(
+    String entity,
+    String entityId,
+    String field,
+    Object? value, {
+    bool personal = true,
+  }) {
     final key = _accountKey;
-    if (key == null || record == null || !_sealing || !personal || !isContentField(entity, field)) return value;
+    if (key == null ||
+        record == null ||
+        !_sealing ||
+        !personal ||
+        !isContentField(entity, field))
+      return value;
     if (value is! String || value.isEmpty || isEnvelope(value)) return value;
-    return encryptValue(key: key, entity: entity, entityId: entityId, field: field, plaintext: value);
+    return encryptValue(
+      key: key,
+      entity: entity,
+      entityId: entityId,
+      field: field,
+      plaintext: value,
+    );
   }
 
   /// Decrypts an incoming value. A value that fails its binding becomes
   /// "[Cannot decrypt]" and the operation is still applied, so the device
   /// converges instead of looping.
-  Object? open(String entity, String entityId, String field, Object? value, {int? ts}) {
+  Object? open(
+    String entity,
+    String entityId,
+    String field,
+    Object? value, {
+    int? ts,
+  }) {
     final key = _accountKey;
     if (key == null || value is! String || !isEnvelope(value)) return value;
     try {
-      return decryptValue(key: key, entity: entity, entityId: entityId, field: field, value: value, ts: ts);
+      return decryptValue(
+        key: key,
+        entity: entity,
+        entityId: entityId,
+        field: field,
+        value: value,
+        ts: ts,
+      );
     } on E2eeError {
       return '[Cannot decrypt]';
     }
@@ -362,13 +426,20 @@ class E2eeSession {
       progress.value = targets.isEmpty ? 1 : end / targets.length;
     }
     progress.value = null;
-    e2eeLog('local replica: opened $opened of $total ciphertext field(s) in ${rows.length} rows');
+    e2eeLog(
+      'local replica: opened $opened of $total ciphertext field(s) in ${rows.length} rows',
+    );
     return opened;
   }
 
   Map<String, dynamic> sealOp(Map<String, dynamic> op) {
     if (!enabled) return op;
-    final value = seal(op['entity'].toString(), op['entityId'].toString(), op['field'].toString(), op['value']);
+    final value = seal(
+      op['entity'].toString(),
+      op['entityId'].toString(),
+      op['field'].toString(),
+      op['value'],
+    );
     if (identical(value, op['value'])) return op;
     return {...op, 'value': value};
   }
@@ -389,7 +460,10 @@ class E2eeSession {
 
 /// Runs in a worker isolate. Only successfully opened fields come back; a bad
 /// ciphertext is a display problem and must not abort the rest.
-List<Map<String, Object?>> _decryptReplicaRows(Uint8List key, List<Map<String, Object?>> rows) {
+List<Map<String, Object?>> _decryptReplicaRows(
+  Uint8List key,
+  List<Map<String, Object?>> rows,
+) {
   final out = <Map<String, Object?>>[];
   for (final row in rows) {
     final entity = row['entity']?.toString() ?? '';

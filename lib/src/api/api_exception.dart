@@ -39,6 +39,10 @@ class ApiException implements Exception {
     } on FormatException {
       // not JSON: fall through to the raw status
     }
-    return ApiException(status, 'http_$status', fallback ?? 'unexpected response');
+    return ApiException(
+      status,
+      'http_$status',
+      fallback ?? 'unexpected response',
+    );
   }
 }

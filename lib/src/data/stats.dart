@@ -1,5 +1,5 @@
-import 'models.dart';
 import '../quickadd/rule.dart' as rules;
+import 'models.dart';
 
 /// Statistics computed on the device from the replica. Mirrors the parts of
 /// `web/src/lib/stats.ts` this app can show: completions per day and week, by
@@ -59,7 +59,8 @@ class Stats {
   final List<SeriesStreak> streaks;
 
   /// The busiest day in the period, for drawing the bars.
-  int get busiest => perDay.fold(0, (max, day) => day.count > max ? day.count : max);
+  int get busiest =>
+      perDay.fold(0, (max, day) => day.count > max ? day.count : max);
 }
 
 /// The calendar period a choice stands for, in the viewer's local days.
@@ -70,7 +71,11 @@ StatsPeriod periodFor(String kind, String today, {int weekStart = 1}) {
   switch (kind) {
     case StatsPeriodKind.lastWeek:
       final start = week.subtract(const Duration(days: 7));
-      return StatsPeriod(kind, iso(start), iso(week.subtract(const Duration(days: 1))));
+      return StatsPeriod(
+        kind,
+        iso(start),
+        iso(week.subtract(const Duration(days: 1))),
+      );
     case StatsPeriodKind.thisMonth:
       return StatsPeriod(kind, iso(DateTime(date.year, date.month, 1)), today);
     case StatsPeriodKind.thisQuarter:
@@ -94,12 +99,16 @@ List<String> daysInRange(String start, String end) {
   final last = DateTime.tryParse(end);
   if (first == null || last == null || last.isBefore(first)) return const [];
   final out = <String>[];
-  for (var day = DateTime.utc(first.year, first.month, first.day);
-      !day.isAfter(DateTime.utc(last.year, last.month, last.day));
-      day = day.add(const Duration(days: 1))) {
-    out.add('${day.year.toString().padLeft(4, '0')}-'
-        '${day.month.toString().padLeft(2, '0')}-'
-        '${day.day.toString().padLeft(2, '0')}');
+  for (
+    var day = DateTime.utc(first.year, first.month, first.day);
+    !day.isAfter(DateTime.utc(last.year, last.month, last.day));
+    day = day.add(const Duration(days: 1))
+  ) {
+    out.add(
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}',
+    );
   }
   return out;
 }
@@ -131,19 +140,24 @@ Stats computeStats({
     }
   }
 
-  final projectNames = {for (final project in projects) project.id: project.name};
+  final projectNames = {
+    for (final project in projects) project.id: project.name,
+  };
   final labelNames = {for (final label in labels) label.id: label.name};
-  final byProject = [
-    for (final entry in projectCounts.entries)
-      NamedCount(
-        entry.key,
-        entry.key.isEmpty ? 'Inbox' : projectNames[entry.key] ?? 'Project',
-        entry.value,
-      ),
-  ]..sort((a, b) {
-      final byCount = b.count.compareTo(a.count);
-      return byCount != 0 ? byCount : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    });
+  final byProject =
+      [
+        for (final entry in projectCounts.entries)
+          NamedCount(
+            entry.key,
+            entry.key.isEmpty ? 'Inbox' : projectNames[entry.key] ?? 'Project',
+            entry.value,
+          ),
+      ]..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        return byCount != 0
+            ? byCount
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
   final byLabel = [
     for (final entry in labelCounts.entries)
       NamedCount(entry.key, labelNames[entry.key] ?? 'Label', entry.value),
@@ -151,7 +165,9 @@ Stats computeStats({
 
   return Stats(
     completed: completed,
-    perDay: [for (final entry in counts.entries) DayCount(entry.key, entry.value)],
+    perDay: [
+      for (final entry in counts.entries) DayCount(entry.key, entry.value),
+    ],
     perProject: byProject,
     perLabel: byLabel,
     streaks: seriesStreaks(tasks, today),
@@ -173,11 +189,14 @@ List<SeriesStreak> seriesStreaks(List<Task> tasks, String today) {
   }
   final out = <SeriesStreak>[];
   for (final series in tasks) {
-    if (series.isDeleted || (series.raw['recurrence']?.toString() ?? '').isEmpty) continue;
+    if (series.isDeleted ||
+        (series.raw['recurrence']?.toString() ?? '').isEmpty)
+      continue;
     final own = records[series.id];
     if (own == null || own.isEmpty) continue;
     final dates = [
-      for (final task in own) (task.raw['occurrence_date'] ?? task.dueDate).toString(),
+      for (final task in own)
+        (task.raw['occurrence_date'] ?? task.dueDate).toString(),
     ]..sort((a, b) => b.compareTo(a));
     final gap = _expectedGap(series.raw['recurrence']?.toString() ?? '');
     final latest = dates.first;
@@ -221,13 +240,16 @@ int dayDistance(String a, String b) {
   final first = DateTime.tryParse(a);
   final second = DateTime.tryParse(b);
   if (first == null || second == null) return 0;
-  return DateTime.utc(second.year, second.month, second.day)
-      .difference(DateTime.utc(first.year, first.month, first.day))
-      .inDays;
+  return DateTime.utc(
+    second.year,
+    second.month,
+    second.day,
+  ).difference(DateTime.utc(first.year, first.month, first.day)).inDays;
 }
 
 String _dayOf(int millis) => _iso(DateTime.fromMillisecondsSinceEpoch(millis));
 
-String _iso(DateTime date) => '${date.year.toString().padLeft(4, '0')}-'
+String _iso(DateTime date) =>
+    '${date.year.toString().padLeft(4, '0')}-'
     '${date.month.toString().padLeft(2, '0')}-'
     '${date.day.toString().padLeft(2, '0')}';

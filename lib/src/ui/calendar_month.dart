@@ -43,7 +43,8 @@ class MonthCalendar extends StatefulWidget {
   State<MonthCalendar> createState() => _MonthCalendarState();
 }
 
-class _MonthCalendarState extends State<MonthCalendar> with SingleTickerProviderStateMixin {
+class _MonthCalendarState extends State<MonthCalendar>
+    with SingleTickerProviderStateMixin {
   static const double _cellHeight = 46;
 
   late DateTime _month;
@@ -56,7 +57,10 @@ class _MonthCalendarState extends State<MonthCalendar> with SingleTickerProvider
     super.initState();
     final start = widget.initialMonth ?? DateTime.now();
     _month = DateTime(start.year, start.month);
-    _slideController = AnimationController(vsync: this, duration: const Duration(milliseconds: 180));
+    _slideController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 180),
+    );
   }
 
   @override
@@ -65,16 +69,23 @@ class _MonthCalendarState extends State<MonthCalendar> with SingleTickerProvider
     super.dispose();
   }
 
-  static int _dayKey(DateTime day) => day.year * 10000 + day.month * 100 + day.day;
+  static int _dayKey(DateTime day) =>
+      day.year * 10000 + day.month * 100 + day.day;
 
   void _animateTo(DateTime next, int direction) {
     if (next.year == _month.year && next.month == _month.month) return;
     setState(() {
       _month = next;
-      _slide = Tween(
-        begin: Offset(direction > 0 ? 0.08 : -0.08, 0),
-        end: Offset.zero,
-      ).animate(CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic));
+      _slide =
+          Tween(
+            begin: Offset(direction > 0 ? 0.08 : -0.08, 0),
+            end: Offset.zero,
+          ).animate(
+            CurvedAnimation(
+              parent: _slideController,
+              curve: Curves.easeOutCubic,
+            ),
+          );
     });
     _slideController.forward(from: 0);
   }
@@ -144,7 +155,9 @@ class _MonthCalendarState extends State<MonthCalendar> with SingleTickerProvider
                   onPressed: _showThisMonth,
                   child: Text(
                     '${_monthNames[_month.month - 1]} ${_month.year}',
-                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
               ),
@@ -187,7 +200,11 @@ class _MonthCalendarState extends State<MonthCalendar> with SingleTickerProvider
                         for (var col = 0; col < 7; col++)
                           Expanded(
                             child: _dayCell(
-                              DateTime(start.year, start.month, start.day + row * 7 + col),
+                              DateTime(
+                                start.year,
+                                start.month,
+                                start.day + row * 7 + col,
+                              ),
                               today,
                               total,
                               open,
@@ -223,15 +240,18 @@ class _MonthCalendarState extends State<MonthCalendar> with SingleTickerProvider
     final fade = inMonth ? 1.0 : 0.45;
     final numberColor = selected
         ? scheme.onPrimary
-        : (inMonth ? scheme.onSurface : scheme.onSurfaceVariant).withValues(alpha: fade);
-    final markColor =
-        (pending > 0 ? scheme.primary : scheme.outline).withValues(alpha: fade);
+        : (inMonth ? scheme.onSurface : scheme.onSurfaceVariant).withValues(
+            alpha: fade,
+          );
+    final markColor = (pending > 0 ? scheme.primary : scheme.outline)
+        .withValues(alpha: fade);
 
     return Semantics(
       container: true,
       button: true,
       selected: selected,
-      label: '${_monthNames[day.month - 1]} ${day.day}, ${day.year}'
+      label:
+          '${_monthNames[day.month - 1]} ${day.day}, ${day.year}'
           '${isToday ? ', today' : ''}',
       child: GestureDetector(
         key: ValueKey('day-${day.year}-${day.month}-${day.day}'),
@@ -269,11 +289,16 @@ class _MonthCalendarState extends State<MonthCalendar> with SingleTickerProvider
                 '${day.day}',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: numberColor,
-                  fontWeight: (pending > 0 || selected || isToday) ? FontWeight.w700 : FontWeight.w400,
+                  fontWeight: (pending > 0 || selected || isToday)
+                      ? FontWeight.w700
+                      : FontWeight.w400,
                 ),
               ),
             ),
-            SizedBox(height: 12, child: _indicator(count, pending, markColor, theme)),
+            SizedBox(
+              height: 12,
+              child: _indicator(count, pending, markColor, theme),
+            ),
           ],
         ),
       ),

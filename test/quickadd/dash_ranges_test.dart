@@ -1,9 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/quickadd/quickadd.dart';
-import 'package:otda/src/quickadd/vocab/types.dart';
+import 'package:odot/src/quickadd/quickadd.dart';
+import 'package:odot/src/quickadd/vocab/types.dart';
 
 void main() {
-  QuickAddResult parse(String line, {DayMonthOrder order = DayMonthOrder.md}) => parseQuickAdd(
+  QuickAddResult parse(String line, {DayMonthOrder order = DayMonthOrder.md}) =>
+      parseQuickAdd(
         line,
         today: '2026-01-01',
         now: '10:00',

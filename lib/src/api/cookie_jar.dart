@@ -48,7 +48,10 @@ class CookieJar {
           }
         }
       }
-      final expired = val.isEmpty || maxAge <= 0 || (expires != null && !expires.isAfter(DateTime.now()));
+      final expired =
+          val.isEmpty ||
+          maxAge <= 0 ||
+          (expires != null && !expires.isAfter(DateTime.now()));
       if (expired) {
         _cookies.remove(name);
       } else {
@@ -78,7 +81,9 @@ class CookieJar {
     try {
       final map = jsonDecode(raw);
       if (map is Map) {
-        return CookieJar(map.map((k, v) => MapEntry(k.toString(), v.toString())));
+        return CookieJar(
+          map.map((k, v) => MapEntry(k.toString(), v.toString())),
+        );
       }
     } on FormatException {
       // a corrupt jar is the same as no session

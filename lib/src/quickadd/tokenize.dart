@@ -15,7 +15,10 @@ class Span {
 
   @override
   bool operator ==(Object other) =>
-      other is Span && other.start == start && other.end == end && other.text == text;
+      other is Span &&
+      other.start == start &&
+      other.end == end &&
+      other.text == text;
 
   @override
   int get hashCode => Object.hash(start, end, text);
@@ -71,7 +74,15 @@ Tokenized tokenize(String line) {
   void flush(int end) {
     if (start >= 0 && end > start) {
       final text = line.substring(start, end);
-      tokens.add(Token(text: text, norm: normalize(text), start: start, end: end, quoted: quoted));
+      tokens.add(
+        Token(
+          text: text,
+          norm: normalize(text),
+          start: start,
+          end: end,
+          quoted: quoted,
+        ),
+      );
     }
     start = -1;
   }
@@ -113,11 +124,19 @@ final RegExp _spaces = RegExp(r'\s+');
 /// Build the saved title: replace every `remove` span by a word break, delete every
 /// `drop` span outright (quote characters), then collapse whitespace and trim.
 /// Spans may overlap or be unordered.
-String stripSpans(String line, List<Span> remove, [List<Span> drop = const []]) {
+String stripSpans(
+  String line,
+  List<Span> remove, [
+  List<Span> drop = const [],
+]) {
   final cut = List<int>.filled(line.length, 0);
   void mark(List<Span> spans, int value) {
     for (final s in spans) {
-      for (var i = s.start < 0 ? 0 : s.start; i < (s.end > line.length ? line.length : s.end); i++) {
+      for (
+        var i = s.start < 0 ? 0 : s.start;
+        i < (s.end > line.length ? line.length : s.end);
+        i++
+      ) {
         if (i >= 0 && i < cut.length) cut[i] = value;
       }
     }

@@ -15,7 +15,8 @@ class OdotDb {
   final Database _db;
 
   static Future<OdotDb> open({String? path}) async {
-    final file = path ?? p.join(await databaseFactory.getDatabasesPath(), 'otda.db');
+    final file =
+        path ?? p.join(await databaseFactory.getDatabasesPath(), 'otda.db');
     final db = await databaseFactory.openDatabase(
       file,
       options: OpenDatabaseOptions(
@@ -63,7 +64,9 @@ class OdotDb {
     // index only added write cost.
     await db.execute('DROP INDEX IF EXISTS fields_entity');
     await db.execute('CREATE INDEX IF NOT EXISTS outbox_ts ON outbox(ts)');
-    await db.execute('CREATE INDEX IF NOT EXISTS outbox_entity ON outbox(entity, entity_id)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS outbox_entity ON outbox(entity, entity_id)',
+    );
     await db.execute('''
       CREATE TABLE IF NOT EXISTS quarantine (
         op_id TEXT PRIMARY KEY,
@@ -97,19 +100,27 @@ class OdotDb {
   // ---- meta -------------------------------------------------------------
 
   Future<String?> meta(String key) async {
-    final rows = await _db.query('meta', where: 'k = ?', whereArgs: [key], limit: 1);
+    final rows = await _db.query(
+      'meta',
+      where: 'k = ?',
+      whereArgs: [key],
+      limit: 1,
+    );
     return rows.isEmpty ? null : rows.first['v'] as String;
   }
 
   Future<int> metaInt(String key, {int fallback = 0}) async =>
       int.tryParse(await meta(key) ?? '') ?? fallback;
 
-  Future<void> setMeta(String key, String value) => _db.insert('meta', {'k': key, 'v': value},
-      conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<void> setMeta(String key, String value) => _db.insert('meta', {
+    'k': key,
+    'v': value,
+  }, conflictAlgorithm: ConflictAlgorithm.replace);
 
   Future<void> setMetaInt(String key, int value) => setMeta(key, '$value');
 
-  Future<void> deleteMeta(String key) => _db.delete('meta', where: 'k = ?', whereArgs: [key]);
+  Future<void> deleteMeta(String key) =>
+      _db.delete('meta', where: 'k = ?', whereArgs: [key]);
 
   // ---- the winner rule --------------------------------------------------
 
@@ -123,34 +134,40 @@ class OdotDb {
     int ts,
     String device,
   ) async {
-    final current = await _db.query('fields',
-        columns: ['ts', 'device'],
-        where: 'entity = ? AND entity_id = ? AND field = ?',
-        whereArgs: [entity, entityId, field],
-        limit: 1);
+    final current = await _db.query(
+      'fields',
+      columns: ['ts', 'device'],
+      where: 'entity = ? AND entity_id = ? AND field = ?',
+      whereArgs: [entity, entityId, field],
+      limit: 1,
+    );
     if (current.isNotEmpty) {
       final curTs = current.first['ts'] as int;
       final curDevice = current.first['device'] as String;
-      final wins = ts > curTs || (ts == curTs && device.compareTo(curDevice) > 0);
+      final wins =
+          ts > curTs || (ts == curTs && device.compareTo(curDevice) > 0);
       if (!wins) return false;
     }
-    await _db.insert(
-      'fields',
-      {'entity': entity, 'entity_id': entityId, 'field': field, 'value': valueJson, 'ts': ts, 'device': device},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert('fields', {
+      'entity': entity,
+      'entity_id': entityId,
+      'field': field,
+      'value': valueJson,
+      'ts': ts,
+      'device': device,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
     _invalidateEntities();
     return true;
   }
 
   Future<bool> applyOp(Map<String, dynamic> op) => applyField(
-        op['entity'] as String,
-        op['entityId'] as String,
-        op['field'] as String,
-        jsonEncode(op['value']),
-        (op['ts'] as num).toInt(),
-        op['device'] as String,
-      );
+    op['entity'] as String,
+    op['entityId'] as String,
+    op['field'] as String,
+    jsonEncode(op['value']),
+    (op['ts'] as num).toInt(),
+    op['device'] as String,
+  );
 
   /// Applies a pulled page in one transaction. A page is up to 1000 ops; one
   /// commit per op made a first copy take half a minute.
@@ -184,21 +201,33 @@ class OdotDb {
       final byEntity = <String, Set<String>>{};
       for (final op in valid) {
         final entity = op['entity'] as String;
-        byEntity.putIfAbsent(entity, () => <String>{}).add(op['entityId'] as String);
+        byEntity
+            .putIfAbsent(entity, () => <String>{})
+            .add(op['entityId'] as String);
       }
       for (final entry in byEntity.entries) {
         final ids = entry.value.toList();
         for (var start = 0; start < ids.length; start += 400) {
-          final chunk = ids.sublist(start, start + 400 > ids.length ? ids.length : start + 400);
+          final chunk = ids.sublist(
+            start,
+            start + 400 > ids.length ? ids.length : start + 400,
+          );
           final rows = await txn.query(
             'fields',
             columns: ['entity_id', 'field', 'ts', 'device'],
-            where: 'entity = ? AND entity_id IN (${List.filled(chunk.length, '?').join(',')})',
+            where:
+                'entity = ? AND entity_id IN (${List.filled(chunk.length, '?').join(',')})',
             whereArgs: [entry.key, ...chunk],
           );
           for (final row in rows) {
-            current[_fieldKey(entry.key, row['entity_id'] as String, row['field'] as String)] =
-                (row['ts'] as int, row['device'] as String);
+            current[_fieldKey(
+              entry.key,
+              row['entity_id'] as String,
+              row['field'] as String,
+            )] = (
+              row['ts'] as int,
+              row['device'] as String,
+            );
           }
         }
       }
@@ -212,22 +241,20 @@ class OdotDb {
         final device = op['device'] as String;
         final key = _fieldKey(entity, entityId, field);
         final stored = current[key];
-        if (stored != null && !(ts > stored.$1 || (ts == stored.$1 && device.compareTo(stored.$2) > 0))) {
+        if (stored != null &&
+            !(ts > stored.$1 ||
+                (ts == stored.$1 && device.compareTo(stored.$2) > 0))) {
           continue;
         }
         current[key] = (ts, device);
-        batch.insert(
-          'fields',
-          {
-            'entity': entity,
-            'entity_id': entityId,
-            'field': field,
-            'value': jsonEncode(op['value']),
-            'ts': ts,
-            'device': device,
-          },
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        batch.insert('fields', {
+          'entity': entity,
+          'entity_id': entityId,
+          'field': field,
+          'value': jsonEncode(op['value']),
+          'ts': ts,
+          'device': device,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
         written++;
       }
       await batch.commit(noResult: true);
@@ -238,7 +265,8 @@ class OdotDb {
 
   static String? _invalidOp(Map<String, dynamic> op) {
     for (final key in const ['entity', 'entityId', 'field', 'device']) {
-      if (op[key] is! String || (op[key] as String).isEmpty) return 'invalid $key';
+      if (op[key] is! String || (op[key] as String).isEmpty)
+        return 'invalid $key';
     }
     if (op['ts'] is! num) return 'invalid ts';
     if ((op['ts'] as num).toInt() <= 0) return 'non-positive ts';
@@ -253,19 +281,15 @@ class OdotDb {
   /// Stores an op that could not be applied, without aborting the page.
   Future<void> quarantineOp(Map<String, dynamic> op, String reason) async {
     try {
-      await _db.insert(
-        'quarantine',
-        {
-          'op_id': (op['id'] ?? _uuid()).toString(),
-          'entity': op['entity']?.toString(),
-          'entity_id': op['entityId']?.toString(),
-          'field': op['field']?.toString(),
-          'raw': jsonEncode(op),
-          'reason': reason,
-          'at': DateTime.now().millisecondsSinceEpoch,
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
+      await _db.insert('quarantine', {
+        'op_id': (op['id'] ?? _uuid()).toString(),
+        'entity': op['entity']?.toString(),
+        'entity_id': op['entityId']?.toString(),
+        'field': op['field']?.toString(),
+        'raw': jsonEncode(op),
+        'reason': reason,
+        'at': DateTime.now().millisecondsSinceEpoch,
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     } on Object {
       // Diagnostics must never take sync down with them.
     }
@@ -278,19 +302,15 @@ class OdotDb {
 
   /// Records a change the server refused, so the UI can explain the divergence.
   Future<void> recordRejected(Map<String, Object?> row, String reason) async {
-    await _db.insert(
-      'rejected',
-      {
-        'op_id': row['id'],
-        'entity': row['entity'],
-        'entity_id': row['entity_id'],
-        'field': row['field'],
-        'value': row['value'],
-        'reason': reason,
-        'at': DateTime.now().millisecondsSinceEpoch,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await _db.insert('rejected', {
+      'op_id': row['id'],
+      'entity': row['entity'],
+      'entity_id': row['entity_id'],
+      'field': row['field'],
+      'value': row['value'],
+      'reason': reason,
+      'at': DateTime.now().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<int> rejectedCount() async {
@@ -299,7 +319,12 @@ class OdotDb {
   }
 
   Future<String?> latestRejectedReason() async {
-    final rows = await _db.query('rejected', columns: ['reason'], orderBy: 'at DESC', limit: 1);
+    final rows = await _db.query(
+      'rejected',
+      columns: ['reason'],
+      orderBy: 'at DESC',
+      limit: 1,
+    );
     return rows.isEmpty ? null : rows.first['reason'] as String?;
   }
 
@@ -319,18 +344,29 @@ class OdotDb {
   /// Decoded entity groups, rebuilt only when a field row changes. Home and the
   /// widget read the same task list several times per refresh; decoding every
   /// JSON field on every read dominated a large account.
-  final Map<String, List<Map<String, Object?>>> _entityCache = <String, List<Map<String, Object?>>>{};
+  final Map<String, List<Map<String, Object?>>> _entityCache =
+      <String, List<Map<String, Object?>>>{};
   int _entityRevision = 0;
   int _cacheRevision = -1;
 
-  Future<List<Map<String, Object?>>> entities(String entity, {bool includeDeleted = false}) async {
+  Future<List<Map<String, Object?>>> entities(
+    String entity, {
+    bool includeDeleted = false,
+  }) async {
     if (_cacheRevision != _entityRevision) {
       _entityCache.clear();
       _cacheRevision = _entityRevision;
     }
-    final all = _entityCache.putIfAbsent(entity, () => <Map<String, Object?>>[]);
+    final all = _entityCache.putIfAbsent(
+      entity,
+      () => <Map<String, Object?>>[],
+    );
     if (all.isEmpty) {
-      final rows = await _db.query('fields', where: 'entity = ?', whereArgs: [entity]);
+      final rows = await _db.query(
+        'fields',
+        where: 'entity = ?',
+        whereArgs: [entity],
+      );
       final byId = <String, Map<String, Object?>>{};
       for (final row in rows) {
         final id = row['entity_id'] as String;
@@ -340,7 +376,9 @@ class OdotDb {
       all.addAll(byId.values);
     }
     if (includeDeleted) return List<Map<String, Object?>>.unmodifiable(all);
-    return List<Map<String, Object?>>.unmodifiable(all.where((e) => e['deleted_at'] == null));
+    return List<Map<String, Object?>>.unmodifiable(
+      all.where((e) => e['deleted_at'] == null),
+    );
   }
 
   void _invalidateEntities() {
@@ -348,8 +386,11 @@ class OdotDb {
   }
 
   Future<Map<String, Object?>?> entity(String entity, String id) async {
-    final rows = await _db.query('fields',
-        where: 'entity = ? AND entity_id = ?', whereArgs: [entity, id]);
+    final rows = await _db.query(
+      'fields',
+      where: 'entity = ? AND entity_id = ?',
+      whereArgs: [entity, id],
+    );
     if (rows.isEmpty) return null;
     final map = <String, Object?>{'id': id};
     for (final row in rows) {
@@ -372,9 +413,14 @@ class OdotDb {
   /// rebuild the widget and re-arm reminders, so no caller has to remember to.
   void Function()? onWrite;
 
-
-  Future<void> putField(String entity, String entityId, String field, Object? value, int ts, String device) =>
-      putFields(entity, entityId, {field: value}, ts, device);
+  Future<void> putField(
+    String entity,
+    String entityId,
+    String field,
+    Object? value,
+    int ts,
+    String device,
+  ) => putFields(entity, entityId, {field: value}, ts, device);
 
   /// Writes several fields of one entity in a single transaction. A create or a
   /// move must not be observable half-written if the app dies mid-operation.
@@ -389,11 +435,14 @@ class OdotDb {
     await _db.transaction((txn) async {
       for (final entry in fields.entries) {
         final json = jsonEncode(entry.value);
-        await txn.insert(
-          'fields',
-          {'entity': entity, 'entity_id': entityId, 'field': entry.key, 'value': json, 'ts': ts, 'device': device},
-          conflictAlgorithm: ConflictAlgorithm.replace,
-        );
+        await txn.insert('fields', {
+          'entity': entity,
+          'entity_id': entityId,
+          'field': entry.key,
+          'value': json,
+          'ts': ts,
+          'device': device,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
         await txn.insert('outbox', {
           'id': _uuid(),
           'entity': entity,
@@ -411,7 +460,14 @@ class OdotDb {
 
   /// Queues a field operation without changing the local value. The migration
   /// uses it to put ciphertext on the wire while the replica keeps plaintext.
-  Future<void> enqueueField(String entity, String entityId, String field, Object? value, int ts, String device) async {
+  Future<void> enqueueField(
+    String entity,
+    String entityId,
+    String field,
+    Object? value,
+    int ts,
+    String device,
+  ) async {
     await _db.insert('outbox', {
       'id': _uuid(),
       'entity': entity,
@@ -428,7 +484,12 @@ class OdotDb {
 
   /// Replaces a stored value **without** queueing an operation: the server already
   /// holds the ciphertext, so a local plaintext is a rendering change, not an edit.
-  Future<void> setLocalValue(String entity, String entityId, String field, Object? value) async {
+  Future<void> setLocalValue(
+    String entity,
+    String entityId,
+    String field,
+    Object? value,
+  ) async {
     await _db.update(
       'fields',
       {'value': jsonEncode(value)},
@@ -472,10 +533,12 @@ class OdotDb {
 
   /// Queues an already-applied field again, keeping its stored clock.
   Future<void> queueExistingField(Map<String, Object?> row) async {
-    final already = await _db.query('outbox',
-        where: 'entity = ? AND entity_id = ? AND field = ? AND ts = ?',
-        whereArgs: [row['entity'], row['entity_id'], row['field'], row['ts']],
-        limit: 1);
+    final already = await _db.query(
+      'outbox',
+      where: 'entity = ? AND entity_id = ? AND field = ? AND ts = ?',
+      whereArgs: [row['entity'], row['entity_id'], row['field'], row['ts']],
+      limit: 1,
+    );
     if (already.isNotEmpty) return;
     await _db.insert('outbox', {
       'id': _uuid(),
@@ -525,8 +588,16 @@ class OdotDb {
   /// Deletes a purged entity locally and forgets any queued write for it.
   Future<void> purgeEntity(String entity, String id) async {
     await _db.transaction((txn) async {
-      await txn.delete('fields', where: 'entity = ? AND entity_id = ?', whereArgs: [entity, id]);
-      await txn.delete('outbox', where: 'entity = ? AND entity_id = ?', whereArgs: [entity, id]);
+      await txn.delete(
+        'fields',
+        where: 'entity = ? AND entity_id = ?',
+        whereArgs: [entity, id],
+      );
+      await txn.delete(
+        'outbox',
+        where: 'entity = ? AND entity_id = ?',
+        whereArgs: [entity, id],
+      );
     });
     _invalidateEntities();
   }

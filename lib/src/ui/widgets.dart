@@ -17,7 +17,12 @@ Color? parseHexColor(String? value) {
 /// The round completion control: a ring in the task's priority colour that
 /// fills with a tick when done. The tap area is larger than the ring.
 class TaskCheck extends StatelessWidget {
-  const TaskCheck({super.key, required this.done, required this.priority, required this.onChanged});
+  const TaskCheck({
+    super.key,
+    required this.done,
+    required this.priority,
+    required this.onChanged,
+  });
 
   final bool done;
   final int priority;
@@ -50,8 +55,13 @@ class TaskCheck extends StatelessWidget {
             height: 24,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: done ? color : color.withValues(alpha: priority < 4 ? 0.1 : 0),
-              border: Border.all(color: color.withValues(alpha: done ? 1 : 0.85), width: 2),
+              color: done
+                  ? color
+                  : color.withValues(alpha: priority < 4 ? 0.1 : 0),
+              border: Border.all(
+                color: color.withValues(alpha: done ? 1 : 0.85),
+                width: 2,
+              ),
             ),
             child: AnimatedOpacity(
               duration: const Duration(milliseconds: 140),
@@ -110,7 +120,9 @@ Future<T?> showChoiceSheet<T>(
                       leading: item.icon == null ? null : Icon(item.icon),
                       title: Text(item.label),
                       selected: item.value == selected,
-                      trailing: item.value == selected ? const Icon(Icons.check_rounded) : null,
+                      trailing: item.value == selected
+                          ? const Icon(Icons.check_rounded)
+                          : null,
                       onTap: () => Navigator.of(context).pop(item.value),
                     ),
                 ],
@@ -128,7 +140,12 @@ Future<T?> showChoiceSheet<T>(
 /// accent colour on a soft wash when it holds a value. It draws only; wrap it in
 /// a [PropIconButton] to make it tappable, or in a `PopupMenuButton`.
 class PropIcon extends StatelessWidget {
-  const PropIcon({super.key, required this.icon, this.active = false, this.color});
+  const PropIcon({
+    super.key,
+    required this.icon,
+    this.active = false,
+    this.color,
+  });
 
   final IconData icon;
   final bool active;
@@ -148,7 +165,11 @@ class PropIcon extends StatelessWidget {
         color: active ? accent.withValues(alpha: 0.13) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, size: 22, color: active ? accent : scheme.onSurfaceVariant),
+      child: Icon(
+        icon,
+        size: 22,
+        color: active ? accent : scheme.onSurfaceVariant,
+      ),
     );
   }
 }
@@ -207,7 +228,9 @@ class PropIconBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final width = constraints.maxWidth.isFinite ? constraints.maxWidth : columns * 48.0;
+        final width = constraints.maxWidth.isFinite
+            ? constraints.maxWidth
+            : columns * 48.0;
         // Rounded down so the cells can never add up to a hair more than the row
         // and push the last one onto a line of its own.
         final cell = (width / columns).floorToDouble();
@@ -215,7 +238,10 @@ class PropIconBar extends StatelessWidget {
           runSpacing: 4,
           children: [
             for (final child in children)
-              SizedBox(width: cell, child: Center(child: child)),
+              SizedBox(
+                width: cell,
+                child: Center(child: child),
+              ),
           ],
         );
       },
@@ -261,16 +287,16 @@ class ValueChip extends StatelessWidget {
   static const height = 40.0;
 
   ValueChip filled() => ValueChip(
-        key: key,
-        label: label,
-        icon: icon,
-        color: color,
-        muted: muted,
-        dropdown: dropdown,
-        fill: true,
-        onTap: onTap,
-        onClear: onClear,
-      );
+    key: key,
+    label: label,
+    icon: icon,
+    color: color,
+    muted: muted,
+    dropdown: dropdown,
+    fill: true,
+    onTap: onTap,
+    onClear: onClear,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +328,10 @@ class ValueChip extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelLarge?.copyWith(color: tint, fontWeight: FontWeight.w600),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: tint,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 if (onClear != null) ...[
@@ -322,7 +351,11 @@ class ValueChip extends StatelessWidget {
                   SizedBox(
                     width: 32,
                     height: height,
-                    child: Icon(Icons.expand_more_rounded, size: 19, color: tint),
+                    child: Icon(
+                      Icons.expand_more_rounded,
+                      size: 19,
+                      color: tint,
+                    ),
                   ),
                 ],
               ],
@@ -371,7 +404,12 @@ class ChipGrid extends StatelessWidget {
 /// A small read-only detail under a subtask: icon and text on a wash of the
 /// detail's own colour.
 class DetailChip extends StatelessWidget {
-  const DetailChip({super.key, required this.label, required this.icon, required this.color});
+  const DetailChip({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+  });
 
   final String label;
   final IconData icon;
@@ -395,10 +433,8 @@ class DetailChip extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  ),
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: color, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -448,7 +484,10 @@ class SectionLabel extends StatelessWidget {
                 color: tint.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: Text('$count', style: theme.textTheme.labelSmall?.copyWith(color: tint)),
+              child: Text(
+                '$count',
+                style: theme.textTheme.labelSmall?.copyWith(color: tint),
+              ),
             ),
           ],
         ],
@@ -493,13 +532,14 @@ class AccountAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(gradient: scheme.brandGradient, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+        gradient: scheme.brandGradient,
+        shape: BoxShape.circle,
+      ),
       child: Text(
         initial,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: scheme.onPrimary,
-              fontSize: size * 0.42,
-            ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: scheme.onPrimary, fontSize: size * 0.42),
       ),
     );
   }

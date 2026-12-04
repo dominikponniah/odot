@@ -48,7 +48,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
     setState(() {
       _recent = recent;
       // The address that worked last time is almost always the one wanted.
-      if (_server.text.isEmpty && recent.isNotEmpty) _server.text = recent.first;
+      if (_server.text.isEmpty && recent.isNotEmpty)
+        _server.text = recent.first;
     });
   }
 
@@ -69,7 +70,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       await action();
     } on ApiException catch (e) {
       setState(() => _error = _explain(e));
-    } catch (e) {
+    } on Object catch (e) {
       setState(() => _error = e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -77,55 +78,64 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   String _explain(ApiException e) => switch (e.code) {
-        'invalid_credentials' => 'That email or password is wrong.',
-        'mfa_code_invalid' => 'That code is not valid.',
-        'mfa_challenge_invalid' => 'The sign-in timed out. Start again.',
-        'unauthorized' => 'The server did not accept this token.',
-        'insufficient_scope' => 'This token is not allowed to read the account.',
-        'rate_limited' => 'Too many attempts. Wait a minute.',
-        'invalid_server' || 'insecure_server' => e.message,
-        'network' || 'timeout' => 'Could not reach the server. Check the address and your connection.',
-        'not_found' => 'That address is not an OpenTodo server.',
-        _ => e.message,
-      };
+    'invalid_credentials' => 'That email or password is wrong.',
+    'mfa_code_invalid' => 'That code is not valid.',
+    'mfa_challenge_invalid' => 'The sign-in timed out. Start again.',
+    'unauthorized' => 'The server did not accept this token.',
+    'insufficient_scope' => 'This token is not allowed to read the account.',
+    'rate_limited' => 'Too many attempts. Wait a minute.',
+    'invalid_server' || 'insecure_server' => e.message,
+    'network' || 'timeout' =>
+      'Could not reach the server. Check the address and your connection.',
+    'not_found' => 'That address is not an OpenTodo server.',
+    _ => e.message,
+  };
 
   Future<void> _connect() => _run(() async {
-        final origin = AuthService.parseServer(_server.text);
-        final client = widget.state.newClient(origin);
-        final info = await widget.state.probe(client);
-        setState(() {
-          _origin = origin;
-          _info = info;
-        });
-      });
+    final origin = AuthService.parseServer(_server.text);
+    final client = widget.state.newClient(origin);
+    final info = await widget.state.probe(client);
+    setState(() {
+      _origin = origin;
+      _info = info;
+    });
+  });
 
   Future<void> _signInPassword() => _run(() async {
-        final client = widget.state.newClient(_origin!);
-        final outcome = await widget.state.signInWithPassword(client, _email.text, _password.text);
-        final challenge = outcome.challenge;
-        if (challenge != null) {
-          setState(() => _challenge = challenge);
-        } else {
-          // Let the platform's password manager offer to save the credential.
-          TextInput.finishAutofillContext();
-          await _afterLocalSignIn();
-        }
-      });
+    final client = widget.state.newClient(_origin!);
+    final outcome = await widget.state.signInWithPassword(
+      client,
+      _email.text,
+      _password.text,
+    );
+    final challenge = outcome.challenge;
+    if (challenge != null) {
+      setState(() => _challenge = challenge);
+    } else {
+      // Let the platform's password manager offer to save the credential.
+      TextInput.finishAutofillContext();
+      await _afterLocalSignIn();
+    }
+  });
 
   Future<void> _submitCode() => _run(() async {
-        final client = widget.state.newClient(_origin!);
-        await widget.state.finishMfa(client, _challenge!.challenge,
-            code: _code.text.trim(), remember: _remember);
-        TextInput.finishAutofillContext();
-        await _afterLocalSignIn();
-      });
+    final client = widget.state.newClient(_origin!);
+    await widget.state.finishMfa(
+      client,
+      _challenge!.challenge,
+      code: _code.text.trim(),
+      remember: _remember,
+    );
+    TextInput.finishAutofillContext();
+    await _afterLocalSignIn();
+  });
 
   Future<void> _signInToken() => _run(() async {
-        final client = widget.state.newClient(_origin!);
-        await widget.state.signInWithToken(client, _token.text.trim());
-        TextInput.finishAutofillContext();
-        await _afterLocalSignIn();
-      });
+    final client = widget.state.newClient(_origin!);
+    await widget.state.signInWithToken(client, _token.text.trim());
+    TextInput.finishAutofillContext();
+    await _afterLocalSignIn();
+  });
 
   /// A local-only account has authenticated, but its replica must not sync
   /// until the person decides which side wins.
@@ -144,22 +154,29 @@ class _ConnectScreenState extends State<ConnectScreen> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.merge_rounded),
               title: const Text('Merge this device with the server'),
-              subtitle: const Text('Keep both; the field-level clock resolves duplicates.'),
+              subtitle: const Text(
+                'Keep both; the field-level clock resolves duplicates.',
+              ),
               onTap: () => Navigator.of(context).pop(LocalLoginChoice.merge),
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.cloud_download_rounded),
               title: const Text('Use the server’s data'),
-              subtitle: const Text('Discard the local tasks and open the server copy.'),
-              onTap: () => Navigator.of(context).pop(LocalLoginChoice.replaceLocal),
+              subtitle: const Text(
+                'Discard the local tasks and open the server copy.',
+              ),
+              onTap: () =>
+                  Navigator.of(context).pop(LocalLoginChoice.replaceLocal),
             ),
             const ListTile(
               contentPadding: EdgeInsets.zero,
               enabled: false,
               leading: Icon(Icons.cloud_upload_rounded),
               title: Text('Replace the server with this device'),
-              subtitle: Text('Not available yet: safely deleting a whole server account is not an atomic API operation.'),
+              subtitle: Text(
+                'Not available yet: safely deleting a whole server account is not an atomic API operation.',
+              ),
             ),
           ],
         ),
@@ -183,8 +200,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   Future<void> _useOffline() => _run(() async {
-        await widget.state.useOffline();
-      });
+    await widget.state.useOffline();
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -204,9 +221,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Align(
+                    const Align(
                       alignment: Alignment.centerLeft,
-                      child: const BrandMark(size: 72),
+                      child: BrandMark(size: 72),
                     ),
                     const SizedBox(height: 20),
                     Text(
@@ -218,7 +235,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               fontWeight: FontWeight.w600,
                               color: theme.colorScheme.onSurfaceVariant,
                             )
-                          : theme.textTheme.headlineMedium?.copyWith(color: theme.colorScheme.onSurface),
+                          : theme.textTheme.headlineMedium?.copyWith(
+                              color: theme.colorScheme.onSurface,
+                            ),
                     ),
                     const SizedBox(height: 28),
                     Container(
@@ -232,7 +251,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (!connected) ..._serverStep() else ..._credentialStep(),
+                          if (!connected)
+                            ..._serverStep()
+                          else
+                            ..._credentialStep(),
                           if (_error != null) ...[
                             const SizedBox(height: 16),
                             Container(
@@ -244,10 +266,20 @@ class _ConnectScreenState extends State<ConnectScreen> {
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Icon(Icons.error_outline_rounded, size: 18, color: theme.colorScheme.onErrorContainer),
+                                  Icon(
+                                    Icons.error_outline_rounded,
+                                    size: 18,
+                                    color: theme.colorScheme.onErrorContainer,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
-                                    child: Text(_error!, style: TextStyle(color: theme.colorScheme.onErrorContainer)),
+                                    child: Text(
+                                      _error!,
+                                      style: TextStyle(
+                                        color:
+                                            theme.colorScheme.onErrorContainer,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
@@ -268,7 +300,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
                           Text(
                             'No server needed. Everything stays on this device; you can sign in later and choose what to do with the data.',
                             textAlign: TextAlign.center,
-                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -283,45 +317,48 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   List<Widget> _serverStep() => [
-        TextField(
-          controller: _server,
-          autocorrect: false,
-          keyboardType: TextInputType.url,
-          textInputAction: TextInputAction.go,
-          autofillHints: const [AutofillHints.url],
-          decoration: const InputDecoration(
-            labelText: 'Server address',
-            hintText: 'todo.example.com',
-            prefixIcon: Icon(Icons.dns_outlined),
-          ),
-          onSubmitted: (_) => _connect(),
-        ),
-        if (_recent.length > 1) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final server in _recent)
-                ActionChip(
-                  avatar: const Icon(Icons.history_rounded, size: 14),
-                  label: Text(Uri.parse(server).host, overflow: TextOverflow.ellipsis),
-                  onPressed: _busy
-                      ? null
-                      : () => setState(() {
-                            _server.text = server;
-                            _error = null;
-                          }),
-                ),
-            ],
-          ),
+    TextField(
+      controller: _server,
+      autocorrect: false,
+      keyboardType: TextInputType.url,
+      textInputAction: TextInputAction.go,
+      autofillHints: const [AutofillHints.url],
+      decoration: const InputDecoration(
+        labelText: 'Server address',
+        hintText: 'todo.example.com',
+        prefixIcon: Icon(Icons.dns_outlined),
+      ),
+      onSubmitted: (_) => _connect(),
+    ),
+    if (_recent.length > 1) ...[
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          for (final server in _recent)
+            ActionChip(
+              avatar: const Icon(Icons.history_rounded, size: 14),
+              label: Text(
+                Uri.parse(server).host,
+                overflow: TextOverflow.ellipsis,
+              ),
+              onPressed: _busy
+                  ? null
+                  : () => setState(() {
+                      _server.text = server;
+                      _error = null;
+                    }),
+            ),
         ],
-        const SizedBox(height: 12),
-        FilledButton(
-          onPressed: _busy ? null : _connect,
-          child: _busy ? const _Spinner() : const Text('Connect'),
-        ),
-      ];
+      ),
+    ],
+    const SizedBox(height: 12),
+    FilledButton(
+      onPressed: _busy ? null : _connect,
+      child: _busy ? const _Spinner() : const Text('Connect'),
+    ),
+  ];
 
   List<Widget> _credentialStep() {
     if (_challenge != null) {
@@ -332,7 +369,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
           controller: _code,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Authenticator code or recovery code'),
+          decoration: const InputDecoration(
+            labelText: 'Authenticator code or recovery code',
+          ),
           onSubmitted: (_) => _submitCode(),
         ),
         const SizedBox(height: 8),
@@ -364,7 +403,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.warning_amber_rounded, size: 18, color: theme.colorScheme.onErrorContainer),
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 18,
+                color: theme.colorScheme.onErrorContainer,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -377,8 +420,16 @@ class _ConnectScreenState extends State<ConnectScreen> {
         ),
       SegmentedButton<bool>(
         segments: const [
-          ButtonSegment(value: false, label: Text('Password'), icon: Icon(Icons.password)),
-          ButtonSegment(value: true, label: Text('API token'), icon: Icon(Icons.key)),
+          ButtonSegment(
+            value: false,
+            label: Text('Password'),
+            icon: Icon(Icons.password),
+          ),
+          ButtonSegment(
+            value: true,
+            label: Text('API token'),
+            icon: Icon(Icons.key),
+          ),
         ],
         selected: {_useToken},
         onSelectionChanged: (s) => setState(() {
@@ -395,7 +446,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
           keyboardType: TextInputType.emailAddress,
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.email],
-          decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
+          decoration: const InputDecoration(
+            labelText: 'Email',
+            prefixIcon: Icon(Icons.mail_outline_rounded),
+          ),
         ),
         const SizedBox(height: 12),
         TextField(
@@ -405,7 +459,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
           enableSuggestions: false,
           textInputAction: TextInputAction.done,
           autofillHints: const [AutofillHints.password],
-          decoration: const InputDecoration(labelText: 'Password', prefixIcon: Icon(Icons.lock_outline_rounded)),
+          decoration: const InputDecoration(
+            labelText: 'Password',
+            prefixIcon: Icon(Icons.lock_outline_rounded),
+          ),
           onSubmitted: (_) => _signInPassword(),
         ),
         const SizedBox(height: 12),
@@ -435,11 +492,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
       ],
       const SizedBox(height: 8),
       TextButton(
-        onPressed: _busy ? null : () => setState(() {
-          _info = null;
-          _origin = null;
-          _error = null;
-        }),
+        onPressed: _busy
+            ? null
+            : () => setState(() {
+                _info = null;
+                _origin = null;
+                _error = null;
+              }),
         child: const Text('Use another server'),
       ),
     ];
@@ -451,11 +510,11 @@ class _Spinner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 16,
-        height: 16,
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      );
+    width: 16,
+    height: 16,
+    child: CircularProgressIndicator(
+      strokeWidth: 2,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+  );
 }

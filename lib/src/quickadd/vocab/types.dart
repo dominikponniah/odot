@@ -47,14 +47,14 @@ class Units {
   final List<String> year;
 
   List<String> operator [](String unit) => switch (unit) {
-        'minute' => minute,
-        'hour' => hour,
-        'day' => day,
-        'week' => week,
-        'month' => month,
-        'year' => year,
-        _ => const [],
-      };
+    'minute' => minute,
+    'hour' => hour,
+    'day' => day,
+    'week' => week,
+    'month' => month,
+    'year' => year,
+    _ => const [],
+  };
 }
 
 /// "for N times": words before and after the count.
@@ -273,14 +273,14 @@ class Vocabulary {
 
   /// The word list a TS `v[field]` lookup reads (`wordsAt` and `anyPhraseAt`).
   List<String> listFor(String field) => switch (field) {
-        'somedayWords' => somedayWords,
-        'eveningWords' => eveningWords,
-        'morningWords' => morningWords,
-        'afternoonWords' => afternoonWords,
-        'afterCompletion' => afterCompletion,
-        'untilWords' => untilWords,
-        'repeatWords' => repeatWords,
-        'startWords' => startWords,
-        _ => const [],
-      };
+    'somedayWords' => somedayWords,
+    'eveningWords' => eveningWords,
+    'morningWords' => morningWords,
+    'afternoonWords' => afternoonWords,
+    'afterCompletion' => afterCompletion,
+    'untilWords' => untilWords,
+    'repeatWords' => repeatWords,
+    'startWords' => startWords,
+    _ => const [],
+  };
 }

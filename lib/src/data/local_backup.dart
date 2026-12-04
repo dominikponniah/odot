@@ -24,7 +24,10 @@ class LocalBackup {
         if (p.extension(file.path) != '.bin') continue;
         final bytes = await file.readAsBytes();
         if (bytes.length > maxBytes ~/ 4) continue;
-        attachments.add({'name': p.basename(file.path), 'base64': base64Encode(bytes)});
+        attachments.add({
+          'name': p.basename(file.path),
+          'base64': base64Encode(bytes),
+        });
       }
     }
     final payload = jsonEncode({
@@ -39,19 +42,26 @@ class LocalBackup {
       throw const FormatException('The local backup is too large.');
     }
     final dirOut = await getTemporaryDirectory();
-    final file = File(p.join(dirOut.path, 'odot-local-backup-${DateTime.now().millisecondsSinceEpoch}.json'));
+    final file = File(
+      p.join(
+        dirOut.path,
+        'odot-local-backup-${DateTime.now().millisecondsSinceEpoch}.json',
+      ),
+    );
     await file.writeAsBytes(bytes, flush: true);
     return file;
   }
 
   Future<int> restore(OdotDb db, Uint8List bytes) async {
-    if (bytes.length > maxBytes) throw const FormatException('That backup is too large.');
+    if (bytes.length > maxBytes)
+      throw const FormatException('That backup is too large.');
     final decoded = jsonDecode(utf8.decode(bytes));
     if (decoded is! Map || decoded['format'] != 'odot-local-backup') {
       throw const FormatException('That is not an Odot local backup.');
     }
     final fields = decoded['fields'];
-    if (fields is! List) throw const FormatException('The backup has no fields.');
+    if (fields is! List)
+      throw const FormatException('The backup has no fields.');
     final rows = <Map<String, Object?>>[];
     for (final row in fields) {
       if (row is! Map) continue;
@@ -61,7 +71,12 @@ class LocalBackup {
       final value = row['value'];
       final ts = (row['ts'] as num?)?.toInt();
       final device = row['device']?.toString();
-      if (entity == null || entityId == null || field == null || value is! String || ts == null || device == null) {
+      if (entity == null ||
+          entityId == null ||
+          field == null ||
+          value is! String ||
+          ts == null ||
+          device == null) {
         continue;
       }
       rows.add({
@@ -82,9 +97,11 @@ class LocalBackup {
         if (entry is! Map) continue;
         final name = entry['name']?.toString();
         final encoded = entry['base64']?.toString();
-        if (name == null || encoded == null || p.basename(name) != name) continue;
+        if (name == null || encoded == null || p.basename(name) != name)
+          continue;
         try {
-          await File(p.join(dir.path, name)).writeAsBytes(base64Decode(encoded), flush: true);
+          await File(p.join(dir.path, name))
+              .writeAsBytes(base64Decode(encoded), flush: true);
         } on Object {
           // One unreadable attachment must not undo the rest of the restore.
         }

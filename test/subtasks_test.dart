@@ -1,11 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:otda/src/api/api_client.dart';
-import 'package:otda/src/api/api_exception.dart';
-import 'package:otda/src/api/cookie_jar.dart';
-import 'package:otda/src/data/clock.dart';
-import 'package:otda/src/data/db.dart';
-import 'package:otda/src/data/repo.dart';
-import 'package:otda/src/data/sync_engine.dart';
+import 'package:odot/src/api/api_client.dart';
+import 'package:odot/src/api/api_exception.dart';
+import 'package:odot/src/api/cookie_jar.dart';
+import 'package:odot/src/data/clock.dart';
+import 'package:odot/src/data/db.dart';
+import 'package:odot/src/data/repo.dart';
+import 'package:odot/src/data/sync_engine.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -22,7 +22,10 @@ void main() {
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(
       db: db,
-      client: ApiClient(baseUrl: Uri.parse('https://test.invalid'), jar: CookieJar()),
+      client: ApiClient(
+        baseUrl: Uri.parse('https://test.invalid'),
+        jar: CookieJar(),
+      ),
       clock: clock,
     );
     await engine.open();
@@ -42,9 +45,14 @@ void main() {
     expect(first.dueDate, isNull);
     expect(first.parentId, parent.id);
     expect(second.parentId, parent.id);
-    expect((second.raw['position'] as num).toDouble(),
-        greaterThan((first.raw['position'] as num).toDouble()));
-    expect((await repo.childrenOf(parent.id)).map((t) => t.title), ['Edges', 'Clippings']);
+    expect(
+      (second.raw['position'] as num).toDouble(),
+      greaterThan((first.raw['position'] as num).toDouble()),
+    );
+    expect((await repo.childrenOf(parent.id)).map((t) => t.title), [
+      'Edges',
+      'Clippings',
+    ]);
   });
 
   test('a subtask created through the composer keeps all its fields', () async {
@@ -75,8 +83,10 @@ void main() {
     expect(first.estimateMinutes, 30);
     expect(first.priority, 2);
     expect(second.parentId, parent.id);
-    expect((second.raw['position'] as num).toDouble(),
-        greaterThan((first.raw['position'] as num).toDouble()));
+    expect(
+      (second.raw['position'] as num).toDouble(),
+      greaterThan((first.raw['position'] as num).toDouble()),
+    );
   });
 
   test('progress counts direct live children only, and never stored', () async {
@@ -87,7 +97,11 @@ void main() {
 
     var progress = await repo.subtaskProgress(parent.id);
     expect(progress.done, 0);
-    expect(progress.total, 2, reason: 'a grandchild counts toward its own parent');
+    expect(
+      progress.total,
+      2,
+      reason: 'a grandchild counts toward its own parent',
+    );
 
     await repo.setCompleted(first, true);
     progress = await repo.subtaskProgress(parent.id);
@@ -113,14 +127,22 @@ void main() {
     await repo.setCompleted(parent, true);
     final tasks = {for (final t in await repo.tasks()) t.id: t};
     expect(tasks[parent.id]!.isCompleted, isTrue);
-    expect(tasks[child.id]!.isCompleted, isTrue, reason: 'open descendants complete too');
+    expect(
+      tasks[child.id]!.isCompleted,
+      isTrue,
+      reason: 'open descendants complete too',
+    );
     expect(tasks[grandchild.id]!.isCompleted, isTrue);
     expect(tasks[done.id]!.isCompleted, isTrue);
 
     await repo.setCompleted(tasks[parent.id]!, false);
     final reopened = {for (final t in await repo.tasks()) t.id: t};
     expect(reopened[parent.id]!.isCompleted, isFalse);
-    expect(reopened[child.id]!.isCompleted, isTrue, reason: 'reopening never reopens descendants');
+    expect(
+      reopened[child.id]!.isCompleted,
+      isTrue,
+      reason: 'reopening never reopens descendants',
+    );
     expect(reopened[grandchild.id]!.isCompleted, isTrue);
   });
 
@@ -135,10 +157,19 @@ void main() {
     await repo.setParent(grandchild, sibling.id);
     expect((await repo.task(grandchild.id))!.parentId, sibling.id);
 
-    expect(() => repo.setParent(parent, child.id), throwsA(isA<ApiException>()));
-    expect(() => repo.setParent(parent, parent.id), throwsA(isA<ApiException>()));
+    expect(
+      () => repo.setParent(parent, child.id),
+      throwsA(isA<ApiException>()),
+    );
+    expect(
+      () => repo.setParent(parent, parent.id),
+      throwsA(isA<ApiException>()),
+    );
     final foreign = await repo.createTask('Foreign', projectId: other.id);
-    expect(() => repo.setParent(child, foreign.id), throwsA(isA<ApiException>()));
+    expect(
+      () => repo.setParent(child, foreign.id),
+      throwsA(isA<ApiException>()),
+    );
 
     // Promote to the top level.
     await repo.setParent(grandchild, null);
