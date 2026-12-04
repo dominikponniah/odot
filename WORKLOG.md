@@ -10,9 +10,9 @@
 - Cleartext HTTP remains accepted only for local/private hosts, now with a visible warning in the credential step and explicit `usesCleartextTraffic="true"`; public servers still require HTTPS.
 - Deep links, widget intents, notification/rearm links and manifest filters now use **`odot://`** / `odot-widget://`; package id/storage keys stay `com.dw.otda`.
 
-**Validation:** `dart analyze lib test` clean; attachment/file-crypto/e2ee-replica/crypto tests passed (22 tests). C1 untouched.
+**Validation:** `dart analyze lib test` clean; attachment/file-crypto/e2ee-replica/crypto tests passed (22 tests). C1 untouched. CI `47299953622` and release `47299967240` succeeded.
 
-**Release:** Section C commit/tag `v1.7.2`; pending GitHub build.
+**Release:** [Odot v1.7.2](https://github.com/driftywinds/odot/releases/tag/v1.7.2); notes updated through the release-notes skill.
 
 ---
 
