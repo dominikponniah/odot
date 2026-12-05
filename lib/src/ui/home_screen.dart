@@ -25,6 +25,7 @@ import 'home/sync_chip.dart';
 import 'invitations_screen.dart';
 import 'list_options_sheet.dart';
 import 'new_task_sheet.dart';
+import 'notes_screen.dart';
 import 'notification_onboarding.dart';
 import 'project_sharing_screen.dart';
 import 'public_links_screen.dart';
@@ -2660,6 +2661,30 @@ class _AppDrawer extends StatelessWidget {
                   navigator.push(
                     MaterialPageRoute(
                       builder: (_) => ActivityScreen(state: state),
+                    ),
+                  );
+                },
+              ),
+            ),
+            inset(
+              ListTile(
+                dense: true,
+                visualDensity: rowDensity,
+                contentPadding: _sidebarRowPadding,
+                minVerticalPadding: rowMinPadding,
+                leading: mark(
+                  const Icon(Icons.sticky_note_2_outlined, size: 20),
+                ),
+                title: const Text(
+                  'Notes',
+                  style: TextStyle(fontWeight: FontWeight.w500),
+                ),
+                onTap: () {
+                  final navigator = Navigator.of(context);
+                  navigator.pop();
+                  navigator.push(
+                    MaterialPageRoute(
+                      builder: (_) => NotesScreen(state: state),
                     ),
                   );
                 },

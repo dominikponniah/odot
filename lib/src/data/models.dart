@@ -79,6 +79,38 @@ class Project {
   String? get workspaceId => raw['workspace_id']?.toString();
 }
 
+/// A standalone note, or a daily note when [day] is set.
+class Note {
+  Note(this.id, this.raw);
+
+  final String id;
+  final Map<String, Object?> raw;
+
+  String get title {
+    final value = raw['title']?.toString() ?? '';
+    return value.isEmpty ? 'Untitled note' : value;
+  }
+
+  String get description => raw['description']?.toString() ?? '';
+  String get notesDoc => raw['notes_doc']?.toString() ?? '';
+  String? get projectId => raw['project_id']?.toString();
+  String get day => raw['day']?.toString() ?? '';
+  bool get isDeleted => raw['deleted_at'] != null;
+  int get createdAt => (raw['created_at'] as num?)?.toInt() ?? 0;
+  List<String> get labels =>
+      ((raw['labels'] as List?) ?? const []).map((e) => e.toString()).toList();
+
+  /// `appends.<id>` values still waiting to be folded, oldest unknown here; the
+  /// caller can sort by field order or just fold all of them.
+  Map<String, String> get appends => {
+    for (final entry in raw.entries)
+      if (entry.key.startsWith('appends.') &&
+          entry.value is String &&
+          (entry.value as String).isNotEmpty)
+        entry.key.substring('appends.'.length): entry.value as String,
+  };
+}
+
 /// A file or link attached to a task. The bytes live outside the replica: an
 /// encrypted account's personal file is stored as an `OTAT1` envelope.
 class Attachment {

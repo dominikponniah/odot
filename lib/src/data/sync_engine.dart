@@ -12,6 +12,7 @@ import '../e2ee/session.dart';
 import '../util/log.dart';
 import 'clock.dart';
 import 'db.dart';
+import 'note_appends.dart';
 import 'rich_notes.dart';
 
 /// How far a running exchange has got. [total] is the number of operation-log
@@ -346,22 +347,26 @@ class SyncEngine {
         // device already has before applying the page, so concurrent rich edits
         // merge instead of losing one side to the field-level LWW rule.
         for (final op in page) {
-          if (op['entity'] != 'task' || op['field'] != 'notes_doc') continue;
+          final entity = op['entity']?.toString() ?? '';
+          if (!const {'task', 'project', 'note'}.contains(entity) ||
+              op['field'] != 'notes_doc') {
+            continue;
+          }
           final value = op['value']?.toString() ?? '';
           if (!value.startsWith('ydoc:v1:')) continue;
           try {
             final id = op['entityId'].toString();
             final local =
-                (await db.entity('task', id))?['notes_doc']?.toString() ?? '';
+                (await db.entity(entity, id))?['notes_doc']?.toString() ?? '';
             if (!local.startsWith('ydoc:v1:')) continue;
             final merged = await RichNotes.mergeInfo(local, value);
             if (!merged.changed) continue;
             op['value'] = merged.doc;
-            final sealed = await db.outboxSealer?.call('task', id, {
+            final sealed = await db.outboxSealer?.call(entity, id, {
               'notes_doc': merged.doc,
             });
             await db.enqueueField(
-              'task',
+              entity,
               id,
               'notes_doc',
               sealed?['notes_doc'] ?? merged.doc,
@@ -371,12 +376,12 @@ class SyncEngine {
             final description = await RichNotes.project(merged.doc);
             if (description != null) {
               final sealedDescription = await db.outboxSealer?.call(
-                'task',
+                entity,
                 id,
                 {'description': description},
               );
               await db.enqueueField(
-                'task',
+                entity,
                 id,
                 'description',
                 sealedDescription?['description'] ?? description,
@@ -396,14 +401,18 @@ class SyncEngine {
         // A rich-note write carries the Yjs document; project it so the list and
         // the plain editor see the same Markdown instead of a stale description.
         for (final op in page) {
-          if (op['entity'] != 'task' || op['field'] != 'notes_doc') continue;
+          final entity = op['entity']?.toString() ?? '';
+          if (!const {'task', 'project', 'note'}.contains(entity) ||
+              op['field'] != 'notes_doc') {
+            continue;
+          }
           final value = op['value']?.toString() ?? '';
           if (!value.startsWith('ydoc:v1:')) continue;
           try {
             final projection = await RichNotes.project(value);
             if (projection != null) {
               await db.setLocalValue(
-                'task',
+                entity,
                 op['entityId'].toString(),
                 'description',
                 projection,
@@ -412,6 +421,26 @@ class SyncEngine {
           } on Object catch (e) {
             odotLog('sync: notes projection failed: $e');
           }
+        }
+        // An append is a separate `appends.<id>` op. Fold it after the page is
+        // durable, so the text reaches the document and the projection together.
+        final appendTargets = <String>{};
+        for (final op in page) {
+          final entity = op['entity']?.toString() ?? '';
+          if (!const {'task', 'project', 'note'}.contains(entity)) continue;
+          final field = op['field']?.toString() ?? '';
+          if (!field.startsWith('appends.')) continue;
+          appendTargets.add('$entity:${op['entityId']}');
+        }
+        for (final target in appendTargets) {
+          final split = target.indexOf(':');
+          await foldPendingAppends(
+            db: db,
+            clock: clock,
+            device: _deviceId,
+            entity: target.substring(0, split),
+            entityId: target.substring(split + 1),
+          );
         }
         // Plaintext that arrives for a personal field (a REST write, an import or
         // an old client) is encrypted on sight: queue the sealed value, keep the

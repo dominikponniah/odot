@@ -9,6 +9,7 @@ import 'clock.dart';
 import 'db.dart';
 import 'kept.dart';
 import 'models.dart';
+import 'note_appends.dart';
 import 'rich_notes.dart';
 import 'series.dart';
 import 'sync_engine.dart';
@@ -282,15 +283,43 @@ class Repo {
   /// folded into `notes_doc` under this write's clock and the server-facing
   /// `description` is its projection, so a rich-note client and Odot agree on
   /// the same document instead of racing two representations.
-  Future<void> setTaskNotes(Task task, String text) async {
-    final existing = task.raw['notes_doc']?.toString() ?? '';
+  /// Public entry for a screen that wants pending appends merged before it
+  /// reads a note.
+  Future<void> foldAppends(String entity, String entityId) =>
+      foldPendingAppends(
+        db: db,
+        clock: clock,
+        device: engine.device,
+        entity: entity,
+        entityId: entityId,
+      );
+
+  Future<void> _foldPendingAppends(String entity, String entityId) =>
+      foldAppends(entity, entityId);
+
+  /// Saves a note body through the real Yjs document. The Markdown text is
+  /// folded into `notes_doc` under this write's clock and the server-facing
+  /// `description` is its projection, so every OpenTodo client agrees on the
+  /// same document instead of racing two representations.
+  Future<void> setNotes(
+    String entity,
+    String entityId,
+    String text, {
+    String? existingDoc,
+  }) async {
+    await _foldPendingAppends(entity, entityId);
+    existingDoc ??= (await db.entity(
+      entity,
+      entityId,
+    ))?['notes_doc']?.toString();
+    final existing = existingDoc ?? '';
     final ts = await clock.next();
     if (existing.startsWith('enc:')) {
       // The document belongs to a locked/encrypted replica. Do not replace it
       // with a plaintext body; description remains the compatible projection.
       await db.putField(
-        'task',
-        task.id,
+        entity,
+        entityId,
         'description',
         text,
         ts,
@@ -309,13 +338,64 @@ class Repo {
       projected = null;
     }
     await db.putFields(
-      'task',
-      task.id,
+      entity,
+      entityId,
       {'description': projected ?? text, 'notes_doc': ?folded},
       ts,
       engine.device,
     );
   }
+
+  Future<void> setTaskNotes(Task task, String text) =>
+      setNotes('task', task.id, text);
+
+  Future<void> setProjectNotes(Project project, String text) =>
+      setNotes('project', project.id, text);
+
+  Future<void> setNoteBody(Note note, String text) =>
+      setNotes('note', note.id, text);
+
+  Future<List<Note>> notes() async =>
+      (await db.entities('note'))
+          .where((row) => row['deleted_at'] == null)
+          .map((row) => Note(row['id'] as String, row))
+          .toList();
+
+  Future<Note?> note(String id) async {
+    final row = await db.entity('note', id);
+    return row == null || row['deleted_at'] != null ? null : Note(id, row);
+  }
+
+  Future<Note> createNote({
+    String title = '',
+    String text = '',
+    String? projectId,
+    String? day,
+    List<String> labels = const [],
+  }) async {
+    final id = newId();
+    final ts = await clock.next();
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final fields = <String, Object?>{
+      'title': title.trim(),
+      'description': text,
+      'project_id': projectId,
+      'labels': labels,
+      'position': now.toDouble(),
+      'created_at': now,
+      'deleted_at': null,
+      'workspace_id': null,
+      'template': false,
+      'day': day ?? '',
+    };
+    await db.putFields('note', id, fields, ts, engine.device);
+    final note = Note(id, fields);
+    if (text.isNotEmpty) await setNoteBody(note, text);
+    return note;
+  }
+
+  Future<void> setNoteTitle(Note note, String title) =>
+      setField('note', note.id, 'title', title.trim());
 
   /// Queues a wire value while the replica shows [localValue]. The encryption
   /// migration uses it so lists keep plaintext even though the server receives

@@ -93,4 +93,57 @@ void main() {
     );
     await db.close();
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('standalone and project notes use the same document path', () async {
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
+    final clock = await HybridClock.load(db);
+    final engine = SyncEngine(
+      db: db,
+      client: ApiClient(
+        baseUrl: Uri.parse('https://test.invalid'),
+        jar: CookieJar(),
+      ),
+      clock: clock,
+    );
+    await engine.open();
+    final repo = Repo(db: db, clock: clock, engine: engine);
+    final note = await repo.createNote(title: 'Standalone');
+    await repo.setNoteBody(note, '# Note\n\n- [ ] one');
+    final noteRow = (await db.entity('note', note.id))!;
+    expect(noteRow['notes_doc'], startsWith('ydoc:v1:'));
+    expect(noteRow['description'], contains('[ ] one'));
+
+    final project = await repo.createProject('Project');
+    await repo.setProjectNotes(project, '# Project note');
+    final projectRow = (await db.entity('project', project.id))!;
+    expect(projectRow['notes_doc'], startsWith('ydoc:v1:'));
+    expect(projectRow['description'], contains('Project note'));
+    await db.close();
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('pending appends are folded and cleared', () async {
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
+    final clock = await HybridClock.load(db);
+    final engine = SyncEngine(
+      db: db,
+      client: ApiClient(
+        baseUrl: Uri.parse('https://test.invalid'),
+        jar: CookieJar(),
+      ),
+      clock: clock,
+    );
+    await engine.open();
+    final repo = Repo(db: db, clock: clock, engine: engine);
+    final task = await repo.createTask('Append note');
+    await repo.setTaskNotes(task, 'Original');
+    final doc = (await db.entity('task', task.id))!['notes_doc'];
+    await db.putField('task', task.id, 'appends.a1', 'Appended text', 2, 'x');
+    expect(doc, startsWith('ydoc:v1:'));
+    await repo.foldAppends('task', task.id);
+    final row = (await db.entity('task', task.id))!;
+    expect(row['description'], contains('Original'));
+    expect(row['description'], contains('Appended text'));
+    expect(row['appends.a1'], '');
+    await db.close();
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }

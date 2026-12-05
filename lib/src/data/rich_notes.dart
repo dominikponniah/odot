@@ -89,6 +89,34 @@ if (typeof console !== 'undefined' && console.warn) console.warn = function () {
     return result.stringResult;
   }
 
+  /// Appends [text] as blocks at the end of the active body, tagged with
+  /// [appendId]. Null when the document is unreadable.
+  static Future<String?> foldAppend(
+    String value,
+    String appendId,
+    String text,
+  ) async {
+    if (value.isEmpty) return null;
+    await _ensure();
+    final result = _runtime!.evaluate(
+      'OdotNotes.foldAppend(${jsonEncode(value)}, ${jsonEncode(appendId)}, ${jsonEncode(text)})',
+    );
+    if (result.isError || result.stringResult == 'null') return null;
+    return result.stringResult;
+  }
+
+  /// Keeps one copy of every append inserted concurrently, or null when there
+  /// was nothing to deduplicate.
+  static Future<String?> dedupeAppends(String value) async {
+    if (value.isEmpty) return null;
+    await _ensure();
+    final result = _runtime!.evaluate(
+      'OdotNotes.dedupeAppends(${jsonEncode(value)})',
+    );
+    if (result.isError || result.stringResult == 'null') return null;
+    return result.stringResult;
+  }
+
   /// The union of two documents. Unreadable sides keep the readable value.
   static Future<String> merge(String a, String b) async {
     if (a.isEmpty) return b;

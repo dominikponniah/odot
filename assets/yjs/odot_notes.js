@@ -335,6 +335,66 @@
     return encode(doc);
   }
 
+  function foldAppend(value, id, text) {
+    var doc = decode(value);
+    if (!doc) return null;
+    var body = activeBody(doc);
+    var blocks = body.toArray();
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      if (block instanceof Y.XmlElement && block.getAttribute('append') === id) return value;
+    }
+    var nodes = parseBlocks(text);
+    if (nodes.length === 0) return value;
+    var at = body.length;
+    body.insert(at, nodes);
+    for (var j = 0; j < nodes.length; j++) {
+      var inserted = body.get(at + j);
+      if (inserted instanceof Y.XmlElement) inserted.setAttribute('append', id);
+    }
+    return encode(doc);
+  }
+
+  function dedupeAppends(value) {
+    var doc = decode(value);
+    if (!doc) return null;
+    var body = activeBody(doc);
+    var copies = {};
+    var blocks = body.toArray();
+    for (var i = 0; i < blocks.length; i++) {
+      var block = blocks[i];
+      if (!(block instanceof Y.XmlElement)) continue;
+      var id = block.getAttribute('append');
+      if (typeof id !== 'string' || !id) continue;
+      var item = block._item;
+      var client = item && item.id ? item.id.client : Number.MAX_SAFE_INTEGER;
+      if (!copies[id]) copies[id] = {};
+      if (!copies[id][client]) copies[id][client] = true;
+    }
+    var keep = {};
+    var any = false;
+    for (var key in copies) {
+      var clients = Object.keys(copies[key]).map(Number);
+      if (clients.length < 2) continue;
+      clients.sort(function (a, b) { return a - b; });
+      keep[key] = clients[0];
+      any = true;
+    }
+    if (!any) return null;
+    doc.transact(function () {
+      for (var n = body.length - 1; n >= 0; n--) {
+        var block = body.get(n);
+        if (!(block instanceof Y.XmlElement)) continue;
+        var id = block.getAttribute('append');
+        if (typeof id !== 'string' || !keep.hasOwnProperty(id)) continue;
+        var item = block._item;
+        var client = item && item.id ? item.id.client : Number.MAX_SAFE_INTEGER;
+        if (client !== keep[id]) body.delete(n, 1);
+      }
+    });
+    return encode(doc);
+  }
+
   function merge(a, b) {
     if (!a) return b || '';
     if (!b) return a;
@@ -393,6 +453,8 @@
     project: project,
     projectResult: projectResult,
     fold: fold,
+    foldAppend: foldAppend,
+    dedupeAppends: dedupeAppends,
     merge: merge,
     mergeInfo: mergeInfo,
     checkedInfo: checkedInfo,

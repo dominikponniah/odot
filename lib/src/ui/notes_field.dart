@@ -12,10 +12,19 @@ import 'package:material_ui/material_ui.dart';
 /// (reconcileNote in OpenTodo's ops.ts), which is the compatibility path this
 /// field follows. The document is never erased from here.
 class NotesField extends StatefulWidget {
-  const NotesField({super.key, required this.controller, required this.onSave});
+  const NotesField({
+    super.key,
+    required this.controller,
+    required this.onSave,
+    this.onLink,
+  });
 
   final TextEditingController controller;
   final Future<void> Function() onSave;
+
+  /// Opens a picker for a note/task/project mention. When null, the toolbar
+  /// keeps the generic Markdown-link button.
+  final Future<void> Function()? onLink;
 
   @override
   State<NotesField> createState() => _NotesFieldState();
@@ -149,7 +158,7 @@ class _NotesFieldState extends State<NotesField> {
           if (_editing) ...[
             ColoredBox(
               color: scheme.surfaceContainerLow,
-              child: _Toolbar(onInsert: _insert),
+              child: _Toolbar(onInsert: _insert, onLink: widget.onLink),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
@@ -304,12 +313,14 @@ class MarkdownListFormatter extends TextInputFormatter {
 }
 
 class _Toolbar extends StatelessWidget {
-  const _Toolbar({required this.onInsert});
+  const _Toolbar({required this.onInsert, this.onLink});
 
   final void Function(String before, [String after]) onInsert;
+  final Future<void> Function()? onLink;
 
   @override
   Widget build(BuildContext context) {
+    final onLink = this.onLink;
     final buttons = <Widget>[
       _button(Icons.check_box_outlined, 'Checklist', () => onInsert('- [ ] ')),
       _button(
@@ -327,7 +338,14 @@ class _Toolbar extends StatelessWidget {
       _button(Icons.format_italic_rounded, 'Italic', () => onInsert('_', '_')),
       _button(Icons.format_quote_rounded, 'Quote', () => onInsert('> ')),
       _button(Icons.code_rounded, 'Code', () => onInsert('`', '`')),
-      _button(Icons.link_rounded, 'Link', () => onInsert('[', '](https://)')),
+      if (onLink != null)
+        _button(
+          Icons.link_rounded,
+          'Link note or task',
+          () => unawaited(onLink()),
+        )
+      else
+        _button(Icons.link_rounded, 'Link', () => onInsert('[', '](https://)')),
     ];
     return SizedBox(
       height: 42,

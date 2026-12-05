@@ -1,5 +1,41 @@
 # Work log
 
+## 2026-12-05 11:45 — Notes across the app
+
+**Goal:** Reuse the Yjs task-note path for standalone notes, project notes,
+daily notes and pending note appends; give them one list and editor.
+
+**Decisions:**
+- One `Repo.setNotes(entity, id, text)` for `task`, `project` and `note`; the
+  sync pull loop now merges and projects all three entity types, not only tasks.
+- Added a Notes destination in the drawer. It lists standalone notes, task
+  notes and project notes; the same `NotesField` is the editor for all of them.
+- “New note”, “Today’s daily note” and “Project note…” live in the Notes screen.
+  A daily note is a `note` with `day`; today’s existing note is reopened instead
+  of duplicated.
+- Pending `appends.<id>` fields are folded into the Yjs document and cleared in
+  one write, both when a note is opened and when a sync page contains an append.
+- Mention links use OpenTodo’s `[title](?note|task|project=id)` grammar; the
+  editor’s link button inserts one. Automatic rewriting of old mention labels
+  when a target title changes is deferred; it needs the upstream Yjs mention
+  operation rather than a text replace.
+
+**Trajectory:**
+- [x] Generic notes writer and pull merge
+- [x] Standalone/project/daily notes UI
+- [x] Appends fold
+- [x] Mention link picker
+- [ ] Full suite and v1.8.2 release
+
+**Observed:** OpenTodo’s `create_note` MCP response puts the new id at
+`results[0].id`; `trash_note` takes `ids`. The MCP skill records both.
+
+**Validation:** analyzer clean; rich-note suite 7 passed; full suite pending.
+
+**Release:** not started.
+
+---
+
 ## 2026-12-05 11:20 — Checklist sync, note editor and sync cadence fixes
 
 **Goal:** Stop checklists reverting to plain bullets during live sync, make the
