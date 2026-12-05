@@ -1,5 +1,26 @@
 # Work log
 
+## 2026-12-05 09:10 — Outbox sealing before queue
+
+Aligned the outbox with the client guide: content fields are now encrypted
+**before the SQLite write commits**, while the local `fields` row remains
+plaintext for the lists and the documented local threat model.
+
+- Added `OdotDb.outboxSealer`; `putFields` seals only the outbox `value`.
+- AppState installs the sealer with `E2eeScope`, so personal task/project/note
+  content is sealed and shared-project content stays plaintext.
+- Sync's existing seal-before-send remains as a second guard for old rows.
+- Regression test in `audit_f_test.dart` proves local value remains readable
+  while the queued value is ciphertext.
+
+**Rich notes:** investigated Yjs Dart support. `yjs_dart` has no XML element or
+text implementation (fragment only), and `y_crdt`'s WASM binding exposes no XML
+children, attributes or fragment insertion, so a correct `notes_doc` fold is not
+possible with either without porting Yjs XML core. Odot continues to write the
+supported `description` projection; no fake document writer was added.
+
+---
+
 ## 2026-12-05 08:35 — OpenTodo 1.16 and the official client guide
 
 Checked OpenTodo **v1.16.0** against v1.15.0. It is a web/server-only billing
@@ -31,8 +52,7 @@ the sync spinner) running.
 
 **Fix:**
 - `AppState.refreshEncryption()` always asks the server for `/encryption/keys`
-  with a 60s throttle; a deleted record clears the saved key and record.
-- Launch no longer trusts a cached record: it refreshes in the background, and
+  with a 60s throttle; a deleted record clears the saved key and record.- Launch no longer trusts a cached record: it refreshes in the background, and
   resume forces a check before the next exchange.
 - `syncNow` awaits an in-flight record refresh before sealing anything.
 - The encryption Settings card listens to `AppState`, so it flips to Off without

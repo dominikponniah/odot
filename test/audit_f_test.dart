@@ -2,10 +2,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:odot/src/api/api_client.dart';
 import 'package:odot/src/api/api_exception.dart';
 import 'package:odot/src/appearance_controller.dart';
+import 'package:odot/src/data/db.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() {
+    sqfliteFfiInit();
+    databaseFactory = databaseFactoryFfi;
+  });
+
+  test('outbox sealing leaves the local row readable', () async {
+    final db = await OdotDb.open(path: inMemoryDatabasePath);
+    db.outboxSealer = (entity, id, fields) async => {
+      for (final key in fields.keys) key: 'sealed:$entity:$key',
+    };
+    await db.putField('task', 't1', 'title', 'Readable', 10, 'a');
+    expect((await db.entity('task', 't1'))!['title'], 'Readable');
+    final queued = await db.pendingOps();
+    expect(queued.single['value'], '"sealed:task:title"');
+    await db.close();
+  });
 
   test('appearance preferences load and persist typed values', () async {
     SharedPreferences.setMockInitialValues({

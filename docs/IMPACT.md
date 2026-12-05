@@ -35,9 +35,9 @@ guide. Odot is a **Path 3 (full offline)** client.
   client to merge note documents; Odot's Markdown projection avoids corrupting
   them but does not merge rich-note edits. This is the largest guide gap.
 - New 1.16 billing fields are stored but not shown; no Billing UI.
-- Odot seals fields when they leave the device (outbox values stay plaintext,
-  matching its documented local-plaintext threat model) rather than encrypting
-  before queueing. A future hardening pass could move sealing into `Repo`.
+- Odot now seals content **before the outbox write**, so queued ops are
+  ciphertext while `fields` stays plaintext. The local SQLite threat-model note
+  still applies to the replica.
 - Odot bundles its own quick-add parser instead of calling
   `POST /api/v1/quick-add/parse`; the guide allows either approach.
 

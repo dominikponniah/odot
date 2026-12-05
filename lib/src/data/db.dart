@@ -413,6 +413,16 @@ class OdotDb {
   /// rebuild the widget and re-arm reminders, so no caller has to remember to.
   void Function()? onWrite;
 
+  /// Encrypts content for the outbox before the row is queued, while the local
+  /// `fields` row keeps the readable value. Set once by AppState when the
+  /// session opens; a DB used without an account leaves it null.
+  Future<Map<String, Object?>> Function(
+    String entity,
+    String entityId,
+    Map<String, Object?> fields,
+  )?
+  outboxSealer;
+
   Future<void> putField(
     String entity,
     String entityId,
@@ -432,9 +442,14 @@ class OdotDb {
     String device,
   ) async {
     if (fields.isEmpty) return;
+    final outbox =
+        await outboxSealer?.call(entity, entityId, fields) ?? const {};
     await _db.transaction((txn) async {
       for (final entry in fields.entries) {
         final json = jsonEncode(entry.value);
+        final wire = jsonEncode(
+          outbox.containsKey(entry.key) ? outbox[entry.key] : entry.value,
+        );
         await txn.insert('fields', {
           'entity': entity,
           'entity_id': entityId,
@@ -448,7 +463,7 @@ class OdotDb {
           'entity': entity,
           'entity_id': entityId,
           'field': entry.key,
-          'value': json,
+          'value': wire,
           'ts': ts,
           'device': device,
         });

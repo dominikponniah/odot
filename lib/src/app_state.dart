@@ -21,6 +21,8 @@ import 'data/instance_theme.dart';
 import 'data/repo.dart';
 import 'data/server_history.dart';
 import 'data/sync_engine.dart';
+import 'e2ee/fields.dart';
+import 'e2ee/scope.dart';
 import 'e2ee/session.dart';
 import 'prefs.dart';
 import 'reminders/service.dart';
@@ -202,6 +204,46 @@ class AppState extends ChangeNotifier {
     }();
     _encryptionRefresh = run.whenComplete(() => _encryptionRefresh = null);
     return _encryptionRefresh!;
+  }
+
+  /// Encrypts only the outbox copy of content fields, before the write commits.
+  /// The replica stays plaintext, so lists and the local threat model are
+  /// unchanged; a queued op no longer sits readable on disk waiting for sync.
+  Future<Map<String, Object?>> _sealOutbox(
+    OdotDb db,
+    String entity,
+    String entityId,
+    Map<String, Object?> fields,
+  ) async {
+    final session = E2eeSession.instance;
+    if (!session.sealing) return const {};
+    final scope = await E2eeScope.load(db);
+    final projectId = fields['project_id']?.toString();
+    final taskId = fields['task_id']?.toString();
+    bool personal;
+    if (entity == 'task' && projectId != null) {
+      personal = !scope.projectShared(projectId);
+    } else if (projectId != null) {
+      personal = !scope.projectShared(projectId);
+    } else if (taskId != null) {
+      final task = await db.entity('task', taskId);
+      personal = !scope.projectShared(task?['project_id']?.toString());
+    } else {
+      personal = await scope.personal(entity, entityId);
+    }
+    final out = <String, Object?>{};
+    for (final entry in fields.entries) {
+      if (!isContentField(entity, entry.key)) continue;
+      final sealed = session.seal(
+        entity,
+        entityId,
+        entry.key,
+        entry.value,
+        personal: personal,
+      );
+      if (!identical(sealed, entry.value)) out[entry.key] = sealed;
+    }
+    return out;
   }
 
   /// Reads the wrapped key record and keeps what this device already knows. Accounts
@@ -757,8 +799,11 @@ class AppState extends ChangeNotifier {
     odotLog('replica: opening $name');
     final db = await OdotDb.open(path: p.join(dbDir, name));
     odotLog('replica: open');
-    // Any local write (a task, a project, a setting) refreshes the widget and the
-    // reminder plan, so nothing has to remember to call the refresh itself.
+    // Seal the outbox copy before the write commits; the local row stays
+    // readable. Any local write (a task, a project, a setting) refreshes the
+    // widget and the reminder plan, so nothing has to remember to call it.
+    db.outboxSealer = (entity, entityId, fields) =>
+        _sealOutbox(db, entity, entityId, fields);
     db.onWrite = _scheduleAfterChange;
     final clock = await HybridClock.load(db);
     final engine = SyncEngine(
