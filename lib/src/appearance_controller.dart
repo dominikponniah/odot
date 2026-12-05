@@ -15,6 +15,7 @@ class AppearanceController extends ChangeNotifier {
   static const rowDetailsPref = 'ui.row_details';
   static const textScalePref = 'ui.text_scale';
   static const weekStatsPref = 'ui.week_stats';
+  static const dailyNoteCardPref = 'ui.daily_note_card';
 
   String _themeChoice = 'dark';
   String _darkStyle = 'amoled';
@@ -22,6 +23,7 @@ class AppearanceController extends ChangeNotifier {
   String _rowDetails = 'all';
   double _textScale = 1;
   bool _showWeekStats = false;
+  bool _showDailyNoteCard = true;
   bool _useAllo = true;
   String? _accentHex;
 
@@ -38,6 +40,9 @@ class AppearanceController extends ChangeNotifier {
   String get rowDetails => _rowDetails;
   double get textScale => _textScale;
   bool get showWeekStats => _showWeekStats;
+
+  /// The "Today's note" card on Today and Calendar. On unless turned off.
+  bool get showDailyNoteCard => _showDailyNoteCard;
   bool get useAllo => _useAllo;
   String? get accentHex => _accentHex;
 
@@ -56,6 +61,7 @@ class AppearanceController extends ChangeNotifier {
         .toDouble();
     _rowDetails = prefs.getString(rowDetailsPref) ?? 'all';
     _showWeekStats = prefs.getBool(weekStatsPref) ?? false;
+    _showDailyNoteCard = prefs.getBool(dailyNoteCardPref) ?? true;
     final accent = prefs.getString(accentPref) ?? '';
     _accentHex = accent.isEmpty ? null : accent;
     notifyListeners();
@@ -101,6 +107,12 @@ class AppearanceController extends ChangeNotifier {
     _showWeekStats = value;
     notifyListeners();
     await const BoolPref(weekStatsPref).write(value);
+  }
+
+  Future<void> setShowDailyNoteCard(bool value) async {
+    _showDailyNoteCard = value;
+    notifyListeners();
+    await const BoolPref(dailyNoteCardPref).write(value);
   }
 
   Future<void> setUseAllo(bool value) async {

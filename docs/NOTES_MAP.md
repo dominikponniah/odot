@@ -67,6 +67,7 @@ Add button (bottom right)         home/speed_dial.dart  SpeedDialFab
      blank note each press  (notes_screen.dart startNewNote)
 Today
  └─ DailyNoteCard (today)            notes_screen.dart  DailyNoteCard
+     (hide it: Settings → Appearance → Daily note card)
 Calendar
  └─ DailyNoteCard (selected day)     notes_screen.dart  DailyNoteCard
 Project view

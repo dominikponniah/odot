@@ -503,6 +503,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               onChanged: widget.state.setShowWeekStats,
                             ),
                           ),
+                          AnimatedBuilder(
+                            animation: widget.state,
+                            builder: (context, _) => SwitchListTile(
+                              dense: true,
+                              title: const Text('Daily note card'),
+                              subtitle: const Text(
+                                'Show the note for the day on Today and Calendar; '
+                                'notes stay in the sidebar',
+                              ),
+                              value: widget.state.showDailyNoteCard,
+                              onChanged: widget.state.setShowDailyNoteCard,
+                            ),
+                          ),
                           SettingsChoiceRow(
                             label: 'Font',
                             value: widget.state.useAllo ? 'allo' : 'system',

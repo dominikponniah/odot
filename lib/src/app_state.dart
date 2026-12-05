@@ -220,6 +220,7 @@ class AppState extends ChangeNotifier {
   bool get useAllo => appearance.useAllo;
   double get textScale => appearance.textScale;
   bool get showWeekStats => appearance.showWeekStats;
+  bool get showDailyNoteCard => appearance.showDailyNoteCard;
   bool get appLockEnabled => _appLockEnabled;
   Duration get appLockDelay => Duration(seconds: _appLockDelay);
   bool get hideRecents => _hideRecents;
@@ -527,6 +528,9 @@ class AppState extends ChangeNotifier {
 
   Future<void> setShowWeekStats(bool value) =>
       appearance.setShowWeekStats(value);
+
+  Future<void> setShowDailyNoteCard(bool value) =>
+      appearance.setShowDailyNoteCard(value);
 
   /// Turns the UI lock on or off. Enabling from Settings passes `lock: false`
   /// because the user just authenticated; a cold start locks it.

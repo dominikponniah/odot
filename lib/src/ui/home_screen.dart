@@ -149,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// Mirrors the device preference so the card can appear/disappear when the
   /// setting changes while this screen is still underneath Settings.
   bool _showWeekStats = false;
+  bool _showDailyNoteCard = true;
   bool _backupNudgeShown = false;
 
   /// The installed app version, shown instead of a server version while local.
@@ -161,6 +162,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     widget.state.e2eeLocked.addListener(_askForPassphrase);
     widget.state.addListener(_onLocalSettingsChanged);
     _showWeekStats = widget.state.showWeekStats;
+    _showDailyNoteCard = widget.state.showDailyNoteCard;
     PackageInfo.fromPlatform()
         .then((info) {
           if (mounted) setState(() => _appVersion = info.version);
@@ -223,8 +225,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _onLocalSettingsChanged() {
-    if (!mounted || _showWeekStats == widget.state.showWeekStats) return;
-    setState(() => _showWeekStats = widget.state.showWeekStats);
+    if (!mounted) return;
+    if (_showWeekStats == widget.state.showWeekStats &&
+        _showDailyNoteCard == widget.state.showDailyNoteCard) {
+      return;
+    }
+    setState(() {
+      _showWeekStats = widget.state.showWeekStats;
+      _showDailyNoteCard = widget.state.showDailyNoteCard;
+    });
   }
 
   /// The widget's "+" was tapped: open the new-task sheet on that project.
@@ -1734,7 +1743,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 SliverToBoxAdapter(
                   child: _WeekCard(stats: _weekStats!, onTap: _openStats),
                 ),
-              if (_view == TaskView.today && widget.state.repo != null)
+              if (_view == TaskView.today &&
+                  _showDailyNoteCard &&
+                  widget.state.repo != null)
                 SliverToBoxAdapter(
                   child: DailyNoteCard(
                     state: widget.state,
@@ -1790,6 +1801,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                 ),
               if (_view == TaskView.calendar &&
+                  _showDailyNoteCard &&
                   _calendarDay.isNotEmpty &&
                   widget.state.repo != null)
                 SliverToBoxAdapter(
