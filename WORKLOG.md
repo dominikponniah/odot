@@ -1,5 +1,27 @@
 # Work log
 
+## 2026-12-05 08:35 — OpenTodo 1.16 and the official client guide
+
+Checked OpenTodo **v1.16.0** against v1.15.0. It is a web/server-only billing
+release: no migration, no new setting, same 311 `/api/v1` paths. The only API
+delta is three additive fields: task `billable`, task `billing_text`, project
+`billable`.
+
+Reviewed the official [Build your own client](https://open-todo.app/docs/build-a-client/)
+guide and recorded Odot's position in `docs/IMPACT.md`:
+
+- Follows the full-offline requirements for per-field clocks, HLC, winner rule,
+  durable outbox, cursor/generation, `latest_docs`, scopes, E2EE v1/v2 read path,
+  unknown-field tolerance and refused-op recording.
+- Deliberate gaps: no Yjs `notes_doc` merge (Odot edits `description`), no Billing
+  UI for the new fields, and sealing at send rather than before queueing.
+- Quick-add remains a bundled parser, which the guide permits.
+
+No code change is required for 1.16 compatibility. Target/supported versions and
+the README now say **v1.16.0 / v1.16.x**.
+
+---
+
 ## 2026-12-05 08:30 — E2EE disable detection and sync runaway
 
 **Problem:** Turning E2EE off in the web app left Odot's cached key record in

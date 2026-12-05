@@ -3,21 +3,62 @@
 One running compatibility record, kept up to date after each OpenTodo release.
 **Do not create a new `opentodo-x.y-impact.md`; add a new entry here.**
 
-Last checked: **4 December 2026** against OpenTodo **v1.15.0**.
+Last checked: **5 December 2026** against OpenTodo **v1.16.0**.
 
 ## Current status
 
-- **Odot target:** OpenTodo **v1.15.0** (`/api/v1`).
-- **Supported servers:** OpenTodo **v1.5.0 through v1.15.x**.
+- **Odot target:** OpenTodo **v1.16.0** (`/api/v1`).
+- **Supported servers:** OpenTodo **v1.5.0 through v1.16.x**.
 - **Odot build:** current release works without a compatibility change.
 - **Server migrations:** OpenTodo's `0077` and `0078` are additive and handled by
-  the server on start; 1.15 adds no migration. Odot has no migration to run.
+  the server on start; 1.16 adds no migration. Odot has no migration to run.
 
 The OpenTodo 1.x promise still holds: routes, task fields and error codes are
 added, not removed or changed. Odot keeps its field-level local replica and
 tolerates fields it does not display.
 
+## Official client-guide check — 5 December 2026
+
+Reviewed against OpenTodo's [Build your own client](https://open-todo.app/docs/build-a-client/)
+guide. Odot is a **Path 3 (full offline)** client.
+
+**Followed already:**
+- Per-field clock, hybrid logical clock persisted before use, winner rule, tombstones.
+- Durable outbox, cursor and generation; a generation change reseeds stored clocks and rereads from zero.
+- `latest_docs` on first copy; `backfill_ack`; `clock_skew`.
+- Personal/project scopes; shared projects stay plaintext.
+- E2EE v1 envelope with `enc:v1:` and reads of `enc:v2:`; the server never decrypts.
+- Unknown fields/entities are tolerated, and refused ops are recorded with their reason.
+
+**Deliberate gaps / optional work:**
+- Odot edits `description`, not the Yjs `notes_doc` document. The guide asks a full
+  client to merge note documents; Odot's Markdown projection avoids corrupting
+  them but does not merge rich-note edits. This is the largest guide gap.
+- New 1.16 billing fields are stored but not shown; no Billing UI.
+- Odot seals fields when they leave the device (outbox values stay plaintext,
+  matching its documented local-plaintext threat model) rather than encrypting
+  before queueing. A future hardening pass could move sealing into `Repo`.
+- Odot bundles its own quick-add parser instead of calling
+  `POST /api/v1/quick-add/parse`; the guide allows either approach.
+
+No guide change is required for OpenTodo 1.16 compatibility.
+
 ## Version history
+
+### 1.16.0 — 4 December 2026
+
+Billable tasks and invoice text. Billing is off until enabled in the web app's
+profile settings.
+
+- Server: **no migration and no new setting**.
+- API: **same 311 paths and operations**; two task fields (`billable`,
+  `billing_text`) and one project field (`billable`) are added. All are additive.
+- UI: web/server only. The Android and iPhone apps are unchanged.
+- Data: no stored shape changes.
+
+**Effect on Odot:** none required. Odot ignores unknown fields by design, so the
+new billing fields neither break sync nor the task list. Odot has no Billing
+controls yet; if that is wanted, it is a new feature, not a compatibility fix.
 
 ### 1.15.0 — 4 December 2026
 
@@ -144,7 +185,7 @@ opaque in the replica.
 
 ### API surface Odot relies on
 
-The v1.5-era `/api/v1` routes Odot calls remain present through v1.15.0. Unknown
+The v1.5-era `/api/v1` routes Odot calls remain present through v1.16.0. Unknown
 fields are preserved in `Task.raw`, `Project.raw` and the other decoded maps, so
 an upstream-only field does not require a client migration.
 
