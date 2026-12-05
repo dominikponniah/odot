@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -50,6 +51,7 @@ class _TaskSheetState extends State<TaskSheet> {
     text: widget.task.raw['description']?.toString() ?? '',
   );
   late String _savedNotes = widget.task.raw['description']?.toString() ?? '';
+  late String _savedTitle = widget.task.title;
   late bool _completed = widget.task.isCompleted;
   late int _priority = widget.task.priority;
   late String? _projectId = widget.task.projectId;
@@ -237,6 +239,8 @@ class _TaskSheetState extends State<TaskSheet> {
 
   @override
   void dispose() {
+    // A swipe-down closes the sheet without "Done"; keep a title typed in it.
+    unawaited(_saveTitle());
     _title.dispose();
     _notes.dispose();
     super.dispose();
@@ -244,8 +248,11 @@ class _TaskSheetState extends State<TaskSheet> {
 
   Future<void> _saveTitle() async {
     final text = _title.text.trim();
-    if (text.isEmpty || text == widget.task.title) return;
+    // Compare with what was last written, not with the task this sheet opened
+    // on: changing the title and then changing it back must still be saved.
+    if (text.isEmpty || text == _savedTitle) return;
     await widget.repo.setField('task', widget.task.id, 'title', text);
+    _savedTitle = text;
   }
 
   Future<void> _saveNotes() async {

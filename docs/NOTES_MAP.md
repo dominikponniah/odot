@@ -83,7 +83,9 @@ Drawer → Notes  (library)            notes_screen.dart  NotesScreen
 NoteEditorScreen
  ├─ title (standalone notes only)
  ├─ project chip + "Move to project…" + Delete
- ├─ NotesField, link picker
+ ├─ NotesField (focus-aware, serialised autosave, Done/Edit)
+ ├─ NotesToolbar docked above the keyboard (line-aware list/heading/quote,
+ │   bold/italic/code toggles, indent/outdent, searchable link picker)
  └─ blank untitled notes are dropped on exit
 ```
 
@@ -187,7 +189,7 @@ appends.<id> op
 | Daily notes | Partial | Today + Calendar cards, library filter; no template, no project setting |
 | Note appends | Done (data), no dedicated UI | `note_appends.dart`, sync engine |
 | Note mention insertion | Done | `_pickMention` |
-| Note mention click-through | Not done | preview styles links but no navigation |
+| Note mention click-through | Done | tap `?note=` / `?project=` / `?task=` in a note opened from the Notes screen; task-sheet notes only style them |
 | Rewrite old mention labels after rename | Not done | needs upstream Yjs mention operation |
 | Unlinked mentions / backlinks | Not done | — |
 | Note search over standalone/project notes | Done (Notes screen) | search box; home search still tasks only |
@@ -202,7 +204,7 @@ appends.<id> op
 
 | Want to change | Start here |
 |---|---|
-| Note editor appearance / toolbar | `lib/src/ui/notes_field.dart` |
+| Note editor appearance / toolbar | `lib/src/ui/notes_field.dart` (`NotesField`, `NotesToolbar`, `MarkdownEdit`) |
 | Notes list sections, filters, search | `lib/src/ui/notes_screen.dart` |
 | Add a note entry point (task/project menu) | `lib/src/ui/home_screen.dart`, `task_sheet.dart` |
 | Change note write semantics | `Repo.setNotes`, `RichNotes.fold/project` |

@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import 'notes_field.dart';
+import 'task_sheet.dart';
 import 'widgets.dart';
 
 // ---------------------------------------------------------------------------
@@ -946,6 +947,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   );
   late String _savedBody = widget.body;
   late String _savedTitle = widget.title;
+  final _bodyFocus = FocusNode();
   Timer? _titleTimer;
   bool _deleted = false;
   String? _projectName;
@@ -998,6 +1000,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     }
     _title.dispose();
     _body.dispose();
+    _bodyFocus.dispose();
     super.dispose();
   }
 
@@ -1060,61 +1063,110 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
       );
   }
 
+  /// Opens what a tapped mention points at: a note, a project overview or a
+  /// task. The current text is written first so nothing is lost on the way.
+  Future<void> _openHref(String href) async {
+    await _saveBody();
+    final uri = Uri.tryParse(href);
+    if (uri == null || !mounted) return;
+    final params = uri.queryParameters;
+    final repo = _repo;
+    if (params['note'] != null) {
+      final note = await repo.note(params['note']!);
+      if (note == null || !mounted) return _gone();
+      await openNoteEditor(
+        context,
+        widget.state,
+        entity: 'note',
+        id: note.id,
+        title: note.raw['title']?.toString() ?? '',
+        body: note.description,
+      );
+    } else if (params['project'] != null) {
+      final row = await repo.db.entity('project', params['project']!);
+      if (row == null || row['deleted_at'] != null || !mounted) return _gone();
+      await openNoteEditor(
+        context,
+        widget.state,
+        entity: 'project',
+        id: params['project']!,
+        title: row['name']?.toString() ?? '',
+        body: row['description']?.toString() ?? '',
+      );
+    } else if (params['task'] != null) {
+      final task = await repo.task(params['task']!);
+      if (task == null || task.isDeleted || !mounted) return _gone();
+      final projects = await repo.projects();
+      if (!mounted) return;
+      await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) => TaskSheet(
+          task: task,
+          repo: repo,
+          projects: projects,
+          authorId: widget.state.account?.userId ?? '',
+        ),
+      );
+    }
+  }
+
+  void _gone() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(const SnackBar(content: Text('That item no longer exists')));
+  }
+
   Future<void> _pickMention() async {
     final notes = await _repo.notes();
     final tasks = await _repo.tasks();
     final projects = await _repo.projects();
     if (!mounted) return;
-    final picked = await showModalBottomSheet<({String title, String href})>(
+    final entries = <_MentionEntry>[
+      for (final project in projects)
+        _MentionEntry(
+          Icons.folder_outlined,
+          project.name,
+          'Project',
+          '?project=${project.id}',
+        ),
+      for (final note in notes)
+        if (note.id != widget.id &&
+            (note.raw['title']?.toString().isNotEmpty == true ||
+                note.description.trim().isNotEmpty))
+          _MentionEntry(
+            note.day.isEmpty
+                ? Icons.sticky_note_2_outlined
+                : Icons.today_outlined,
+            note.day.isEmpty ? note.title : dailyNoteLabel(note.day),
+            note.day.isEmpty ? 'Note' : 'Daily note',
+            '?note=${note.id}',
+          ),
+      for (final task in tasks)
+        if (!task.isCompleted && task.id != widget.id)
+          _MentionEntry(
+            Icons.checklist_rounded,
+            task.title,
+            'Task',
+            '?task=${task.id}',
+          ),
+    ];
+    final picked = await showModalBottomSheet<_MentionEntry>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (context) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.of(context).size.height * 0.7,
-          ),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final note in notes)
-                ListTile(
-                  leading: const Icon(Icons.sticky_note_2_outlined),
-                  title: Text(note.title),
-                  subtitle: const Text('Note'),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pop((title: note.title, href: '?note=${note.id}')),
-                ),
-              for (final task in tasks)
-                ListTile(
-                  leading: const Icon(Icons.checklist_rounded),
-                  title: Text(task.title),
-                  subtitle: const Text('Task'),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pop((title: task.title, href: '?task=${task.id}')),
-                ),
-              for (final project in projects)
-                ListTile(
-                  leading: const Icon(Icons.folder_outlined),
-                  title: Text(project.name),
-                  subtitle: const Text('Project'),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pop((title: project.name, href: '?project=${project.id}')),
-                ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => _MentionSheet(entries: entries),
     );
     if (picked == null || !mounted) return;
     final value = _body.value;
     final selection = value.selection;
     final start = selection.start < 0 ? value.text.length : selection.start;
     final end = selection.end < 0 ? start : selection.end;
-    final link = '[${picked.title}](${picked.href})';
+    // Brackets in a title would end the Markdown link early.
+    final label = picked.title.replaceAll(RegExp(r'[\[\]]'), '');
+    final link = '[$label](${picked.href})';
     _body.value = TextEditingValue(
       text: value.text.replaceRange(start, end, link),
       selection: TextSelection.collapsed(offset: start + link.length),
@@ -1150,12 +1202,34 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             ),
         ],
       ),
+      // The formatting row rides above the keyboard while the body has focus.
+      bottomNavigationBar: ListenableBuilder(
+        listenable: _bodyFocus,
+        builder: (context, _) => _bodyFocus.hasFocus
+            ? Material(
+                color: scheme.surfaceContainerLow,
+                elevation: 2,
+                child: SafeArea(
+                  top: false,
+                  child: NotesToolbar(
+                    controller: _body,
+                    focusNode: _bodyFocus,
+                    onLink: _pickMention,
+                  ),
+                ),
+              )
+            : const SizedBox.shrink(),
+      ),
       body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           if (editableTitle)
             TextField(
               controller: _title,
+              // A brand-new note starts on its title; the body follows.
+              autofocus: widget.title.isEmpty && widget.body.isEmpty,
+              textInputAction: TextInputAction.next,
               textCapitalization: TextCapitalization.sentences,
               style: theme.textTheme.headlineSmall,
               decoration: const InputDecoration(
@@ -1194,6 +1268,14 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
             controller: _body,
             onSave: _saveBody,
             onLink: _pickMention,
+            onOpenHref: (href) => unawaited(_openHref(href)),
+            focusNode: _bodyFocus,
+            inlineToolbar: false,
+            minLines: 12,
+            // An empty body opens ready to type, unless the title wants focus.
+            autofocus: !(editableTitle &&
+                widget.title.isEmpty &&
+                widget.body.isEmpty),
           ),
         ],
       ),
@@ -1204,5 +1286,92 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   String _dayFromTitle() {
     final index = widget.title.lastIndexOf(' ');
     return index < 0 ? widget.title : widget.title.substring(index + 1);
+  }
+}
+
+class _MentionEntry {
+  const _MentionEntry(this.icon, this.title, this.kind, this.href);
+
+  final IconData icon;
+  final String title;
+  final String kind;
+  final String href;
+}
+
+/// A searchable list of everything a note can link to.
+class _MentionSheet extends StatefulWidget {
+  const _MentionSheet({required this.entries});
+
+  final List<_MentionEntry> entries;
+
+  @override
+  State<_MentionSheet> createState() => _MentionSheetState();
+}
+
+class _MentionSheetState extends State<_MentionSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final needle = _query.trim().toLowerCase();
+    final shown = [
+      for (final entry in widget.entries)
+        if (needle.isEmpty ||
+            entry.title.toLowerCase().contains(needle) ||
+            entry.kind.toLowerCase().contains(needle))
+          entry,
+    ];
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: TextField(
+                  autofocus: true,
+                  onChanged: (value) => setState(() => _query = value),
+                  decoration: const InputDecoration(
+                    hintText: 'Link a note, task or project',
+                    prefixIcon: Icon(Icons.search_rounded),
+                  ),
+                ),
+              ),
+              Flexible(
+                child: shown.isEmpty
+                    ? const Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Text('Nothing matches'),
+                      )
+                    : ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: shown.length,
+                        itemBuilder: (context, index) {
+                          final entry = shown[index];
+                          return ListTile(
+                            leading: Icon(entry.icon),
+                            title: Text(
+                              entry.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            subtitle: Text(entry.kind),
+                            onTap: () => Navigator.of(context).pop(entry),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
