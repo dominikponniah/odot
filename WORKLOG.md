@@ -41,9 +41,9 @@ the sync spinner) running.
   invalidating its history now fails with `sync_generation_loop` instead of
   spinning forever.
 
-**Validation:** analyzer clean; full suite **719 passed, 1 skipped**.
+**Validation:** analyzer clean; full suite **719 passed, 1 skipped**. CI passed; release `47470740515` needed one rerun for a transient Google Maven/AGP resolution failure, then published all APKs, AAB and `SHA256SUMS`.
 
-**Release:** `v1.7.7`.
+**Release:** [Odot v1.7.7](https://github.com/driftywinds/odot/releases/tag/v1.7.7).
 
 ---
 
