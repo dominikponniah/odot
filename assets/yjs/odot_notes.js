@@ -121,56 +121,89 @@
   }
 
   function renderBlock(node, indent) {
-    if (!(node instanceof Y.XmlElement)) return textOf(node);
+    if (node instanceof Y.XmlText) return markdownOfText(node);
+    if (!(node instanceof Y.XmlElement)) return '';
     var name = node.nodeName;
-    var inner = '';
-    for (var i = 0; i < node.length; i++) {
-      var child = node.get(i);
-      if (child instanceof Y.XmlElement) {
-        if (name === 'bullet_list' || name === 'ordered_list') inner += renderBlock(child, indent + '  ');
-        else inner += renderBlock(child, indent);
-      } else {
-        inner += textOf(child);
-      }
-    }
+    var text = '';
+    for (var i = 0; i < node.length; i++) text += renderInlineNode(node.get(i), indent);
     switch (name) {
       case 'heading':
         var level = Number(node.getAttribute('level') || 1);
-        return new Array(level + 1).join('#') + ' ' + inner + '\n\n';
+        return new Array(level + 1).join('#') + ' ' + text;
       case 'paragraph':
-        return inner + '\n\n';
+        return text;
       case 'bullet_list':
-        return inner + '\n';
       case 'ordered_list':
-        return inner + '\n';
-      case 'list_item':
-        var checked = node.getAttribute('checked');
-        var marker = checked === 'true' ? '- [x] ' : checked === 'false' ? '- [ ] ' : '- ';
-        return indent + marker + inner.trim() + '\n';
+        var lines = [];
+        var number = 1;
+        for (var j = 0; j < node.length; j++) {
+          var child = node.get(j);
+          if (child instanceof Y.XmlElement && child.nodeName === 'list_item') {
+            lines.push(renderListItem(child, indent, name === 'ordered_list', number++));
+          } else if (child instanceof Y.XmlElement) {
+            lines.push(indent + renderBlock(child, indent));
+          }
+        }
+        return lines.filter(function (line) { return line.length > 0; }).join('\n');
       case 'blockquote':
-        return inner.split('\n').map(function (line) { return '> ' + line; }).join('\n') + '\n\n';
+        var quote = '';
+        for (var k = 0; k < node.length; k++) {
+          var part = renderBlock(node.get(k), '');
+          if (part) quote += (quote ? '\n' : '') + part;
+        }
+        return quote.split('\n').map(function (line) { return '> ' + line; }).join('\n');
       case 'code_block':
         var lang = node.getAttribute('lang') || '';
-        return '```' + lang + '\n' + inner + '\n```\n\n';
+        return '```' + lang + '\n' + text + '\n```';
       case 'table':
-        return inner + '\n';
+        return text;
       case 'table_row':
-        return '| ' + inner.split('|').join(' | ') + ' |\n';
+        return '| ' + text + ' |';
       case 'table_cell':
       case 'table_header':
-        return inner;
+        return text;
       default:
-        return inner;
+        return text;
     }
+  }
+
+  function renderInlineNode(node, indent) {
+    if (node instanceof Y.XmlText) return markdownOfText(node);
+    if (node instanceof Y.XmlElement) return renderBlock(node, indent);
+    return '';
+  }
+
+  function renderListItem(node, indent, ordered, number) {
+    var checked = node.getAttribute('checked');
+    var marker = checked === true || checked === 'true'
+      ? '- [x] '
+      : checked === false || checked === 'false'
+        ? '- [ ] '
+        : ordered
+          ? Number(number || 1) + '. '
+          : '- ';
+    var body = '';
+    for (var i = 0; i < node.length; i++) {
+      var child = node.get(i);
+      if (child instanceof Y.XmlElement && (child.nodeName === 'bullet_list' || child.nodeName === 'ordered_list')) {
+        body += '\n' + renderBlock(child, indent + '  ');
+      } else {
+        body += renderInlineNode(child, indent);
+      }
+    }
+    return indent + marker + body.trim();
   }
 
   function project(value) {
     var doc = decode(value);
     if (!doc) return '';
     var body = activeBody(doc);
-    var out = '';
-    for (var i = 0; i < body.length; i++) out += renderBlock(body.get(i), '');
-    return out.replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
+    var blocks = [];
+    for (var i = 0; i < body.length; i++) {
+      var block = renderBlock(body.get(i), '');
+      if (block.trim().length > 0) blocks.push(block);
+    }
+    return blocks.join('\n\n').replace(/\s+$/, '');
   }
 
   function addText(parent, text, attrs) {
@@ -241,28 +274,35 @@
         continue;
       }
       if (/^>\s?/.test(line)) {
+        var quoteLines = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) {
+          quoteLines.push(lines[i].replace(/^>\s?/, ''));
+          i++;
+        }
         var quote = new Y.XmlElement('blockquote');
-        var qp = paragraph(line.replace(/^>\s?/, ''));
-        quote.insert(0, [qp]);
+        quote.insert(0, [paragraph(quoteLines.join('\n'))]);
         blocks.push(quote);
-        i++;
         continue;
       }
       var item = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(line);
       if (item) {
         var ordered = /\d/.test(item[2]);
         var list = new Y.XmlElement(ordered ? 'ordered_list' : 'bullet_list');
-        var itemEl = new Y.XmlElement('list_item');
-        var body = item[3];
-        var box = /^\[([ xX])\]\s+(.*)$/.exec(body);
-        if (box) {
-          itemEl.setAttribute('checked', box[1].toLowerCase() === 'x' ? 'true' : 'false');
-          body = box[2];
+        while (i < lines.length) {
+          var row = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lines[i]);
+          if (!row || /\d/.test(row[2]) !== ordered) break;
+          var itemEl = new Y.XmlElement('list_item');
+          var body = row[3];
+          var box = /^\[([ xX])\]\s+(.*)$/.exec(body);
+          if (box) {
+            itemEl.setAttribute('checked', box[1].toLowerCase() === 'x');
+            body = box[2];
+          }
+          itemEl.insert(0, [paragraph(body)]);
+          list.insert(list.length, [itemEl]);
+          i++;
         }
-        itemEl.insert(0, [paragraph(body)]);
-        list.insert(0, [itemEl]);
         blocks.push(list);
-        i++;
         continue;
       }
       var para = [];
@@ -328,13 +368,25 @@
   function projectResult(value) {
     var doc = decode(value);
     if (!doc) return JSON.stringify({ ok: false });
+    return JSON.stringify({ ok: true, text: project(value) });
+  }
+
+  function checkedInfo(value) {
+    var doc = decode(value);
+    if (!doc) return JSON.stringify({ ok: false });
     var body = activeBody(doc);
-    var out = '';
-    for (var i = 0; i < body.length; i++) out += renderBlock(body.get(i), '');
-    return JSON.stringify({
-      ok: true,
-      text: out.replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '')
-    });
+    for (var i = 0; i < body.length; i++) {
+      var block = body.get(i);
+      if (!(block instanceof Y.XmlElement)) continue;
+      for (var j = 0; j < block.length; j++) {
+        var item = block.get(j);
+        if (item instanceof Y.XmlElement && item.nodeName === 'list_item') {
+          var v = item.getAttribute('checked');
+          return JSON.stringify({ ok: true, type: typeof v, value: v });
+        }
+      }
+    }
+    return JSON.stringify({ ok: false });
   }
 
   globalThis.OdotNotes = {
@@ -343,6 +395,7 @@
     fold: fold,
     merge: merge,
     mergeInfo: mergeInfo,
+    checkedInfo: checkedInfo,
     version: '1'
   };
 })();

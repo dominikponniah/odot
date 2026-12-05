@@ -9,7 +9,8 @@ class SyncController {
     required this.failed,
     this.onStartLive,
     this.onStopLive,
-  });
+    int intervalSeconds = 30,
+  }) : _interval = intervalSeconds.clamp(15, 3600);
 
   final Future<void> Function() sync;
   final bool Function() canPoll;
@@ -19,10 +20,24 @@ class SyncController {
 
   Timer? _timer;
   bool _foreground = true;
-  int _seconds = 30;
+  int _interval;
+  int _backoff = 30;
+
+  int get intervalSeconds => _interval;
+
+  /// Changes the foreground poll interval. A running timer is re-armed so the
+  /// next pass uses the new value; an in-flight sync is not interrupted.
+  void setIntervalSeconds(int seconds) {
+    final next = seconds.clamp(15, 3600);
+    if (next == _interval) return;
+    _interval = next;
+    _backoff = next;
+    if (_foreground) _schedule();
+  }
 
   void start() {
     onStartLive?.call();
+    _backoff = _interval;
     _schedule();
   }
 
@@ -30,7 +45,7 @@ class SyncController {
     if (_foreground == value) return;
     _foreground = value;
     if (value) {
-      _seconds = 30;
+      _backoff = _interval;
       onStartLive?.call();
       _schedule();
       unawaited(sync());
@@ -50,9 +65,9 @@ class SyncController {
   void _schedule() {
     _timer?.cancel();
     if (!_foreground || !canPoll()) return;
-    _timer = Timer(Duration(seconds: _seconds), () async {
+    _timer = Timer(Duration(seconds: _backoff), () async {
       await sync();
-      _seconds = failed() ? (_seconds * 2).clamp(30, 300) : 30;
+      _backoff = failed() ? (_backoff * 2).clamp(30, 1800) : _interval;
       _schedule();
     });
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -326,6 +328,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                       ? 'Nothing'
                                       : '${widget.state.pending} change(s)'),
                           ),
+                          if (!widget.state.isLocalOnly)
+                            SettingsChoiceRow(
+                              label: 'Check for changes',
+                              value: '${widget.state.syncIntervalSeconds}',
+                              options: const {
+                                '30': 'Every 30 seconds',
+                                '60': 'Every minute',
+                                '300': 'Every 5 minutes',
+                                '900': 'Every 15 minutes',
+                              },
+                              onChanged: (value) => unawaited(
+                                widget.state.setSyncInterval(
+                                  int.tryParse(value) ?? 30,
+                                ),
+                              ),
+                            ),
                           if (!widget.state.isLocalOnly) ...[
                             SettingsRow(
                               label: 'Rejected changes',

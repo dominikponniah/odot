@@ -27,6 +27,34 @@ void main() {
     expect(projected, contains('# Heading'));
     expect(projected, contains('**bold**'));
     expect(projected, contains('[x] done'));
+    expect(projected, contains('[ ] open'));
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('checklist boxes survive subsequent document folds', () async {
+    final first = await RichNotes.fold(
+      '',
+      '- [ ] first\n- [x] second\n- plain',
+      1000,
+      'test-device',
+    );
+    final firstText = await RichNotes.project(first);
+    expect(firstText, contains('- [ ] first'));
+    expect(firstText, contains('- [x] second'));
+    expect(await RichNotes.checkedType(first), 'boolean');
+    final second = await RichNotes.fold(first, firstText!, 2000, 'test-device');
+    final secondText = await RichNotes.project(second);
+    expect(secondText, firstText);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('the Markdown projection is stable across repeated folds', () async {
+    const markdown =
+        '# Heading\n\nA **bold** and *italic* paragraph with '
+        '[a link](https://example.com).\n\n> quoted\n\n```dart\nvoid main() {}\n```\n\n'
+        '- [ ] first\n- [x] second';
+    final first = await RichNotes.fold('', markdown, 1000, 'device');
+    final firstText = await RichNotes.project(first);
+    final second = await RichNotes.fold(first, firstText!, 2000, 'device');
+    expect(await RichNotes.project(second), firstText);
   }, timeout: const Timeout(Duration(minutes: 2)));
 
   test('merge reports whether the other document added state', () async {

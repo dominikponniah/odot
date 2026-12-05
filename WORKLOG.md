@@ -1,5 +1,47 @@
 # Work log
 
+## 2026-12-05 11:20 — Checklist sync, note editor and sync cadence fixes
+
+**Goal:** Stop checklists reverting to plain bullets during live sync, make the
+task-note card readable, stop background sync from flashing the refresh spinner,
+and let the person choose how often the app polls.
+
+**Decisions:**
+- Root cause of the checklist loop: Odot wrote `list_item.checked` as the strings
+  `"true"`/`"false"`; OpenTodo only accepts a boolean (its `attrsOf` drops
+  non-booleans), so the web side rewrote every checklist as a plain list and the
+  next pull did the same. Both the Yjs writer and projector now handle boolean.
+- The Markdown projector now groups consecutive list items, does not indent
+  top-level items, does not emit extra blank lines inside quotes/lists, and keeps
+  ordered markers. A repeated fold is asserted idempotent.
+- Task-note saves skip an unchanged `_savedNotes`, so closing the sheet no longer
+  folds the same body twice.
+- The task-note card uses a bordered surface, a proper header, a tool strip and a
+  line-height text field. The in-preview button is “Preview” again (it collided
+  with the sheet’s own “Done” action).
+- Background polling no longer drives the app-bar spinner; only an explicit
+  refresh does. The poll interval is device-local (`sync.interval_seconds`) with
+  30 s / 1 min / 5 min / 15 min choices in Settings.
+
+**Trajectory:**
+- [x] Identify checklist attribute type mismatch
+- [x] Fix projector/list grouping/formatting stability
+- [x] Redesign notes editor
+- [x] Suppress background sync spinner and add interval setting
+- [x] Full suite
+- [ ] v1.8.1 release
+
+**Observed:** The OpenTodo web client only treats `list_item.checked` as a
+checklist when the value is a JavaScript boolean; a string value silently
+becomes a normal bullet.
+
+**Validation:** analyzer clean; full suite **726 passed, 1 skipped**; rich-note
+tests cover boolean checklist attributes and idempotent projection.
+
+**Release:** not started.
+
+---
+
 ## 2026-12-05 10:15 — Real Yjs rich-note parity via QuickJS
 
 **Goal:** Merge OpenTodo's Yjs `notes_doc` documents instead of only writing the

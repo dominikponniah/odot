@@ -124,6 +124,7 @@ class AppState extends ChangeNotifier {
   static const appLockPref = 'ui.app_lock';
   static const appLockDelayPref = 'ui.app_lock_delay';
   static const hideRecentsPref = 'ui.hide_recents';
+  static const syncIntervalPref = 'sync.interval_seconds';
 
   /// The instance theme's seeds, kept so the widget popup (which has no network
   /// and no session) can wear the same palette as the app.
@@ -136,6 +137,8 @@ class AppState extends ChangeNotifier {
   bool _appLockEnabled = false;
   int _appLockDelay = 30;
   bool _hideRecents = false;
+  int _syncInterval = 30;
+  int get syncIntervalSeconds => _syncInterval;
 
   /// The accent the person picked, `#rrggbb`, or null to follow the instance.
 
@@ -390,6 +393,8 @@ class AppState extends ChangeNotifier {
       _appLockEnabled = prefs.getBool(appLockPref) ?? false;
       _appLockDelay = (prefs.getInt(appLockDelayPref) ?? 30).clamp(0, 300);
       _hideRecents = prefs.getBool(hideRecentsPref) ?? false;
+      _syncInterval = (prefs.getInt(syncIntervalPref) ?? 30).clamp(15, 3600);
+      _syncController.setIntervalSeconds(_syncInterval);
       AppLock.instance.setEnabled(_appLockEnabled);
       unawaited(SystemBridge.setSecureScreen(_hideRecents));
       _readInstanceSeeds(prefs.getString(_instanceSeedsPref));
@@ -482,6 +487,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await SystemBridge.setSecureScreen(value);
     await const BoolPref(hideRecentsPref).write(value);
+  }
+
+  /// Changes the foreground sync cadence. The value is device-local: it is a
+  /// battery/network choice, not an account preference that should follow other
+  /// devices.
+  Future<void> setSyncInterval(int seconds) async {
+    _syncInterval = seconds.clamp(15, 3600);
+    _syncController.setIntervalSeconds(_syncInterval);
+    notifyListeners();
+    await const IntPref(syncIntervalPref).write(_syncInterval);
   }
 
   /// The accent colour (`#rrggbb`), or null to follow the instance default.

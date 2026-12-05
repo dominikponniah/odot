@@ -49,6 +49,7 @@ class _TaskSheetState extends State<TaskSheet> {
   late final TextEditingController _notes = TextEditingController(
     text: widget.task.raw['description']?.toString() ?? '',
   );
+  late String _savedNotes = widget.task.raw['description']?.toString() ?? '';
   late bool _completed = widget.task.isCompleted;
   late int _priority = widget.task.priority;
   late String? _projectId = widget.task.projectId;
@@ -249,8 +250,9 @@ class _TaskSheetState extends State<TaskSheet> {
 
   Future<void> _saveNotes() async {
     final text = _notes.text;
-    if (text == (widget.task.raw['description']?.toString() ?? '')) return;
+    if (text == _savedNotes) return;
     await widget.repo.setTaskNotes(widget.task, text);
+    _savedNotes = text;
   }
 
   Future<void> _pickDate() async {

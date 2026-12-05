@@ -126,6 +126,24 @@ if (typeof console !== 'undefined' && console.warn) console.warn = function () {
     }
   }
 
+  /// The JavaScript type of the first checklist item's `checked` attribute.
+  /// The web client only treats a boolean as a checklist, so this is asserted
+  /// when the bridge changes.
+  static Future<String?> checkedType(String value) async {
+    await _ensure();
+    final result = _runtime!.evaluate(
+      'OdotNotes.checkedInfo(${jsonEncode(value)})',
+    );
+    if (result.isError) return null;
+    try {
+      final decoded = jsonDecode(result.stringResult);
+      if (decoded is! Map || decoded['ok'] != true) return null;
+      return decoded['type']?.toString();
+    } on Object {
+      return null;
+    }
+  }
+
   static void dispose() {
     _runtime?.dispose();
     _runtime = null;

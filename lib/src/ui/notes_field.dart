@@ -101,55 +101,76 @@ class _NotesFieldState extends State<NotesField> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = widget.controller.text;
+    final empty = text.trim().isEmpty;
     return Container(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(20),
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: scheme.outlineVariant),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+            padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
             child: Row(
               children: [
+                Icon(
+                  Icons.sticky_note_2_outlined,
+                  size: 18,
+                  color: scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
                 Text(
-                  'NOTES',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    letterSpacing: 1.1,
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurfaceVariant,
+                  'Notes',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const Spacer(),
                 if (_editing)
-                  TextButton(
+                  TextButton.icon(
                     onPressed: _showPreview,
-                    child: const Text('Preview'),
+                    icon: const Icon(Icons.visibility_outlined, size: 18),
+                    label: const Text('Preview'),
                   )
                 else
                   IconButton(
                     tooltip: 'Edit notes',
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    icon: const Icon(Icons.edit_outlined, size: 19),
                     onPressed: _startEditing,
                   ),
               ],
             ),
           ),
+          Divider(height: 1, color: scheme.outlineVariant),
           if (_editing) ...[
-            _Toolbar(onInsert: _insert),
+            ColoredBox(
+              color: scheme.surfaceContainerLow,
+              child: _Toolbar(onInsert: _insert),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
               child: TextField(
                 controller: widget.controller,
-                minLines: 6,
-                maxLines: 18,
+                minLines: 7,
+                maxLines: 20,
                 keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
+                style: theme.textTheme.bodyLarge?.copyWith(height: 1.5),
+                cursorColor: scheme.primary,
                 inputFormatters: const [MarkdownListFormatter()],
-                decoration: const InputDecoration(
-                  hintText: 'Write notes. Markdown works: # heading, - list, - [ ] checklist, **bold**.',
+                decoration: InputDecoration(
+                  hintText: empty
+                      ? 'Write notes — Markdown and checklists work.'
+                      : null,
+                  hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.75),
+                  ),
                   border: InputBorder.none,
+                  isDense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
                 onTapOutside: (_) => unawaited(widget.onSave()),
@@ -157,16 +178,15 @@ class _NotesFieldState extends State<NotesField> {
             ),
           ] else
             InkWell(
-              borderRadius: BorderRadius.circular(20),
               onTap: _startEditing,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                child: text.trim().isEmpty
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                child: empty
                     ? Row(
                         children: [
                           Icon(
                             Icons.notes_rounded,
-                            size: 20,
+                            size: 19,
                             color: scheme.onSurfaceVariant,
                           ),
                           const SizedBox(width: 8),

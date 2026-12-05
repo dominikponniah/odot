@@ -126,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// The sync line is a flicker on success and stays while there is a problem.
   bool _syncFlash = false;
+  bool _refreshing = false;
   Timer? _syncTimer;
 
   /// Mirrors the device preference so the card can appear/disappear when the
@@ -1047,16 +1048,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _refresh() async {
-    if (widget.state.isLocalOnly) return;
-    await widget.state.syncNow();
-    await _load();
-    if (!mounted) return;
-    // A successful sync says so for two seconds; a failure stays in the header.
-    setState(() => _syncFlash = true);
-    _syncTimer?.cancel();
-    _syncTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted) setState(() => _syncFlash = false);
-    });
+    if (widget.state.isLocalOnly || _refreshing) return;
+    setState(() => _refreshing = true);
+    try {
+      await widget.state.syncNow();
+      await _load();
+      if (!mounted) return;
+      // A successful sync says so for two seconds; a failure stays in the header.
+      setState(() => _syncFlash = true);
+      _syncTimer?.cancel();
+      _syncTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted) setState(() => _syncFlash = false);
+      });
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   Future<void> _showSyncDetails() async {
@@ -1668,7 +1674,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     SizedBox(
                       width: 48,
                       height: 48,
-                      child: widget.state.isSyncing
+                      child: _refreshing
                           ? const Center(
                               child: SizedBox(
                                 width: 18,
