@@ -59,7 +59,10 @@ void main() {
     expect(row['notes_doc'], startsWith('ydoc:v1:'));
     expect(row['description'], contains('# Heading'));
     final ops = await db.pendingOps();
-    expect(ops.map((op) => op['field']), containsAll(['notes_doc', 'description']));
+    expect(
+      ops.map((op) => op['field']),
+      containsAll(['notes_doc', 'description']),
+    );
     await db.close();
   }, timeout: const Timeout(Duration(minutes: 2)));
 }
