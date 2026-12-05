@@ -221,6 +221,7 @@ class SyncEngine {
     var more = true;
     final sent = <String>{};
     var startCursor = _cursor;
+    var reseeds = 0;
     final scope = E2eeSession.instance.enabled
         ? await E2eeScope.load(db)
         : null;
@@ -429,6 +430,17 @@ class SyncEngine {
         final generation = json['generation']?.toString();
         if (generation != null && generation.isNotEmpty) {
           if (_generation != null && _generation != generation) {
+            // A generation change is a server restore, not a normal page. More
+            // than one in a single exchange means the server keeps invalidating
+            // the history (or a proxy is rewriting it): stop rather than loop
+            // forever with the sync spinner up.
+            if (++reseeds > 2) {
+              throw const ApiException(
+                0,
+                'sync_generation_loop',
+                'the server keeps changing its sync generation',
+              );
+            }
             // The server was restored from a backup: re-send everything we hold
             // with the clocks we already stored, then read the log again. The page
             // that detected the change belongs to the old history, so this run

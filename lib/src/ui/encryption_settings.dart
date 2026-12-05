@@ -50,7 +50,18 @@ class _EncryptionSettingsCardState extends State<EncryptionSettingsCard> {
   @override
   void initState() {
     super.initState();
+    widget.state.addListener(_onStateChanged);
     _loadPending();
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadPending() async {

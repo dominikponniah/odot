@@ -170,6 +170,39 @@ class AppState extends ChangeNotifier {
   /// True when the server's account has a key record this device cannot open: the
   /// app asks for the passphrase and syncs nothing meanwhile.
   final e2eeLocked = ValueNotifier<bool>(false);
+  Future<void>? _encryptionRefresh;
+  DateTime? _lastEncryptionCheck;
+
+  /// Re-reads the server's key record. The server is authoritative: turning E2EE
+  /// off in the web app deletes it, and the device must notice even when it holds
+  /// a cached record and key from before. A 404/empty record clears the local key.
+  Future<void> refreshEncryption({bool force = false}) {
+    final client = _client;
+    if (client == null || isLocalOnly) return Future<void>.value();
+    final last = _lastEncryptionCheck;
+    if (!force &&
+        last != null &&
+        DateTime.now().difference(last) < const Duration(seconds: 60)) {
+      return Future<void>.value();
+    }
+    final running = _encryptionRefresh;
+    if (running != null) return running;
+    final run = () async {
+      try {
+        await E2eeSession.instance.fetchRecord(client);
+      } on Object catch (e) {
+        // Offline or the route is missing: keep what this device knows.
+        odotLog('ODOT/e2ee: record refresh failed: $e');
+      } finally {
+        _lastEncryptionCheck = DateTime.now();
+        e2eeLocked.value =
+            E2eeSession.instance.enabled && !E2eeSession.instance.unlocked;
+        notifyListeners();
+      }
+    }();
+    _encryptionRefresh = run.whenComplete(() => _encryptionRefresh = null);
+    return _encryptionRefresh!;
+  }
 
   /// Reads the wrapped key record and keeps what this device already knows. Accounts
   /// without one are untouched: `enabled` stays false and nothing prompts.
@@ -181,11 +214,12 @@ class AppState extends ChangeNotifier {
     }
     final client = _client;
     if (client == null) return;
-    // The record is cached when it is first read, and only changes when encryption
-    // is turned on or off, so a normal launch syncs without this round trip. It was
-    // holding the first exchange back for as long as the request took.
+    // A cached record lets the first exchange start without a round trip, but it
+    // must not suppress the server check: the account may have been unencrypted
+    // elsewhere since this device last looked.
     if (E2eeSession.instance.record != null) {
       e2eeLocked.value = !E2eeSession.instance.unlocked;
+      unawaited(refreshEncryption(force: true));
       return;
     }
     try {
@@ -197,8 +231,10 @@ class AppState extends ChangeNotifier {
       // abort opening the replica, or nothing syncs at all.
       odotLog('ODOT/e2ee: record fetch failed: $e');
     }
+    _lastEncryptionCheck = DateTime.now();
     e2eeLocked.value =
         E2eeSession.instance.enabled && !E2eeSession.instance.unlocked;
+    notifyListeners();
   }
 
   /// Called after a successful unlock: the key is in the keystore, so the next
@@ -783,7 +819,14 @@ class AppState extends ChangeNotifier {
   }
 
   /// Foreground polling and the live stream are owned by [SyncController].
-  void setForeground(bool value) => _syncController.setForeground(value);
+  void setForeground(bool value) {
+    _syncController.setForeground(value);
+    if (value) {
+      // Coming back from the server's web UI is exactly when an enable/disable
+      // may have happened; do not wait for the poll.
+      unawaited(refreshEncryption(force: true));
+    }
+  }
 
   /// The first copy: pull the whole log, with progress, before anything is shown.
   ///
@@ -963,6 +1006,10 @@ class AppState extends ChangeNotifier {
     if (E2eeSession.instance.enabled && !E2eeSession.instance.unlocked) {
       e2eeLocked.value = true;
     }
+    // The server is authoritative: a web-side disable must clear the local key
+    // before this exchange seals anything with it. Throttled inside; awaiting an
+    // in-flight resume check closes the race where sync starts first.
+    await refreshEncryption();
     notifyListeners();
     try {
       odotLog('ODOT/sync: exchanging');

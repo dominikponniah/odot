@@ -1,5 +1,30 @@
 # Work log
 
+## 2026-12-05 08:30 — E2EE disable detection and sync runaway
+
+**Problem:** Turning E2EE off in the web app left Odot's cached key record in
+place, so Settings kept showing encryption as on and sync could keep re-sealing
+outgoing fields. A repeated generation change could also keep the exchange (and
+the sync spinner) running.
+
+**Fix:**
+- `AppState.refreshEncryption()` always asks the server for `/encryption/keys`
+  with a 60s throttle; a deleted record clears the saved key and record.
+- Launch no longer trusts a cached record: it refreshes in the background, and
+  resume forces a check before the next exchange.
+- `syncNow` awaits an in-flight record refresh before sealing anything.
+- The encryption Settings card listens to `AppState`, so it flips to Off without
+  reopening the screen.
+- A generation change is capped at two reseeds per exchange; a server that keeps
+  invalidating its history now fails with `sync_generation_loop` instead of
+  spinning forever.
+
+**Validation:** analyzer clean; full suite **719 passed, 1 skipped**.
+
+**Release:** `v1.7.7`.
+
+---
+
 ## 2026-12-04 17:20 — Dependabot queue resolved
 
 Merged all nine open Dependabot pull requests into the default `master` branch
