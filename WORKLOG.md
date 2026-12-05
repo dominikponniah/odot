@@ -31,16 +31,30 @@ Markdown `description` projection, and keep the outbox encrypted before queueing
 - [x] Fold/project/merge bridge
 - [x] Atomic note write and pull merge
 - [x] Android debug and release builds
-- [ ] CI/full suite and v1.8.0 release
+- [x] CI/full suite and v1.8.0 release
 
 **Observed:** `flutter_js` emits a Kotlin JVM 1.8 vs Java 11 error on AGP 9;
 aligned only that subproject. QuickJS needs a `crypto.getRandomValues` polyfill
 and warns when Yjs XML is built before attachment (suppressed intentionally).
 
-**Validation:** analyzer clean; `rich_notes_test` passes (fold, project, merge
-change detection, atomic Repo write); full suite pending.
+**Result:** shipped v1.8.0. Release workflow `47482308000` succeeded with all
+four APKs, the AAB and `SHA256SUMS`; all five artifacts were downloaded and their
+SHA-256 hashes match the published checksum list. `main` and `master` were synced.
+Dependabot PR #10 (actions/checkout 4.4.0 → 7.0.1) had green CI and was merged as
+`de5501b` after the tag; it is not part of the v1.8.0 artifact.
 
-**Release:** not started.
+**Validation:** analyzer clean; full suite **723 passed, 1 skipped**; Android
+debug and release builds succeeded; CI success on `787ce0d`.
+
+**Release:** [Odot v1.8.0](https://github.com/driftywinds/odot/releases/tag/v1.8.0)
+(prerelease flag kept, six assets verified).
+
+---
+
+## 2026-12-05 10:45 — Dependabot PR #10 merged
+
+PR #10 bumped `actions/checkout` from 4.4.0 to 7.0.1 with green CI
+(`analyze-and-test`, `android-build`). Merged as `de5501b`; no app changes.
 
 ---
 
