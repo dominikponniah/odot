@@ -21,6 +21,7 @@ import 'activity_screen.dart';
 import 'calendar_month.dart';
 import 'e2ee_unlock_sheet.dart';
 import 'format.dart';
+import 'home/speed_dial.dart';
 import 'home/sync_chip.dart';
 import 'invitations_screen.dart';
 import 'list_options_sheet.dart';
@@ -107,6 +108,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// (daily-note card, project Notes tab) re-read the replica.
   int _notesTick = 0;
 
+  /// The add button is fanned out into New note / New task.
+  bool _fabOpen = false;
+
+  /// What New note opens: 'daily', 'blank' or 'ask' (see notes_screen.dart).
+  String _newNoteMode = 'daily';
+
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   /// The day each task is listed under in Upcoming: its due date, or the next
@@ -167,6 +174,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ReminderService.instance.pendingTask.addListener(_openPendingFromWidget);
     ReminderService.instance.pendingNewTask.addListener(_openPendingNewTask);
     _calendarDay = _today;
+    unawaited(_loadNewNoteMode());
     _searchField.addListener(() {
       final text = _searchField.text;
       if (text == _query) return;
@@ -1074,84 +1082,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _showSyncDetails() async {
-    final state = widget.state;
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) {
-        final theme = Theme.of(context);
-        return SafeArea(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-            children: [
-              Text('Sync status', style: theme.textTheme.titleLarge),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.cloud_queue_rounded),
-                title: const Text('Waiting to upload'),
-                trailing: Text('${state.pending}'),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule_rounded),
-                title: const Text('Last sync'),
-                trailing: Text(
-                  state.lastSync == null ? 'Never' : _relative(state.lastSync!),
-                ),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  Icons.report_gmailerrorred_rounded,
-                  color: theme.colorScheme.error,
-                ),
-                title: const Text('Rejected changes'),
-                subtitle: state.latestRejectedReason == null
-                    ? null
-                    : Text(state.latestRejectedReason!),
-                trailing: Text('${state.rejectedCount}'),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.inventory_2_outlined),
-                title: const Text('Quarantined ops'),
-                subtitle: const Text(
-                  'Kept locally for diagnosis; never uploaded.',
-                ),
-                trailing: Text('${state.quarantineCount}'),
-              ),
-              if (state.syncError != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  state.syncError!,
-                  style: TextStyle(color: theme.colorScheme.error),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: () async {
-                  Navigator.of(context).pop();
-                  await state.syncNow();
-                },
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Retry now'),
-              ),
-            ],
-          ),
-        );
-      },
-    );
+  Future<void> _showSyncDetails() => showSyncSheet(
+    context,
+    state: widget.state,
+    syncing: _refreshing,
+    onSyncNow: _refresh,
+  );
+
+  Future<void> _loadNewNoteMode() async {
+    final repo = widget.state.repo;
+    if (repo == null) return;
+    final mode = await loadNewNoteMode(repo);
+    if (mounted) setState(() => _newNoteMode = mode);
   }
 
-  String _relative(DateTime when) {
-    final delta = DateTime.now().difference(when);
-    if (delta.inSeconds < 45) return 'just now';
-    if (delta.inMinutes < 60) return '${delta.inMinutes} min ago';
-    if (delta.inHours < 24) return '${delta.inHours} h ago';
-    return '${delta.inDays} d ago';
+  void _closeFab() {
+    if (_fabOpen) setState(() => _fabOpen = false);
+  }
+
+  Future<void> _fabNewTask() async {
+    _closeFab();
+    await _add();
+  }
+
+  Future<void> _fabNewNote() async {
+    _closeFab();
+    await startNewNote(context, widget.state);
+    if (mounted) setState(() => _notesTick++);
+  }
+
+  Future<void> _fabNoteSettings() async {
+    final repo = widget.state.repo;
+    if (repo == null) return;
+    final picked = await chooseNewNoteMode(
+      context,
+      repo,
+      current: _newNoteMode,
+    );
+    if (picked != null && mounted) setState(() => _newNoteMode = picked);
   }
 
   Future<void> _openStats() async {
@@ -1299,6 +1267,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? TaskView.today
         : view;
     setState(() {
+      _fabOpen = false;
       if (target != TaskView.project ||
           (projectId != null && projectId != _projectId)) {
         _projectNotesTab = false;
@@ -1592,6 +1561,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           scaffold!.closeDrawer();
           return;
         }
+        if (_fabOpen) {
+          setState(() => _fabOpen = false);
+          return;
+        }
         if (_view == TaskView.today) {
           SystemNavigator.pop();
           return;
@@ -1633,7 +1606,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           showCalendar: _calendarEnabled,
           showReviews: _reviewsEnabled,
         ),
-        body: RefreshIndicator(
+        body: Stack(
+          children: [
+        RefreshIndicator(
           notificationPredicate: (_) => !widget.state.isLocalOnly,
           onRefresh: _refresh,
           child: CustomScrollView(
@@ -1663,8 +1638,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                       ),
                 actions: [
-                  if (!widget.state.isLocalOnly)
-                    HomeSyncChip(state: widget.state, onTap: _showSyncDetails),
                   if (_canViewOptions)
                     SizedBox(
                       width: 48,
@@ -1680,28 +1653,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                  // The actions sit in equal 48px boxes so the icons are evenly
-                  // spaced, and the spinner takes the same box instead of nudging
-                  // its neighbour while a sync runs.
                   if (!widget.state.isLocalOnly)
-                    SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: _refreshing
-                          ? const Center(
-                              child: SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              ),
-                            )
-                          : IconButton(
-                              tooltip: 'Sync now',
-                              onPressed: _refresh,
-                              icon: const Icon(Icons.sync_rounded),
-                            ),
+                    HomeSyncButton(
+                      state: widget.state,
+                      syncing: _refreshing,
+                      onTap: _showSyncDetails,
                     ),
                   IconButton(
                     tooltip: 'Settings',
@@ -1933,6 +1889,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
+            // Tapping the dimmed page folds the add button away.
+            if (_fabOpen)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closeFab,
+                  child: ColoredBox(
+                    color: Theme.of(
+                      context,
+                    ).colorScheme.scrim.withValues(alpha: 0.45),
+                  ),
+                ),
+              ),
+          ],
+        ),
         floatingActionButton:
             _view == TaskView.project &&
                 _projectNotesTab &&
@@ -1951,10 +1922,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 icon: const Icon(Icons.edit_note_rounded),
                 label: const Text('New note'),
               )
-            : FloatingActionButton(
-                onPressed: _add,
-                tooltip: AppLocalizations.of(context).newTask,
-                child: const Icon(Icons.add_rounded, size: 28),
+            : SpeedDialFab(
+                open: _fabOpen,
+                onToggle: () => setState(() => _fabOpen = !_fabOpen),
+                onNewTask: () => unawaited(_fabNewTask()),
+                onNewNote: () => unawaited(_fabNewNote()),
+                onNoteSettings: () => unawaited(_fabNoteSettings()),
+                taskLabel: AppLocalizations.of(context).newTask,
+                noteLabel: switch (_newNoteMode) {
+                  'daily' => "Today's note",
+                  'ask' => 'New note…',
+                  _ => 'New note',
+                },
               ),
         bottomNavigationBar: _BottomBar(view: _view, onSelect: _go),
       ),

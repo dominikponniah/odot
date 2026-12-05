@@ -27,16 +27,21 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('sync chip renders a compact status', (tester) async {
+  testWidgets('sync button is one icon that carries the status', (
+    tester,
+  ) async {
     final state = AppState();
+    var tapped = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: HomeSyncChip(state: state, onTap: () {}),
+          body: HomeSyncButton(state: state, onTap: () => tapped = true),
         ),
       ),
     );
-    expect(find.textContaining('Syncing'), findsOneWidget);
+    expect(find.byTooltip('Sync · Syncing…'), findsOneWidget);
+    await tester.tap(find.byType(IconButton));
+    expect(tapped, isTrue);
     expect(tester.takeException(), isNull);
   });
 }

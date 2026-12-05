@@ -129,6 +129,112 @@ Future<void> openNewNote(
   );
 }
 
+/// What the "New note" button does: open today's daily note, a blank note, or
+/// ask each time. Kept on this device with the other view preferences.
+const newNoteModeKey = 'ui.new_note_mode';
+const newNoteModes = {
+  'daily': "Today's note",
+  'blank': 'Blank note',
+  'ask': 'Ask each time',
+};
+
+Future<String> loadNewNoteMode(Repo repo) async {
+  final stored = await repo.db.meta(newNoteModeKey);
+  return stored != null && newNoteModes.containsKey(stored) ? stored : 'daily';
+}
+
+/// Lets the person choose what the New note button opens, and remembers it.
+/// Returns the new mode, or null when the sheet was dismissed.
+Future<String?> chooseNewNoteMode(
+  BuildContext context,
+  Repo repo, {
+  required String current,
+}) async {
+  final picked = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Text(
+              'New note button opens',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          for (final entry in newNoteModes.entries)
+            ListTile(
+              leading: Icon(
+                switch (entry.key) {
+                  'daily' => Icons.today_outlined,
+                  'blank' => Icons.sticky_note_2_outlined,
+                  _ => Icons.help_outline_rounded,
+                },
+              ),
+              title: Text(entry.value),
+              trailing: entry.key == current
+                  ? Icon(
+                      Icons.check_rounded,
+                      color: Theme.of(context).colorScheme.primary,
+                    )
+                  : null,
+              onTap: () => Navigator.of(context).pop(entry.key),
+            ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
+  );
+  if (picked == null) return null;
+  await repo.db.setMeta(newNoteModeKey, picked);
+  return picked;
+}
+
+/// The New note button: does what the saved mode says. [projectId] only
+/// applies to a blank note; a daily note belongs to its day.
+Future<void> startNewNote(
+  BuildContext context,
+  AppState state, {
+  String? projectId,
+}) async {
+  var mode = await loadNewNoteMode(state.repo!);
+  if (!context.mounted) return;
+  if (mode == 'ask') {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.today_outlined),
+              title: const Text("Today's note"),
+              onTap: () => Navigator.of(context).pop('daily'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.sticky_note_2_outlined),
+              title: const Text('Blank note'),
+              onTap: () => Navigator.of(context).pop('blank'),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !context.mounted) return;
+    mode = choice;
+  }
+  if (mode == 'daily') {
+    await openDailyNote(context, state);
+  } else {
+    await openNewNote(context, state, projectId: projectId);
+  }
+}
+
 /// Picks a project. Returns the project id, the empty string for "No project"
 /// when [allowNone] is set, or null when the sheet is dismissed.
 Future<String?> pickNoteProject(

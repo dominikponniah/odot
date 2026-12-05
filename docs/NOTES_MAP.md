@@ -61,6 +61,10 @@ flowchart TB
 Notes surface where the work is; the sidebar is a library, not the only door.
 
 ```text
+Add button (bottom right)         home/speed_dial.dart  SpeedDialFab
+ └─ fans out New task / New note; New note follows the saved mode
+     (Today's note · Blank note · Ask), set from the tune button or
+     Settings → Lists → New note button  (notes_screen.dart startNewNote)
 Today
  └─ DailyNoteCard (today)            notes_screen.dart  DailyNoteCard
 Calendar

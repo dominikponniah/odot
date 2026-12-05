@@ -20,6 +20,8 @@ import 'connect_screen.dart';
 import 'encryption_settings.dart';
 import 'export_screen.dart';
 import 'format.dart';
+import 'notes_screen.dart'
+    show loadNewNoteMode, newNoteModeKey, newNoteModes;
 import 'reauth.dart';
 import 'settings/local_backup_card.dart';
 import 'settings_rows.dart';
@@ -46,6 +48,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   Map<String, Object?> _prefs = const {};
   bool _loading = true;
+  String _newNoteMode = 'daily';
 
   Repo? get _repo => widget.state.repo;
 
@@ -57,8 +60,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _load() async {
     final prefs = await _repo?.userPrefs() ?? const <String, Object?>{};
+    final noteMode = _repo == null ? 'daily' : await loadNewNoteMode(_repo!);
     if (!mounted) return;
     setState(() {
+      _newNoteMode = noteMode;
       _prefs = prefs;
       _loading = false;
     });
@@ -267,6 +272,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             },
                             onChanged: (value) => _set('row_layout', value),
                           ),
+                          if (_repo != null)
+                            SettingsChoiceRow(
+                              label: 'New note button',
+                              value: _newNoteMode,
+                              options: newNoteModes,
+                              onChanged: (value) async {
+                                await _repo!.db.setMeta(newNoteModeKey, value);
+                                if (mounted) {
+                                  setState(() => _newNoteMode = value);
+                                }
+                              },
+                            ),
                           SwitchListTile(
                             dense: true,
                             contentPadding: const EdgeInsets.symmetric(

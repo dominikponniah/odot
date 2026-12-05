@@ -85,6 +85,16 @@ class AppState extends ChangeNotifier {
   String? get latestRejectedReason =>
       _rejectionReason.isEmpty ? null : _rejectionReason;
   int get quarantineCount => _quarantineCount;
+
+  /// Forgets the rejected-changes log so the warning goes away. The edits stay
+  /// as they are on this device; the server already dropped them from the
+  /// upload queue when it refused them.
+  Future<void> dismissRejected() async {
+    await _db?.clearRejected();
+    _rejectedCount = 0;
+    _rejectionReason = '';
+    notifyListeners();
+  }
   String get rejectionReason => _rejectionReason;
 
   /// A local-only account: the replica is the app, with no server and no sync.
