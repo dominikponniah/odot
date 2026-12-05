@@ -19,6 +19,8 @@ children, attributes or fragment insertion, so a correct `notes_doc` fold is not
 possible with either without porting Yjs XML core. Odot continues to write the
 supported `description` projection; no fake document writer was added.
 
+**Validation:** analyzer clean; full suite **720 passed, 1 skipped**. CI and release passed; [Odot v1.7.8](https://github.com/driftywinds/odot/releases/tag/v1.7.8) published with all APKs, AAB and `SHA256SUMS`.
+
 ---
 
 ## 2026-12-05 08:35 — OpenTodo 1.16 and the official client guide
