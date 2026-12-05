@@ -25,14 +25,20 @@ daily notes and pending note appends; give them one list and editor.
 - [x] Standalone/project/daily notes UI
 - [x] Appends fold
 - [x] Mention link picker
-- [ ] Full suite and v1.8.2 release
+- [x] Full suite and v1.8.2 release
 
 **Observed:** OpenTodo’s `create_note` MCP response puts the new id at
 `results[0].id`; `trash_note` takes `ids`. The MCP skill records both.
 
-**Validation:** analyzer clean; rich-note suite 7 passed; full suite pending.
+**Result:** v1.8.2 shipped with standalone, project and daily notes, pending
+appends and mention insertion. Mention-label rewriting remains deferred.
 
-**Release:** not started.
+**Validation:** analyzer clean; full suite **728 passed, 1 skipped**; rich-note
+suite 7 passed; release workflow `47486835604` succeeded and all five artifact
+SHA-256 hashes match `SHA256SUMS`.
+
+**Release:** [Odot v1.8.2](https://github.com/driftywinds/odot/releases/tag/v1.8.2)
+(prerelease flag kept, six assets verified).
 
 ---
 
@@ -65,16 +71,17 @@ and let the person choose how often the app polls.
 - [x] Redesign notes editor
 - [x] Suppress background sync spinner and add interval setting
 - [x] Full suite
-- [ ] v1.8.1 release
+- [x] v1.8.1 release
 
 **Observed:** The OpenTodo web client only treats `list_item.checked` as a
 checklist when the value is a JavaScript boolean; a string value silently
 becomes a normal bullet.
 
 **Validation:** analyzer clean; full suite **726 passed, 1 skipped**; rich-note
-tests cover boolean checklist attributes and idempotent projection.
+tests cover boolean checklist attributes and idempotent projection. Release
+workflow `47485632258` succeeded.
 
-**Release:** not started.
+**Release:** [Odot v1.8.1](https://github.com/driftywinds/odot/releases/tag/v1.8.1).
 
 ---
 
