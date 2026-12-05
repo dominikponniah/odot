@@ -6,8 +6,550 @@ import '../app_state.dart';
 import '../data/models.dart';
 import '../data/repo.dart';
 import 'notes_field.dart';
+import 'widgets.dart';
 
-/// Every note the account has: standalone notes, task notes and project notes.
+// ---------------------------------------------------------------------------
+// Shared helpers: every place a note can be reached from goes through these, so
+// the editor, the daily-note rule and the "new note" rule exist exactly once.
+// ---------------------------------------------------------------------------
+
+/// `YYYY-MM-DD` for [day], the key a daily note is stored under.
+String noteDayKey(DateTime day) =>
+    '${day.year.toString().padLeft(4, '0')}-'
+    '${day.month.toString().padLeft(2, '0')}-'
+    '${day.day.toString().padLeft(2, '0')}';
+
+/// A one-line plain-text preview of Markdown: links keep their label, headings,
+/// quotes, list and checkbox markers go.
+String notePreview(String body) {
+  var text = body.replaceAllMapped(
+    RegExp(r'\[([^\]]*)\]\([^)]*\)'),
+    (m) => m[1] ?? '',
+  );
+  text = text
+      .split('\n')
+      .map(
+        (line) => line
+            .replaceFirst(RegExp(r'^\s*(?:[-*+]|\d+[.)])\s+\[[ xX]\]\s*'), '')
+            .replaceFirst(RegExp(r'^\s*(?:[-*+]|\d+[.)])\s+'), '')
+            .replaceFirst(RegExp(r'^\s*(?:#{1,6}|>)\s*'), '')
+            .trim(),
+      )
+      .where((line) => line.isNotEmpty)
+      .join(' · ');
+  return text.replaceAll(RegExp(r'[*_`~]'), '').trim();
+}
+
+/// Friendly label for a daily note's day: "Today", "Yesterday" or "Mon 3 Dec".
+String dailyNoteLabel(String day) {
+  final parsed = DateTime.tryParse(day);
+  if (parsed == null) return day;
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final diff = DateTime(parsed.year, parsed.month, parsed.day)
+      .difference(today)
+      .inDays;
+  if (diff == 0) return 'Today';
+  if (diff == -1) return 'Yesterday';
+  if (diff == 1) return 'Tomorrow';
+  const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final year = parsed.year == now.year ? '' : ' ${parsed.year}';
+  return '${weekdays[parsed.weekday - 1]} ${parsed.day} '
+      '${months[parsed.month - 1]}$year';
+}
+
+/// Opens the editor for one note document and returns when it is closed.
+Future<void> openNoteEditor(
+  BuildContext context,
+  AppState state, {
+  required String entity,
+  required String id,
+  required String title,
+  required String body,
+}) => Navigator.of(context).push(
+  MaterialPageRoute(
+    builder: (_) => NoteEditorScreen(
+      state: state,
+      entity: entity,
+      id: id,
+      title: title,
+      body: body,
+    ),
+  ),
+);
+
+/// Opens (creating on first use) the daily note for [day].
+Future<void> openDailyNote(
+  BuildContext context,
+  AppState state, {
+  String? day,
+}) async {
+  final note = await state.repo!.dailyNote(day ?? noteDayKey(DateTime.now()));
+  if (!context.mounted) return;
+  await openNoteEditor(
+    context,
+    state,
+    entity: 'note',
+    id: note.id,
+    title: note.title,
+    body: note.description,
+  );
+}
+
+/// Makes a standalone note (optionally inside [projectId]) and opens it.
+Future<void> openNewNote(
+  BuildContext context,
+  AppState state, {
+  String? projectId,
+}) async {
+  final note = await state.repo!.createNote(projectId: projectId);
+  if (!context.mounted) return;
+  await openNoteEditor(
+    context,
+    state,
+    entity: 'note',
+    id: note.id,
+    title: '',
+    body: '',
+  );
+}
+
+/// Picks a project. Returns the project id, the empty string for "No project"
+/// when [allowNone] is set, or null when the sheet is dismissed.
+Future<String?> pickNoteProject(
+  BuildContext context,
+  Repo repo, {
+  bool allowNone = false,
+  String? current,
+}) async {
+  final projects = await repo.projects();
+  if (!context.mounted) return null;
+  return showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (context) => SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.6,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            if (allowNone)
+              ListTile(
+                leading: const Icon(Icons.block_rounded),
+                title: const Text('No project'),
+                selected: current == null,
+                onTap: () => Navigator.of(context).pop(''),
+              ),
+            for (final project in projects)
+              ListTile(
+                leading: const Icon(Icons.folder_outlined),
+                title: Text(project.name),
+                selected: project.id == current,
+                onTap: () => Navigator.of(context).pop(project.id),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> _foldAppendsFor(
+  Repo repo,
+  String entity,
+  String id,
+  Map<String, Object?> raw,
+) async {
+  if (raw.keys.any((key) => key.startsWith('appends.'))) {
+    await repo.foldAppends(entity, id);
+  }
+}
+
+/// A note as a card: title, a two-line preview and a small meta line.
+class NoteCard extends StatelessWidget {
+  const NoteCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.preview,
+    required this.onTap,
+    this.meta,
+    this.placeholder,
+    this.accent,
+  });
+
+  final IconData icon;
+  final String title;
+  final String preview;
+  final String? meta;
+
+  /// Shown, muted, when [preview] is empty ("Write today's note…").
+  final String? placeholder;
+  final Color? accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final empty = preview.isEmpty;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(icon, size: 20, color: accent ?? scheme.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (!empty || placeholder != null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        empty ? placeholder! : preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontStyle: empty ? FontStyle.italic : null,
+                        ),
+                      ),
+                    ],
+                    if (meta != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        meta!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// In-context surfaces: the daily-note card (Today, Calendar) and the project's
+// own Notes tab. These are what make notes live next to the work.
+// ---------------------------------------------------------------------------
+
+/// A card for one day's note. Shows what was written, or an invitation to
+/// write; opening it creates the note only when the person opens it.
+class DailyNoteCard extends StatefulWidget {
+  const DailyNoteCard({
+    super.key,
+    required this.state,
+    required this.day,
+    this.reloadKey,
+  });
+
+  final AppState state;
+  final String day;
+
+  /// Change this to make the card re-read (after a sync, say).
+  final Object? reloadKey;
+
+  @override
+  State<DailyNoteCard> createState() => _DailyNoteCardState();
+}
+
+class _DailyNoteCardState extends State<DailyNoteCard> {
+  String _preview = '';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(DailyNoteCard old) {
+    super.didUpdateWidget(old);
+    if (old.day != widget.day || old.reloadKey != widget.reloadKey) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final repo = widget.state.repo;
+    if (repo == null) return;
+    final note = await repo.findDailyNote(widget.day);
+    if (note != null) {
+      await _foldAppendsFor(repo, 'note', note.id, note.raw);
+    }
+    final fresh = note == null ? null : await repo.note(note.id);
+    if (!mounted) return;
+    setState(() => _preview = notePreview(fresh?.description ?? ''));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final label = dailyNoteLabel(widget.day);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: NoteCard(
+        icon: Icons.edit_note_rounded,
+        title: label == 'Today' || label == 'Yesterday' || label == 'Tomorrow'
+            ? "$label's note"
+            : 'Note · $label',
+        preview: _preview,
+        placeholder: 'Jot something down…',
+        onTap: () async {
+          await openDailyNote(context, widget.state, day: widget.day);
+          if (mounted) await _load();
+        },
+      ),
+    );
+  }
+}
+
+/// The Notes tab of a project: the project's own document on top, then every
+/// standalone note filed under it. Embedded in the project view, so it sizes to
+/// its content and does not scroll itself.
+class ProjectNotesPanel extends StatefulWidget {
+  const ProjectNotesPanel({
+    super.key,
+    required this.state,
+    required this.projectId,
+    required this.projectName,
+    this.reloadKey,
+  });
+
+  final AppState state;
+  final String projectId;
+  final String projectName;
+  final Object? reloadKey;
+
+  @override
+  State<ProjectNotesPanel> createState() => _ProjectNotesPanelState();
+}
+
+class _ProjectNotesPanelState extends State<ProjectNotesPanel> {
+  String _overview = '';
+  List<Note> _notes = const [];
+  bool _loading = true;
+
+  Repo get _repo => widget.state.repo!;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(ProjectNotesPanel old) {
+    super.didUpdateWidget(old);
+    if (old.projectId != widget.projectId ||
+        old.reloadKey != widget.reloadKey) {
+      unawaited(_load());
+    }
+  }
+
+  Future<void> _load() async {
+    final projectRow = await _repo.db.entity('project', widget.projectId);
+    if (projectRow != null) {
+      await _foldAppendsFor(_repo, 'project', widget.projectId, projectRow);
+    }
+    final all = await _repo.notes();
+    final mine = [
+      for (final note in all)
+        if (note.projectId == widget.projectId && note.day.isEmpty) note,
+    ]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    for (final note in mine) {
+      await _foldAppendsFor(_repo, 'note', note.id, note.raw);
+    }
+    final fresh = await _repo.db.entity('project', widget.projectId);
+    final refreshed = [
+      for (final note in mine) (await _repo.note(note.id)) ?? note,
+    ];
+    if (!mounted) return;
+    setState(() {
+      _overview = fresh?['description']?.toString() ?? '';
+      _notes = refreshed;
+      _loading = false;
+    });
+  }
+
+  Future<void> _openOverview() async {
+    await openNoteEditor(
+      context,
+      widget.state,
+      entity: 'project',
+      id: widget.projectId,
+      title: widget.projectName,
+      body: _overview,
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _openNote(Note note) async {
+    await openNoteEditor(
+      context,
+      widget.state,
+      entity: 'note',
+      id: note.id,
+      title: note.raw['title']?.toString() ?? '',
+      body: note.description,
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _new() async {
+    await openNewNote(context, widget.state, projectId: widget.projectId);
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.all(48),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    final visible = [
+      for (final note in _notes)
+        if ((note.raw['title']?.toString() ?? '').isNotEmpty ||
+            note.description.trim().isNotEmpty)
+          note,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionLabel('Overview'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: NoteCard(
+            icon: Icons.article_outlined,
+            title: '${widget.projectName} overview',
+            preview: notePreview(_overview),
+            placeholder: 'Goals, links, decisions — what this project is…',
+            onTap: _openOverview,
+          ),
+        ),
+        SectionLabel('Notes', count: visible.length),
+        if (visible.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(32, 8, 32, 8),
+            child: Text(
+              'No notes in this project yet.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
+        else
+          for (final note in visible)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: NoteCard(
+                icon: Icons.sticky_note_2_outlined,
+                title: note.title,
+                preview: notePreview(note.description),
+                onTap: () => _openNote(note),
+              ),
+            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _new,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('New note in this project'),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The Notes library (sidebar): standalone and daily notes, searchable. Task
+// and project notes are one filter away instead of drowning everything else.
+// ---------------------------------------------------------------------------
+
+enum _NoteFilter { notes, daily, projects, tasks }
+
+class _NoteItem {
+  _NoteItem({
+    required this.entity,
+    required this.id,
+    required this.title,
+    required this.body,
+    required this.meta,
+    required this.sort,
+    this.day,
+    this.projectId,
+    this.rawTitle = '',
+  });
+
+  final String entity;
+  final String id;
+  final String title;
+  final String body;
+  final String meta;
+  final String sort;
+  final String? day;
+  final String? projectId;
+
+  /// The stored title, empty for an untitled note.
+  final String rawTitle;
+}
+
+/// Every note the account has, sorted into Notes, Daily, Projects and Tasks.
 /// The editor is the same Markdown/Yjs field used by the task sheet, so a note
 /// written here and a note written on the web are the same document.
 class NotesScreen extends StatefulWidget {
@@ -19,99 +561,97 @@ class NotesScreen extends StatefulWidget {
   State<NotesScreen> createState() => _NotesScreenState();
 }
 
-class _NoteItem {
-  _NoteItem({
-    required this.entity,
-    required this.id,
-    required this.title,
-    required this.body,
-    required this.subtitle,
-    this.day,
-  });
-
-  final String entity;
-  final String id;
-  final String title;
-  final String body;
-  final String subtitle;
-  final String? day;
-}
-
 class _NotesScreenState extends State<NotesScreen> {
   List<_NoteItem> _items = const [];
   bool _loading = true;
+  _NoteFilter _filter = _NoteFilter.notes;
+  final _search = TextEditingController();
+  String _query = '';
 
   Repo get _repo => widget.state.repo!;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
     final repo = _repo;
+    for (final note in await repo.notes()) {
+      await _foldAppendsFor(repo, 'note', note.id, note.raw);
+    }
+    for (final task in await repo.tasks()) {
+      await _foldAppendsFor(repo, 'task', task.id, task.raw);
+    }
+    for (final project in await repo.projects()) {
+      await _foldAppendsFor(repo, 'project', project.id, project.raw);
+    }
     final notes = await repo.notes();
     final tasks = await repo.tasks();
     final projects = await repo.projects();
-    for (final note in notes) {
-      if (note.raw.keys.any((key) => key.startsWith('appends.'))) {
-        await repo.foldAppends('note', note.id);
-      }
-    }
-    for (final task in tasks) {
-      if (task.raw.keys.any((key) => key.startsWith('appends.'))) {
-        await repo.foldAppends('task', task.id);
-      }
-    }
-    for (final project in projects) {
-      if (project.raw.keys.any((key) => key.startsWith('appends.'))) {
-        await repo.foldAppends('project', project.id);
-      }
-    }
-    final refreshedNotes = await repo.notes();
-    final refreshedTasks = await repo.tasks();
-    final refreshedProjects = await repo.projects();
+    final names = {for (final p in projects) p.id: p.name};
+
+    bool hasText(Map<String, Object?> raw) =>
+        raw['description']?.toString().trim().isNotEmpty == true ||
+        raw['notes_doc']?.toString().isNotEmpty == true;
+
     final items = <_NoteItem>[
-      for (final note in refreshedNotes)
-        if (note.description.trim().isNotEmpty || note.notesDoc.isNotEmpty)
+      for (final note in notes)
+        if (note.day.isEmpty
+            ? (note.raw['title']?.toString().isNotEmpty == true ||
+                  note.description.trim().isNotEmpty)
+            : hasText(note.raw))
           _NoteItem(
             entity: 'note',
             id: note.id,
-            title: note.day.isEmpty ? note.title : 'Daily note · ${note.day}',
+            title: note.day.isEmpty
+                ? note.title
+                : dailyNoteLabel(note.day),
             body: note.description,
-            subtitle: note.day.isEmpty
-                ? (note.projectId == null ? 'Note' : 'Project note')
-                : 'Daily note',
+            meta: note.day.isNotEmpty
+                ? 'Daily note · ${note.day}'
+                : (note.projectId != null && names[note.projectId] != null
+                      ? names[note.projectId]!
+                      : 'Note'),
+            sort: note.day.isNotEmpty
+                ? note.day
+                : note.createdAt.toString().padLeft(16, '0'),
             day: note.day.isEmpty ? null : note.day,
+            projectId: note.day.isEmpty ? note.projectId : null,
+            rawTitle: note.raw['title']?.toString() ?? '',
           ),
-      for (final task in refreshedTasks)
-        if (task.raw['description']?.toString().trim().isNotEmpty == true ||
-            task.raw['notes_doc']?.toString().isNotEmpty == true)
+      for (final task in tasks)
+        if (hasText(task.raw))
           _NoteItem(
             entity: 'task',
             id: task.id,
             title: task.title,
             body: task.raw['description']?.toString() ?? '',
-            subtitle: task.isCompleted ? 'Task note · completed' : 'Task note',
+            meta: [
+              task.isCompleted ? 'Completed task' : 'Task',
+              if (task.projectId != null && names[task.projectId] != null)
+                names[task.projectId]!,
+            ].join(' · '),
+            sort: (task.createdAt ?? 0).toString().padLeft(16, '0'),
           ),
-      for (final project in refreshedProjects)
-        if (project.raw['description']?.toString().trim().isNotEmpty == true ||
-            project.raw['notes_doc']?.toString().isNotEmpty == true)
+      for (final project in projects)
+        if (hasText(project.raw))
           _NoteItem(
             entity: 'project',
             id: project.id,
             title: project.name,
             body: project.raw['description']?.toString() ?? '',
-            subtitle: 'Project note',
+            meta: 'Project overview',
+            sort: project.name.toLowerCase(),
           ),
     ];
-    items.sort((a, b) {
-      final day = (b.day ?? '').compareTo(a.day ?? '');
-      return day != 0
-          ? day
-          : a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    });
     if (!mounted) return;
     setState(() {
       _items = items;
@@ -119,181 +659,263 @@ class _NotesScreenState extends State<NotesScreen> {
     });
   }
 
+  List<_NoteItem> get _shown {
+    final needle = _query.trim().toLowerCase();
+    final list = [
+      for (final item in _items)
+        if (switch (_filter) {
+          _NoteFilter.notes => item.entity == 'note' && item.day == null,
+          _NoteFilter.daily => item.entity == 'note' && item.day != null,
+          _NoteFilter.projects =>
+            item.entity == 'project' ||
+                (item.entity == 'note' && item.projectId != null),
+          _NoteFilter.tasks => item.entity == 'task',
+        })
+          if (needle.isEmpty ||
+              item.title.toLowerCase().contains(needle) ||
+              item.body.toLowerCase().contains(needle) ||
+              item.meta.toLowerCase().contains(needle))
+            item,
+    ];
+    // Newest first for notes and days; A–Z for project overviews and tasks.
+    final alphabetical =
+        _filter == _NoteFilter.projects || _filter == _NoteFilter.tasks;
+    list.sort(
+      (a, b) => alphabetical && a.entity != 'note'
+          ? a.title.toLowerCase().compareTo(b.title.toLowerCase())
+          : b.sort.compareTo(a.sort),
+    );
+    return list;
+  }
+
   Future<void> _open(_NoteItem item) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(
-          state: widget.state,
-          entity: item.entity,
-          id: item.id,
-          title: item.title,
-          body: item.body,
-        ),
-      ),
+    await openNoteEditor(
+      context,
+      widget.state,
+      entity: item.entity,
+      id: item.id,
+      title: item.rawTitle.isNotEmpty || item.entity != 'note'
+          ? item.title
+          : '',
+      body: item.body,
     );
-    await _load();
+    if (mounted) await _load();
   }
 
-  Future<void> _newNote({bool daily = false}) async {
-    final now = DateTime.now();
-    final day = daily
-        ? '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}'
-        : null;
-    final existing = daily
-        ? (await _repo.notes()).where((note) => note.day == day).firstOrNull
-        : null;
-    final note =
-        existing ??
-        await _repo.createNote(
-          title: daily ? 'Daily note · $day' : '',
-          day: day,
-        );
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(
-          state: widget.state,
-          entity: 'note',
-          id: note.id,
-          title: note.title,
-          body: note.description,
-        ),
-      ),
-    );
-    await _load();
+  Future<void> _create(String kind) async {
+    switch (kind) {
+      case 'daily':
+        await openDailyNote(context, widget.state);
+        if (mounted) setState(() => _filter = _NoteFilter.daily);
+      case 'project':
+        final projectId = await pickNoteProject(context, _repo);
+        if (projectId == null || !mounted) return;
+        await openNewNote(context, widget.state, projectId: projectId);
+        if (mounted) setState(() => _filter = _NoteFilter.projects);
+      default:
+        await openNewNote(context, widget.state);
+        if (mounted) setState(() => _filter = _NoteFilter.notes);
+    }
+    if (mounted) await _load();
   }
 
-  Future<void> _projectNote() async {
-    final projects = await _repo.projects();
+  Future<void> _delete(_NoteItem item) async {
+    setState(() => _items = [
+      for (final other in _items)
+        if (other.id != item.id) other,
+    ]);
+    await _repo.deleteNote(item.id);
     if (!mounted) return;
-    final project = await showModalBottomSheet<Project>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final project in projects)
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: Text(project.name),
-                onTap: () => Navigator.of(context).pop(project),
-              ),
-          ],
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Note deleted'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              await _repo.setField('note', item.id, 'deleted_at', null);
+              if (mounted) await _load();
+            },
+          ),
         ),
-      ),
-    );
-    if (project == null || !mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => NoteEditorScreen(
-          state: widget.state,
-          entity: 'project',
-          id: project.id,
-          title: project.name,
-          body: project.raw['description']?.toString() ?? '',
-        ),
-      ),
-    );
-    await _load();
+      );
   }
+
+  static const _labels = {
+    _NoteFilter.notes: 'Notes',
+    _NoteFilter.daily: 'Daily',
+    _NoteFilter.projects: 'Projects',
+    _NoteFilter.tasks: 'Tasks',
+  };
+
+  static const _emptyHints = {
+    _NoteFilter.notes: 'Standalone notes live here. Tap + to write one.',
+    _NoteFilter.daily: "Your daily notes appear here. Open today's from the menu.",
+    _NoteFilter.projects:
+        'Project overviews and notes filed under a project. '
+        'Open a project to write one.',
+    _NoteFilter.tasks: 'Notes written inside tasks. Open a task to add one.',
+  };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final shown = _shown;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notes'),
         actions: [
           PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'project') {
-                unawaited(_projectNote());
-              } else {
-                unawaited(_newNote(daily: value == 'daily'));
-              }
-            },
+            tooltip: 'New…',
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            onSelected: (value) => unawaited(_create(value)),
             itemBuilder: (context) => const [
               PopupMenuItem(value: 'note', child: Text('New note')),
-              PopupMenuItem(value: 'daily', child: Text("Today's daily note")),
-              PopupMenuItem(value: 'project', child: Text('Project note…')),
+              PopupMenuItem(value: 'daily', child: Text("Today's note")),
+              PopupMenuItem(value: 'project', child: Text('Note in project…')),
             ],
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () => unawaited(_newNote()),
+        onPressed: () => unawaited(
+          _create(_filter == _NoteFilter.daily ? 'daily' : 'note'),
+        ),
         tooltip: 'New note',
         child: const Icon(Icons.add_rounded),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _items.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.sticky_note_2_outlined,
-                      size: 48,
-                      color: theme.colorScheme.onSurfaceVariant,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onChanged: (value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                hintText: 'Search notes',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => setState(() {
+                          _search.clear();
+                          _query = '';
+                        }),
+                      ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final filter in _NoteFilter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(_labels[filter]!),
+                      selected: _filter == filter,
+                      onSelected: (_) => setState(() => _filter = filter),
                     ),
-                    const SizedBox(height: 12),
-                    Text('No notes yet', style: theme.textTheme.titleMedium),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Notes from tasks, projects and standalone notes appear here.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : shown.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.sticky_note_2_outlined,
+                            size: 48,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _query.isEmpty ? 'Nothing here yet' : 'No matches',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            _query.isEmpty
+                                ? _emptyHints[_filter]!
+                                : 'Nothing in ${_labels[_filter]} matches '
+                                      '"${_query.trim()}".',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-              itemCount: _items.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                return Card(
-                  margin: EdgeInsets.zero,
-                  clipBehavior: Clip.antiAlias,
-                  child: ListTile(
-                    leading: Icon(
-                      item.entity == 'task'
-                          ? Icons.checklist_rounded
-                          : item.entity == 'project'
-                          ? Icons.folder_outlined
-                          : item.day == null
-                          ? Icons.sticky_note_2_outlined
-                          : Icons.today_outlined,
-                    ),
-                    title: Text(
-                      item.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    subtitle: Text(
-                      item.body.trim().isEmpty
-                          ? item.subtitle
-                          : '${item.subtitle} · ${item.body.replaceAll('\n', ' ').trim()}',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => unawaited(_open(item)),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                    itemCount: shown.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final item = shown[index];
+                      final card = NoteCard(
+                        icon: switch (item.entity) {
+                          'task' => Icons.checklist_rounded,
+                          'project' => Icons.article_outlined,
+                          _ =>
+                            item.day == null
+                                ? Icons.sticky_note_2_outlined
+                                : Icons.today_outlined,
+                        },
+                        title: item.title,
+                        preview: notePreview(item.body),
+                        meta: item.meta,
+                        onTap: () => unawaited(_open(item)),
+                      );
+                      // Only a standalone note can be deleted from here; a task's
+                      // or project's note belongs to that task or project.
+                      if (item.entity != 'note') return card;
+                      return Dismissible(
+                        key: ValueKey('note-${item.id}'),
+                        direction: DismissDirection.endToStart,
+                        background: Container(
+                          alignment: Alignment.centerRight,
+                          padding: const EdgeInsets.only(right: 20),
+                          decoration: BoxDecoration(
+                            color: scheme.errorContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            color: scheme.onErrorContainer,
+                          ),
+                        ),
+                        onDismissed: (_) => unawaited(_delete(item)),
+                        child: card,
+                      );
+                    },
                   ),
-                );
-              },
-            ),
+          ),
+        ],
+      ),
     );
   }
 }
+
+// ---------------------------------------------------------------------------
+// The editor.
+// ---------------------------------------------------------------------------
 
 class NoteEditorScreen extends StatefulWidget {
   const NoteEditorScreen({
@@ -323,13 +945,57 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     text: widget.body,
   );
   late String _savedBody = widget.body;
+  late String _savedTitle = widget.title;
   Timer? _titleTimer;
+  bool _deleted = false;
+  String? _projectName;
+  String? _projectId;
+  late bool _isDaily = widget.title.startsWith('Daily note · ');
 
   Repo get _repo => widget.state.repo!;
+  bool get _isNote => widget.entity == 'note';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isNote) unawaited(_loadMeta());
+  }
+
+  Future<void> _loadMeta() async {
+    final note = await _repo.note(widget.id);
+    if (note == null) return;
+    String? name;
+    if (note.projectId != null) {
+      name = (await _repo.db.entity('project', note.projectId!))?['name']
+          ?.toString();
+    }
+    if (!mounted) return;
+    setState(() {
+      _projectName = name;
+      _projectId = note.projectId;
+      _isDaily = note.day.isNotEmpty;
+    });
+  }
 
   @override
   void dispose() {
     _titleTimer?.cancel();
+    final title = _title.text;
+    final emptyAndUntitled =
+        _isNote &&
+        !_isDaily &&
+        !_deleted &&
+        title.trim().isEmpty &&
+        _body.text.trim().isEmpty;
+    // Keep what was typed inside the debounce, and drop a note that was opened
+    // and left blank rather than leaving "Untitled note" litter in the list.
+    if (_isNote && !_deleted) {
+      if (emptyAndUntitled) {
+        unawaited(_repo.deleteNote(widget.id));
+      } else if (!_isDaily && title != _savedTitle) {
+        unawaited(_repo.setField('note', widget.id, 'title', title.trim()));
+      }
+    }
     _title.dispose();
     _body.dispose();
     super.dispose();
@@ -343,6 +1009,7 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _saveBody() async {
+    if (_deleted) return;
     final text = _body.text;
     if (text == _savedBody) return;
     final row = await _repo.db.entity(widget.entity, widget.id);
@@ -352,9 +1019,45 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
   }
 
   Future<void> _saveTitle() async {
-    if (widget.entity != 'note') return;
-    final row = await _repo.note(widget.id);
-    if (row != null) await _repo.setNoteTitle(row, _title.text);
+    if (!_isNote || _deleted || _isDaily) return;
+    final text = _title.text;
+    if (text == _savedTitle) return;
+    await _repo.setField('note', widget.id, 'title', text.trim());
+    _savedTitle = text;
+  }
+
+  Future<void> _move() async {
+    final picked = await pickNoteProject(
+      context,
+      _repo,
+      allowNone: true,
+      current: _projectId,
+    );
+    if (picked == null) return;
+    await _repo.setNoteProject(widget.id, picked.isEmpty ? null : picked);
+    await _loadMeta();
+  }
+
+  Future<void> _delete() async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = _repo;
+    final id = widget.id;
+    _deleted = true;
+    await repo.deleteNote(id);
+    navigator.pop();
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Note deleted'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () =>
+                unawaited(repo.setField('note', id, 'deleted_at', null)),
+          ),
+        ),
+      );
   }
 
   Future<void> _pickMention() async {
@@ -365,37 +1068,44 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
     final picked = await showModalBottomSheet<({String title, String href})>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final note in notes)
-              ListTile(
-                leading: const Icon(Icons.sticky_note_2_outlined),
-                title: Text(note.title),
-                subtitle: const Text('Note'),
-                onTap: () =>
-                    Navigator.of(context)
-                        .pop((title: note.title, href: '?note=${note.id}')),
-              ),
-            for (final task in tasks)
-              ListTile(
-                leading: const Icon(Icons.checklist_rounded),
-                title: Text(task.title),
-                subtitle: const Text('Task'),
-                onTap: () =>
-                    Navigator.of(context)
-                        .pop((title: task.title, href: '?task=${task.id}')),
-              ),
-            for (final project in projects)
-              ListTile(
-                leading: const Icon(Icons.folder_outlined),
-                title: Text(project.name),
-                subtitle: const Text('Project'),
-                onTap: () => Navigator.of(context)
-                    .pop((title: project.name, href: '?project=${project.id}')),
-              ),
-          ],
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final note in notes)
+                ListTile(
+                  leading: const Icon(Icons.sticky_note_2_outlined),
+                  title: Text(note.title),
+                  subtitle: const Text('Note'),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pop((title: note.title, href: '?note=${note.id}')),
+                ),
+              for (final task in tasks)
+                ListTile(
+                  leading: const Icon(Icons.checklist_rounded),
+                  title: Text(task.title),
+                  subtitle: const Text('Task'),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pop((title: task.title, href: '?task=${task.id}')),
+                ),
+              for (final project in projects)
+                ListTile(
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(project.name),
+                  subtitle: const Text('Project'),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pop((title: project.name, href: '?project=${project.id}')),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -414,25 +1124,72 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final canEditTitle = widget.entity == 'note';
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final editableTitle = _isNote && !_isDaily;
     return Scaffold(
-      appBar: AppBar(title: Text(canEditTitle ? 'Note' : widget.title)),
+      appBar: AppBar(
+        title: Text(
+          _isNote
+              ? (_isDaily ? 'Daily note' : 'Note')
+              : (widget.entity == 'project' ? 'Project overview' : 'Task note'),
+        ),
+        actions: [
+          if (_isNote)
+            PopupMenuButton<String>(
+              onSelected: (value) =>
+                  unawaited(value == 'move' ? _move() : _delete()),
+              itemBuilder: (context) => [
+                if (!_isDaily)
+                  const PopupMenuItem(
+                    value: 'move',
+                    child: Text('Move to project…'),
+                  ),
+                const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              ],
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          if (canEditTitle)
+          if (editableTitle)
             TextField(
               controller: _title,
               textCapitalization: TextCapitalization.sentences,
-              style: Theme.of(context).textTheme.headlineSmall,
+              style: theme.textTheme.headlineSmall,
               decoration: const InputDecoration(
                 hintText: 'Title',
                 border: InputBorder.none,
               ),
               onTapOutside: (_) => unawaited(_saveTitle()),
               onChanged: (_) => _titleChanged(),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                _isDaily ? dailyNoteLabel(_dayFromTitle()) : widget.title,
+                style: theme.textTheme.headlineSmall,
+              ),
             ),
-          const SizedBox(height: 8),
+          if (_projectName != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ActionChip(
+                  avatar: Icon(
+                    Icons.folder_outlined,
+                    size: 16,
+                    color: scheme.primary,
+                  ),
+                  label: Text(_projectName!),
+                  onPressed: _move,
+                ),
+              ),
+            ),
+          const SizedBox(height: 4),
           NotesField(
             controller: _body,
             onSave: _saveBody,
@@ -441,5 +1198,11 @@ class _NoteEditorScreenState extends State<NoteEditorScreen> {
         ],
       ),
     );
+  }
+
+  /// A daily note's title is "Daily note · YYYY-MM-DD"; the day is its tail.
+  String _dayFromTitle() {
+    final index = widget.title.lastIndexOf(' ');
+    return index < 0 ? widget.title : widget.title.substring(index + 1);
   }
 }

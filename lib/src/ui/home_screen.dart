@@ -99,6 +99,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   String _calendarDay = '';
 
+  /// A project shows its tasks or its notes; the choice is per visit and resets
+  /// when another project opens.
+  bool _projectNotesTab = false;
+
+  /// Bumped whenever a note may have changed, so the embedded note surfaces
+  /// (daily-note card, project Notes tab) re-read the replica.
+  int _notesTick = 0;
+
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   /// The day each task is listed under in Upcoming: its due date, or the next
@@ -1291,6 +1299,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? TaskView.today
         : view;
     setState(() {
+      if (target != TaskView.project ||
+          (projectId != null && projectId != _projectId)) {
+        _projectNotesTab = false;
+      }
       _view = target;
       _projectId = projectId ?? _projectId;
       if (target != TaskView.search) {
@@ -1726,6 +1738,40 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 SliverToBoxAdapter(
                   child: _WeekCard(stats: _weekStats!, onTap: _openStats),
                 ),
+              if (_view == TaskView.today && widget.state.repo != null)
+                SliverToBoxAdapter(
+                  child: DailyNoteCard(
+                    state: widget.state,
+                    day: _today,
+                    reloadKey: (_notesTick, widget.state.lastSync),
+                  ),
+                ),
+              if (_view == TaskView.project &&
+                  _projectId != null &&
+                  widget.state.repo != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: SegmentedButton<bool>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: false,
+                          icon: Icon(Icons.checklist_rounded, size: 18),
+                          label: Text('Tasks'),
+                        ),
+                        ButtonSegment(
+                          value: true,
+                          icon: Icon(Icons.sticky_note_2_outlined, size: 18),
+                          label: Text('Notes'),
+                        ),
+                      ],
+                      selected: {_projectNotesTab},
+                      onSelectionChanged: (value) =>
+                          setState(() => _projectNotesTab = value.first),
+                    ),
+                  ),
+                ),
               if (_view == TaskView.calendar)
                 SliverToBoxAdapter(
                   child: MonthCalendar(
@@ -1747,7 +1793,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     }),
                   ),
                 ),
-              if (_loading)
+              if (_view == TaskView.calendar &&
+                  _calendarDay.isNotEmpty &&
+                  widget.state.repo != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: DailyNoteCard(
+                      state: widget.state,
+                      day: _calendarDay,
+                      reloadKey: (_notesTick, widget.state.lastSync),
+                    ),
+                  ),
+                ),
+              if (_view == TaskView.project &&
+                  _projectNotesTab &&
+                  _projectId != null &&
+                  widget.state.repo != null)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 96),
+                    child: ProjectNotesPanel(
+                      key: ValueKey('project-notes-$_projectId'),
+                      state: widget.state,
+                      projectId: _projectId!,
+                      projectName: _projectNames[_projectId] ?? 'Project',
+                      reloadKey: (_notesTick, widget.state.lastSync),
+                    ),
+                  ),
+                )
+              else if (_loading)
                 const SliverFillRemaining(
                   hasScrollBody: false,
                   child: Center(child: CircularProgressIndicator()),
@@ -1838,6 +1913,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         parentTitle: row.depth == 0
                             ? _orphanParentTitle(task)
                             : null,
+                        hasNotes:
+                            task.raw['description']
+                                ?.toString()
+                                .trim()
+                                .isNotEmpty ==
+                            true,
                         onToggle: () => _toggle(task),
                         onOpen: () => _open(task),
                         onMenu: () => _taskMenu(task),
@@ -1852,11 +1933,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ],
           ),
         ),
-        floatingActionButton: FloatingActionButton(
-          onPressed: _add,
-          tooltip: AppLocalizations.of(context).newTask,
-          child: const Icon(Icons.add_rounded, size: 28),
-        ),
+        floatingActionButton:
+            _view == TaskView.project &&
+                _projectNotesTab &&
+                _projectId != null &&
+                widget.state.repo != null
+            ? FloatingActionButton.extended(
+                onPressed: () async {
+                  await openNewNote(
+                    context,
+                    widget.state,
+                    projectId: _projectId,
+                  );
+                  if (mounted) setState(() => _notesTick++);
+                },
+                tooltip: 'New note',
+                icon: const Icon(Icons.edit_note_rounded),
+                label: const Text('New note'),
+              )
+            : FloatingActionButton(
+                onPressed: _add,
+                tooltip: AppLocalizations.of(context).newTask,
+                child: const Icon(Icons.add_rounded, size: 28),
+              ),
         bottomNavigationBar: _BottomBar(view: _view, onSelect: _go),
       ),
     );
@@ -2161,10 +2260,14 @@ class _TaskRow extends StatelessWidget {
     this.showDone = true,
     this.showTodayLabel = true,
     this.parentTitle,
+    this.hasNotes = false,
   });
 
   final Task task;
   final String today;
+
+  /// The task has a note; a small mark says so without opening it.
+  final bool hasNotes;
   final int depth;
   final bool hasChildren;
   final bool collapsed;
@@ -2227,6 +2330,8 @@ class _TaskRow extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     final facts = <Widget>[
+      if (hasNotes && details != 'minimal')
+        Icon(Icons.notes_rounded, size: 13, color: muted),
       if (progress != null && details != 'minimal') ...[
         Icon(Icons.account_tree_outlined, size: 12, color: muted),
         Text(progress!, style: small),

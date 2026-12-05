@@ -176,7 +176,6 @@ The product overview stays here. The engineering notes live in the docs:
 | [Releasing](docs/releasing.md) | CI, the release workflow and the signing secrets. |
 | [API spec](docs/api-spec.md) | Regenerating the API notes; the generated `spec/` materials live on the `docs` branch. |
 | [OpenTodo impact history](docs/IMPACT.md) | Every upstream release, compatibility status and remaining gaps. |
-| [Notes map](docs/NOTES_MAP.md) | Every note surface, field, code path and known gap. |
 
 ## Install
 

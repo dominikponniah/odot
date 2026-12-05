@@ -397,6 +397,28 @@ class Repo {
   Future<void> setNoteTitle(Note note, String title) =>
       setField('note', note.id, 'title', title.trim());
 
+  /// Moves a standalone note into a project (or out of one with null).
+  Future<void> setNoteProject(String noteId, String? projectId) =>
+      setField('note', noteId, 'project_id', projectId);
+
+  /// Soft-deletes a standalone note; `notes()` stops listing it.
+  Future<void> deleteNote(String noteId) => setField(
+    'note',
+    noteId,
+    'deleted_at',
+    DateTime.now().millisecondsSinceEpoch,
+  );
+
+  /// The daily note for [day] (`YYYY-MM-DD`), made on first use.
+  Future<Note> dailyNote(String day) async {
+    final existing = (await notes()).where((n) => n.day == day).firstOrNull;
+    return existing ?? await createNote(title: 'Daily note · $day', day: day);
+  }
+
+  /// The daily note for [day] if one exists; never creates one.
+  Future<Note?> findDailyNote(String day) async =>
+      (await notes()).where((n) => n.day == day).firstOrNull;
+
   /// Queues a wire value while the replica shows [localValue]. The encryption
   /// migration uses it so lists keep plaintext even though the server receives
   /// ciphertext.

@@ -58,29 +58,38 @@ flowchart TB
 
 ## 3. UI applicability
 
-```text
-Drawer
- └─ Notes                         home_screen.dart:2676
-     ├─ list all note sources     notes_screen.dart:52
-     │   ├─ standalone notes
-     │   ├─ task notes
-     │   └─ project notes
-     ├─ New note                  notes_screen.dart:137
-     ├─ Today's daily note        notes_screen.dart:137
-     ├─ Project note…             notes_screen.dart:166
-     └─ row tap
-         └─ NoteEditorScreen      notes_screen.dart:298
-             ├─ editable title (note only)
-             ├─ NotesField        notes_screen.dart:436
-             ├─ link picker       notes_screen.dart:360
-             └─ preview           notes_field.dart:369
+Notes surface where the work is; the sidebar is a library, not the only door.
 
+```text
+Today
+ └─ DailyNoteCard (today)            notes_screen.dart  DailyNoteCard
+Calendar
+ └─ DailyNoteCard (selected day)     notes_screen.dart  DailyNoteCard
+Project view
+ ├─ Tasks | Notes switch             home_screen.dart   SegmentedButton
+ └─ Notes tab → ProjectNotesPanel    notes_screen.dart  ProjectNotesPanel
+     ├─ Overview (project.notes_doc) → NoteEditorScreen(entity: project)
+     ├─ notes filed under the project → NoteEditorScreen(entity: note)
+     └─ New note FAB (files into the project)
+Task row
+ └─ note mark when description is non-empty   home_screen.dart  _TaskRow.hasNotes
 Task sheet
- └─ Notes card                    task_sheet.dart:1509
-     ├─ NotesField
-     ├─ save/debounce             task_sheet.dart:251
-     └─ checklist toggle          notes_field.dart:70
+ └─ Notes card                       task_sheet.dart
+Drawer → Notes  (library)            notes_screen.dart  NotesScreen
+ ├─ search (title, body, project)
+ ├─ chips: Notes · Daily · Projects · Tasks
+ ├─ + menu: New note / Today's note / Note in project…
+ └─ swipe a standalone note to delete (with Undo)
+NoteEditorScreen
+ ├─ title (standalone notes only)
+ ├─ project chip + "Move to project…" + Delete
+ ├─ NotesField, link picker
+ └─ blank untitled notes are dropped on exit
 ```
+
+Shared entry points (one implementation each): `openNoteEditor`,
+`openDailyNote`, `openNewNote`, `pickNoteProject`, `notePreview`,
+`dailyNoteLabel`, `noteDayKey` in `lib/src/ui/notes_screen.dart`.
 
 ## 4. Exact code map
 
@@ -173,16 +182,16 @@ appends.<id> op
 | Feature | Status | Where |
 |---|---|---|
 | Task notes read/write/merge | Done | task sheet + Repo + SyncEngine |
-| Project notes read/write/merge | Done | Notes screen + `project.notes_doc` |
+| Project notes read/write/merge | Done | project Notes tab + `project.notes_doc` |
 | Standalone notes | Done | Notes screen, title, body |
-| Daily notes | Partial | create today/reopen; no date navigation, template, or project setting |
+| Daily notes | Partial | Today + Calendar cards, library filter; no template, no project setting |
 | Note appends | Done (data), no dedicated UI | `note_appends.dart`, sync engine |
 | Note mention insertion | Done | `_pickMention` |
 | Note mention click-through | Not done | preview styles links but no navigation |
 | Rewrite old mention labels after rename | Not done | needs upstream Yjs mention operation |
 | Unlinked mentions / backlinks | Not done | — |
-| Note search over standalone/project notes | Not done | home search covers tasks only |
-| Note trash/restore/move | Not done | no UI |
+| Note search over standalone/project notes | Done (Notes screen) | search box; home search still tasks only |
+| Note delete/undo/move to project | Done | `Repo.deleteNote`, `setNoteProject`; no Trash-screen listing yet |
 | Note labels/favourites | Not done | — |
 | Tables in rich document | Partial | preview renders Markdown table; Yjs bridge writes tables as paragraph text |
 | Images in rich document | Not done | no attachment/image node mapping |
@@ -206,9 +215,9 @@ appends.<id> op
 
 1. **Mention labels are not rewritten** when a target title changes. Insertion and
    preservation work; renaming needs the upstream Yjs mention operation.
-2. **Daily notes are minimal**: today's note only; no previous/next day, no
-   template, no “project for daily notes” setting.
-3. **No note search/backlinks** across standalone and project notes.
+2. **Daily notes are light**: reachable for today and any Calendar day; no
+   template and no “project for daily notes” setting.
+3. **No backlinks**; home search does not include notes.
 4. **Tables/images** are not structured Yjs nodes in the Odot bridge; tables can
    be rendered from Markdown in preview but are not written as table nodes.
 5. **Project appends** are folded defensively if an `appends.<id>` field exists,
