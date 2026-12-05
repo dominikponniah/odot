@@ -14,7 +14,6 @@ void main() {
         onToggle: toggle ?? () => log.add('toggle'),
         onNewTask: () => log.add('task'),
         onNewNote: () => log.add('note'),
-        onNoteSettings: () => log.add('settings'),
         noteLabel: "Today's note",
         taskLabel: 'New task',
       ),
@@ -27,8 +26,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text("Today's note"));
     await tester.tap(find.text('New task'));
-    await tester.tap(find.byTooltip('Choose what New note opens'));
-    expect(log, ['note', 'task', 'settings']);
+    expect(log, ['note', 'task']);
   });
 
   testWidgets('closed hides the actions from taps', (tester) async {

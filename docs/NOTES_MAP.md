@@ -62,9 +62,9 @@ Notes surface where the work is; the sidebar is a library, not the only door.
 
 ```text
 Add button (bottom right)         home/speed_dial.dart  SpeedDialFab
- └─ fans out New task / New note; New note follows the saved mode
-     (Today's note · Blank note · Ask), set from the tune button or
-     Settings → Lists → New note button  (notes_screen.dart startNewNote)
+ └─ fans out New task / New note. New note follows Settings → Lists →
+     New note button: today's daily note (the same one all day) or a new
+     blank note each press  (notes_screen.dart startNewNote)
 Today
  └─ DailyNoteCard (today)            notes_screen.dart  DailyNoteCard
 Calendar

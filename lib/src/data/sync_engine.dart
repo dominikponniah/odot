@@ -224,6 +224,10 @@ class SyncEngine {
     final sent = <String>{};
     var startCursor = _cursor;
     var reseeds = 0;
+    // After the server refuses a whole batch as invalid, send one op per request
+    // so the offending change is found, recorded as rejected and dropped,
+    // instead of blocking every other change (and retrying forever).
+    var isolate = false;
     final scope = E2eeSession.instance.enabled
         ? await E2eeScope.load(db)
         : null;
@@ -266,7 +270,7 @@ class SyncEngine {
             'device': row['device'],
           });
           batchIds.add(row['id'] as String);
-          if (ops.length >= 500) break;
+          if (ops.length >= 500 || isolate) break;
         }
 
         final body = <String, dynamic>{
@@ -283,6 +287,30 @@ class SyncEngine {
         final Object? response;
         try {
           response = await client.post('/api/v1/sync', body: body);
+        } on ApiException catch (e) {
+          odotLog('sync: POST failed: $e');
+          // 400/422 on a push is the server calling a change invalid, not an
+          // outage. Narrow it down; never leave it queued to fail again.
+          if ((e.status == 400 || e.status == 422) && ops.isNotEmpty) {
+            if (ops.length > 1) {
+              isolate = true;
+              sent.removeAll(batchIds);
+              continue;
+            }
+            final row = queued.firstWhere((r) => r['id'] == batchIds.single);
+            final reason = e.message.isEmpty ? e.code : e.message;
+            await db.recordRejected(
+              row,
+              e.field == null ? reason : '${e.field}: $reason',
+            );
+            await db.dropOutbox(batchIds);
+            rejected++;
+            odotLog(
+              'sync: invalid ${row['entity']}/${row['entity_id']}/${row['field']}: $reason',
+            );
+            continue;
+          }
+          rethrow;
         } on Object catch (e) {
           odotLog('sync: POST failed: $e');
           rethrow;

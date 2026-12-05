@@ -10,7 +10,6 @@ class SpeedDialFab extends StatelessWidget {
     required this.onToggle,
     required this.onNewTask,
     required this.onNewNote,
-    required this.onNoteSettings,
     required this.noteLabel,
     required this.taskLabel,
   });
@@ -20,8 +19,6 @@ class SpeedDialFab extends StatelessWidget {
   final VoidCallback onNewTask;
   final VoidCallback onNewNote;
 
-  /// Opens the "what does New note open" chooser.
-  final VoidCallback onNoteSettings;
   final String noteLabel;
   final String taskLabel;
 
@@ -34,24 +31,13 @@ class SpeedDialFab extends StatelessWidget {
       children: [
         _Reveal(
           open: open,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton.filledTonal(
-                tooltip: 'Choose what New note opens',
-                onPressed: onNoteSettings,
-                icon: const Icon(Icons.tune_rounded, size: 18),
-              ),
-              const SizedBox(width: 8),
-              FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: onNewNote,
-                icon: const Icon(Icons.edit_note_rounded),
-                label: Text(noteLabel),
-                backgroundColor: scheme.secondaryContainer,
-                foregroundColor: scheme.onSecondaryContainer,
-              ),
-            ],
+          child: FloatingActionButton.extended(
+            heroTag: null,
+            onPressed: onNewNote,
+            icon: const Icon(Icons.edit_note_rounded),
+            label: Text(noteLabel),
+            backgroundColor: scheme.secondaryContainer,
+            foregroundColor: scheme.onSecondaryContainer,
           ),
         ),
         const SizedBox(height: 12),

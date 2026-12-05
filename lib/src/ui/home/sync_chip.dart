@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_state.dart';
+import '../../data/db.dart' show RejectedChange;
 
 /// What the sync icon and its sheet say about the replica right now.
 class SyncStatus {
@@ -83,7 +84,7 @@ class HomeSyncButton extends StatelessWidget {
   final AppState state;
   final VoidCallback onTap;
 
-  /// The screen is running a sync it started itself.
+  /// The person started a sync (button or pull to refresh) and it is running.
   final bool syncing;
 
   @override
@@ -93,7 +94,9 @@ class HomeSyncButton extends StatelessWidget {
       builder: (context, _) {
         final scheme = Theme.of(context).colorScheme;
         final status = SyncStatus.of(state, scheme);
-        final busy = syncing || state.isSyncing;
+        // Only a sync the person asked for spins. The timer's quiet checks for
+        // new changes must not make the icon look like it is retrying.
+        final busy = syncing;
         return SizedBox(
           width: 48,
           height: 48,
@@ -125,6 +128,9 @@ Future<void> showSyncSheet(
   BuildContext context, {
   required AppState state,
   required Future<void> Function() onSyncNow,
+
+  /// Opens the item a refused change belongs to so it can be corrected.
+  required Future<void> Function(RejectedChange change) onFix,
   bool syncing = false,
 }) {
   return showModalBottomSheet<void>(
@@ -138,7 +144,7 @@ Future<void> showSyncSheet(
           final theme = Theme.of(context);
           final scheme = theme.colorScheme;
           final status = SyncStatus.of(state, scheme);
-          final busy = syncing || state.isSyncing;
+          final busy = syncing;
           return ListView(
             shrinkWrap: true,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -172,28 +178,12 @@ Future<void> showSyncSheet(
                 ),
               ),
               if (state.rejectedCount > 0)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  isThreeLine: true,
-                  leading: Icon(
-                    Icons.report_gmailerrorred_rounded,
-                    color: scheme.error,
-                  ),
-                  title: Text(
-                    '${state.rejectedCount} rejected '
-                    '${state.rejectedCount == 1 ? 'change' : 'changes'}',
-                  ),
-                  subtitle: Text(
-                    [
-                      ?state.latestRejectedReason,
-                      'The server refused these edits. Ignoring only clears '
-                          'this warning; your data is not changed.',
-                    ].join('\n'),
-                  ),
-                  trailing: TextButton(
-                    onPressed: () => unawaited(state.dismissRejected()),
-                    child: const Text('Ignore'),
-                  ),
+                _RejectedList(
+                  state: state,
+                  onFix: (change) {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(onFix(change));
+                  },
                 ),
               if (state.quarantineCount > 0)
                 ListTile(
@@ -232,4 +222,121 @@ Future<void> showSyncSheet(
       ),
     ),
   );
+}
+
+/// The refused changes, one row per item, each with a Fix button that opens it.
+class _RejectedList extends StatefulWidget {
+  const _RejectedList({required this.state, required this.onFix});
+
+  final AppState state;
+  final void Function(RejectedChange change) onFix;
+
+  @override
+  State<_RejectedList> createState() => _RejectedListState();
+}
+
+class _RejectedListState extends State<_RejectedList> {
+  late Future<List<RejectedChange>> _future = widget.state.rejectedChanges();
+  int _count = 0;
+
+  static String _kind(String entity) => switch (entity) {
+    'task' => 'Task',
+    'project' => 'Project',
+    'note' => 'Note',
+    'label' => 'Label',
+    _ => entity,
+  };
+
+  /// Whether Fix can open this kind of item.
+  static bool _openable(String entity) =>
+      entity == 'task' || entity == 'project' || entity == 'note';
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    if (_count != widget.state.rejectedCount) {
+      _count = widget.state.rejectedCount;
+      _future = widget.state.rejectedChanges();
+    }
+    return FutureBuilder<List<RejectedChange>>(
+      future: _future,
+      builder: (context, snapshot) {
+        final changes = snapshot.data ?? const <RejectedChange>[];
+        // One row per item; its refused fields are listed together.
+        final groups = <String, List<RejectedChange>>{};
+        for (final change in changes) {
+          groups
+              .putIfAbsent('${change.entity}/${change.entityId}', () => [])
+              .add(change);
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 4),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.report_gmailerrorred_rounded,
+                    color: scheme.error,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'The server refused '
+                      '${widget.state.rejectedCount == 1 ? 'a change' : '${widget.state.rejectedCount} changes'}. '
+                      'Open the item, correct it, and it will sync again.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (snapshot.connectionState != ConnectionState.done)
+              const Padding(
+                padding: EdgeInsets.all(12),
+                child: LinearProgressIndicator(),
+              ),
+            for (final group in groups.values)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                isThreeLine: true,
+                title: Text(
+                  group.first.title ??
+                      '${_kind(group.first.entity)} (no longer here)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: Text(
+                  [
+                    for (final change in group)
+                      '${change.field}: ${change.reason}',
+                  ].join('\n'),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: scheme.error),
+                ),
+                trailing: FilledButton.tonal(
+                  onPressed: () => widget.onFix(group.first),
+                  child: Text(
+                    group.first.title != null &&
+                            _openable(group.first.entity)
+                        ? 'Fix'
+                        : 'Clear',
+                  ),
+                ),
+              ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => unawaited(widget.state.dismissRejected()),
+                child: const Text('Clear all warnings'),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

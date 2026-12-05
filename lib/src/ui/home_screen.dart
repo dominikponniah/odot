@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/app_localizations.dart';
 import '../api/api_exception.dart';
 import '../app_state.dart';
+import '../data/db.dart' show RejectedChange;
 import '../data/list_options.dart';
 import '../data/models.dart';
 import '../data/occurrences.dart';
@@ -111,7 +112,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// The add button is fanned out into New note / New task.
   bool _fabOpen = false;
 
-  /// What New note opens: 'daily', 'blank' or 'ask' (see notes_screen.dart).
+  /// What New note opens: 'daily' or 'blank' (set in Settings; see notes_screen.dart).
   String _newNoteMode = 'daily';
 
   final _scaffoldKey = GlobalKey<ScaffoldState>();
@@ -1087,7 +1088,53 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     state: widget.state,
     syncing: _refreshing,
     onSyncNow: _refresh,
+    onFix: _fixRejected,
   );
+
+  /// Opens the item a refused change belongs to, so the person can correct
+  /// what the server objected to (an impossible date, say). Warnings for fields
+  /// that were changed go away; one that still holds the refused value stays.
+  Future<void> _fixRejected(RejectedChange change) async {
+    final state = widget.state;
+    final repo = state.repo;
+    if (repo == null) return;
+    switch (change.entity) {
+      case 'task':
+        final task = await repo.task(change.entityId);
+        if (task != null && !task.isDeleted && mounted) await _open(task);
+      case 'note':
+        final note = await repo.note(change.entityId);
+        if (note != null && mounted) {
+          await openNoteEditor(
+            context,
+            state,
+            entity: 'note',
+            id: note.id,
+            title: note.raw['title']?.toString() ?? '',
+            body: note.description,
+          );
+        }
+      case 'project':
+        final row = await repo.db.entity('project', change.entityId);
+        if (row != null && row['deleted_at'] == null && mounted) {
+          await openNoteEditor(
+            context,
+            state,
+            entity: 'project',
+            id: change.entityId,
+            title: row['name']?.toString() ?? '',
+            body: row['description']?.toString() ?? '',
+          );
+        }
+      default:
+        // Nothing to open for this kind: clearing is all that is possible.
+        await state.resolveRejected(change.entity, change.entityId);
+        return;
+    }
+    await state.resolveFixedRejections(change.entity, change.entityId);
+    // The correction is queued; send it now rather than at the next check.
+    unawaited(state.syncNow());
+  }
 
   Future<void> _loadNewNoteMode() async {
     final repo = widget.state.repo;
@@ -1109,17 +1156,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _closeFab();
     await startNewNote(context, widget.state);
     if (mounted) setState(() => _notesTick++);
-  }
-
-  Future<void> _fabNoteSettings() async {
-    final repo = widget.state.repo;
-    if (repo == null) return;
-    final picked = await chooseNewNoteMode(
-      context,
-      repo,
-      current: _newNoteMode,
-    );
-    if (picked != null && mounted) setState(() => _newNoteMode = picked);
   }
 
   Future<void> _openStats() async {
@@ -1661,11 +1697,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ),
                   IconButton(
                     tooltip: 'Settings',
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => SettingsScreen(state: widget.state),
-                      ),
-                    ),
+                    onPressed: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => SettingsScreen(state: widget.state),
+                        ),
+                      );
+                      // The New note button's label follows the setting.
+                      await _loadNewNoteMode();
+                    },
                     icon: const Icon(Icons.tune_rounded),
                   ),
                   const SizedBox(width: 4),
@@ -1927,13 +1967,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 onToggle: () => setState(() => _fabOpen = !_fabOpen),
                 onNewTask: () => unawaited(_fabNewTask()),
                 onNewNote: () => unawaited(_fabNewNote()),
-                onNoteSettings: () => unawaited(_fabNoteSettings()),
                 taskLabel: AppLocalizations.of(context).newTask,
-                noteLabel: switch (_newNoteMode) {
-                  'daily' => "Today's note",
-                  'ask' => 'New note…',
-                  _ => 'New note',
-                },
+                noteLabel: _newNoteMode == 'daily' ? "Today's note" : 'New note',
               ),
         bottomNavigationBar: _BottomBar(view: _view, onSelect: _go),
       ),

@@ -86,8 +86,60 @@ class AppState extends ChangeNotifier {
       _rejectionReason.isEmpty ? null : _rejectionReason;
   int get quarantineCount => _quarantineCount;
 
-  /// Forgets the rejected-changes log so the warning goes away. The edits stay
-  /// as they are on this device; the server already dropped them from the
+  /// Every change the server refused, newest first.
+  Future<List<RejectedChange>> rejectedChanges() async {
+    final db = _db;
+    if (db == null) return const [];
+    final out = <RejectedChange>[];
+    for (final change in await db.rejectedChanges()) {
+      final row = await db.entity(change.entity, change.entityId);
+      final gone = row == null || row['deleted_at'] != null;
+      final name = (row?['title'] ?? row?['name'])?.toString();
+      out.add(change.withTitle(gone ? null : name));
+    }
+    return out;
+  }
+
+  /// After a refused item was opened for correction: drop the warnings whose
+  /// field now holds a different value (the person fixed it) or whose item is
+  /// gone. A field that still holds the refused value keeps its warning, so a
+  /// problem that was not fixed is not hidden.
+  Future<void> resolveFixedRejections(String entity, String entityId) async {
+    final db = _db;
+    if (db == null) return;
+    final row = await db.entity(entity, entityId);
+    final gone = row == null || row['deleted_at'] != null;
+    for (final change in await db.rejectedChanges()) {
+      if (change.entity != entity || change.entityId != entityId) continue;
+      Object? refused;
+      try {
+        refused = jsonDecode(change.value);
+      } on FormatException {
+        refused = change.value;
+      }
+      if (gone || jsonEncode(row?[change.field]) != jsonEncode(refused)) {
+        await db.clearRejectedOp(change.opId);
+      }
+    }
+    _rejectedCount = await db.rejectedCount();
+    _rejectionReason = await db.latestRejectedReason() ?? '';
+    notifyListeners();
+  }
+
+  /// The person opened a refused item to correct it: drop its warnings. If the
+  /// problem is still there, the next sync refuses it again and says so.
+  Future<void> resolveRejected(String entity, String entityId) async {
+    await _db?.clearRejectedFor(entity, entityId);
+    final db = _db;
+    if (db != null) {
+      _rejectedCount = await db.rejectedCount();
+      _rejectionReason = await db.latestRejectedReason() ?? '';
+    }
+    notifyListeners();
+  }
+
+  /// Forgets the whole rejected-changes log so the warning goes away. The edits
+  /// stay as they are on this device; the server already dropped them from the
   /// upload queue when it refused them.
   Future<void> dismissRejected() async {
     await _db?.clearRejected();
@@ -95,6 +147,7 @@ class AppState extends ChangeNotifier {
     _rejectionReason = '';
     notifyListeners();
   }
+
   String get rejectionReason => _rejectionReason;
 
   /// A local-only account: the replica is the app, with no server and no sync.

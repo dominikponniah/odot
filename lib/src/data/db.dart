@@ -330,6 +330,35 @@ class OdotDb {
 
   Future<void> clearRejected() => _db.delete('rejected');
 
+  /// Every refused change, newest first, so the person can open the item and
+  /// correct it.
+  Future<List<RejectedChange>> rejectedChanges() async {
+    final rows = await _db.query('rejected', orderBy: 'at DESC');
+    return [
+      for (final row in rows)
+        RejectedChange(
+          opId: row['op_id'] as String,
+          entity: row['entity'] as String,
+          entityId: row['entity_id'] as String,
+          field: row['field'] as String,
+          value: row['value'] as String,
+          reason: row['reason'] as String,
+          at: row['at'] as int,
+        ),
+    ];
+  }
+
+  Future<void> clearRejectedOp(String opId) =>
+      _db.delete('rejected', where: 'op_id = ?', whereArgs: [opId]);
+
+  /// Forgets the refusals recorded for one item (it was opened to be fixed).
+  /// A change that is refused again is simply recorded again by the next sync.
+  Future<void> clearRejectedFor(String entity, String entityId) => _db.delete(
+    'rejected',
+    where: 'entity = ? AND entity_id = ?',
+    whereArgs: [entity, entityId],
+  );
+
   static String _fieldKey(String entity, String entityId, String field) =>
       '$entity\u0000$entityId\u0000$field';
 
@@ -618,4 +647,42 @@ class OdotDb {
   }
 
   static String _uuid() => const Uuid().v4();
+}
+
+/// One change the server refused: which item and field, the value that was
+/// refused (JSON text) and the server's reason.
+class RejectedChange {
+  const RejectedChange({
+    required this.opId,
+    required this.entity,
+    required this.entityId,
+    required this.field,
+    required this.value,
+    required this.reason,
+    required this.at,
+    this.title,
+  });
+
+  /// The same refusal with the item's current name, for display.
+  RejectedChange withTitle(String? title) => RejectedChange(
+    opId: opId,
+    entity: entity,
+    entityId: entityId,
+    field: field,
+    value: value,
+    reason: reason,
+    at: at,
+    title: title,
+  );
+
+  /// The item's title or name when it still exists, else null.
+  final String? title;
+
+  final String opId;
+  final String entity;
+  final String entityId;
+  final String field;
+  final String value;
+  final String reason;
+  final int at;
 }
