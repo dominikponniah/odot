@@ -9,6 +9,7 @@ import 'clock.dart';
 import 'db.dart';
 import 'kept.dart';
 import 'models.dart';
+import 'rich_notes.dart';
 import 'series.dart';
 import 'sync_engine.dart';
 
@@ -275,6 +276,45 @@ class Repo {
   ) async {
     final ts = await clock.next();
     await db.putField(entity, entityId, field, value, ts, engine.device);
+  }
+
+  /// Saves a task note through the real Yjs document. The Markdown text is
+  /// folded into `notes_doc` under this write's clock and the server-facing
+  /// `description` is its projection, so a rich-note client and Odot agree on
+  /// the same document instead of racing two representations.
+  Future<void> setTaskNotes(Task task, String text) async {
+    final existing = task.raw['notes_doc']?.toString() ?? '';
+    final ts = await clock.next();
+    if (existing.startsWith('enc:')) {
+      // The document belongs to a locked/encrypted replica. Do not replace it
+      // with a plaintext body; description remains the compatible projection.
+      await db.putField(
+        'task',
+        task.id,
+        'description',
+        text,
+        ts,
+        engine.device,
+      );
+      return;
+    }
+    String? folded;
+    String? projected;
+    try {
+      folded = await RichNotes.fold(existing, text, ts, engine.device);
+      projected = await RichNotes.project(folded);
+    } on Object {
+      // A platform without the JS bridge keeps the plain-text compatibility path.
+      folded = null;
+      projected = null;
+    }
+    await db.putFields(
+      'task',
+      task.id,
+      {'description': projected ?? text, 'notes_doc': ?folded},
+      ts,
+      engine.device,
+    );
   }
 
   /// Queues a wire value while the replica shows [localValue]. The encryption

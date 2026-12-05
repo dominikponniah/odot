@@ -202,6 +202,9 @@ in to. The full policy is [PRIVACY.md](PRIVACY.md).
 Odot is free software under the **GNU Affero General Public License, version 3 or
 later** (`AGPL-3.0-or-later`). See [LICENSE](LICENSE) for the full text.
 
+Odot bundles **Yjs** and **lib0** (MIT) for rich-note document compatibility; see
+[assets/yjs/NOTICE.md](assets/yjs/NOTICE.md).
+
 Because Odot is AGPL-licensed, if you modify it and let other people use that
 modified version over a network, you must offer them the corresponding source
 under the same license.

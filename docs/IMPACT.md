@@ -29,11 +29,14 @@ guide. Odot is a **Path 3 (full offline)** client.
 - Personal/project scopes; shared projects stay plaintext.
 - E2EE v1 envelope with `enc:v1:` and reads of `enc:v2:`; the server never decrypts.
 - Unknown fields/entities are tolerated, and refused ops are recorded with their reason.
+- Rich notes are real Yjs documents: Odot folds its Markdown into `notes_doc`
+  under the write clock, projects the document back to `description`, merges
+  concurrent documents before applying them, and queues the merged document. A
+  bundled Yjs build runs in QuickJS on Android/desktop and JavaScriptCore on
+  Apple platforms; tables and images remain plain Markdown text in the Odot
+  editor.
 
 **Deliberate gaps / optional work:**
-- Odot edits `description`, not the Yjs `notes_doc` document. The guide asks a full
-  client to merge note documents; Odot's Markdown projection avoids corrupting
-  them but does not merge rich-note edits. This is the largest guide gap.
 - New 1.16 billing fields are stored but not shown; no Billing UI.
 - Odot now seals content **before the outbox write**, so queued ops are
   ciphertext while `fields` stays plaintext. The local SQLite threat-model note

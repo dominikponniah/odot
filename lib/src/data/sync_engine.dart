@@ -12,6 +12,7 @@ import '../e2ee/session.dart';
 import '../util/log.dart';
 import 'clock.dart';
 import 'db.dart';
+import 'rich_notes.dart';
 
 /// How far a running exchange has got. [total] is the number of operation-log
 /// positions the server said were left when the exchange started, or null when
@@ -341,11 +342,77 @@ class SyncEngine {
             odotLog('sync: quarantined ${op['id']}: $e');
           }
         }
+        // A rich-note write is a Yjs update: union it with the document this
+        // device already has before applying the page, so concurrent rich edits
+        // merge instead of losing one side to the field-level LWW rule.
+        for (final op in page) {
+          if (op['entity'] != 'task' || op['field'] != 'notes_doc') continue;
+          final value = op['value']?.toString() ?? '';
+          if (!value.startsWith('ydoc:v1:')) continue;
+          try {
+            final id = op['entityId'].toString();
+            final local =
+                (await db.entity('task', id))?['notes_doc']?.toString() ?? '';
+            if (!local.startsWith('ydoc:v1:')) continue;
+            final merged = await RichNotes.mergeInfo(local, value);
+            if (!merged.changed) continue;
+            op['value'] = merged.doc;
+            final sealed = await db.outboxSealer?.call('task', id, {
+              'notes_doc': merged.doc,
+            });
+            await db.enqueueField(
+              'task',
+              id,
+              'notes_doc',
+              sealed?['notes_doc'] ?? merged.doc,
+              await clock.next(),
+              _deviceId,
+            );
+            final description = await RichNotes.project(merged.doc);
+            if (description != null) {
+              final sealedDescription = await db.outboxSealer?.call(
+                'task',
+                id,
+                {'description': description},
+              );
+              await db.enqueueField(
+                'task',
+                id,
+                'description',
+                sealedDescription?['description'] ?? description,
+                await clock.next(),
+                _deviceId,
+              );
+            }
+          } on Object catch (e) {
+            odotLog('sync: notes merge failed: $e');
+          }
+        }
         await db.applyOps(
           page,
           onQuarantine: (op, reason) =>
               odotLog('sync: quarantined ${op['id']}: $reason'),
         );
+        // A rich-note write carries the Yjs document; project it so the list and
+        // the plain editor see the same Markdown instead of a stale description.
+        for (final op in page) {
+          if (op['entity'] != 'task' || op['field'] != 'notes_doc') continue;
+          final value = op['value']?.toString() ?? '';
+          if (!value.startsWith('ydoc:v1:')) continue;
+          try {
+            final projection = await RichNotes.project(value);
+            if (projection != null) {
+              await db.setLocalValue(
+                'task',
+                op['entityId'].toString(),
+                'description',
+                projection,
+              );
+            }
+          } on Object catch (e) {
+            odotLog('sync: notes projection failed: $e');
+          }
+        }
         // Plaintext that arrives for a personal field (a REST write, an import or
         // an old client) is encrypted on sight: queue the sealed value, keep the
         // local one readable. Shared projects are never encrypted.

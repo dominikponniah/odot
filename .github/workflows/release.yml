@@ -96,7 +96,10 @@ jobs:
         run: echo "::warning::ANDROID_KEYSTORE_BASE64 is not set — the APKs will be signed with the debug key."
 
       - name: Test
-        run: flutter test --exclude-tags integration
+        run: |
+          LIB="$(find "$HOME/.pub-cache" -name 'libquickjs_c_bridge_plugin.so' | head -n1)"
+          if [ -n "$LIB" ]; then export LIBQUICKJSC_TEST_PATH="$LIB"; fi
+          flutter test --exclude-tags integration
 
       - name: Install Gradle repository mirrors
         run: |

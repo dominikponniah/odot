@@ -250,7 +250,7 @@ class _TaskSheetState extends State<TaskSheet> {
   Future<void> _saveNotes() async {
     final text = _notes.text;
     if (text == (widget.task.raw['description']?.toString() ?? '')) return;
-    await widget.repo.setField('task', widget.task.id, 'description', text);
+    await widget.repo.setTaskNotes(widget.task, text);
   }
 
   Future<void> _pickDate() async {

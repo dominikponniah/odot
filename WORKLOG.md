@@ -1,5 +1,49 @@
 # Work log
 
+## 2026-12-05 10:15 — Real Yjs rich-note parity via QuickJS
+
+**Goal:** Merge OpenTodo's Yjs `notes_doc` documents instead of only writing the
+Markdown `description` projection, and keep the outbox encrypted before queueing.
+
+**Decisions:**
+- Bundle Yjs 13.6.27 + lib0 (MIT) as one esbuild IIFE and run it in `flutter_js`
+  (QuickJS on Android/Windows/Linux, JavaScriptCore on Apple). Rejected both
+  available Dart Yjs ports: `yjs_dart` has no XML implementation, and `y_crdt`'s
+  WASM WIT exposes no XML children/attributes/fragment insertion.
+- Build documents with the upstream body layout (`b:<15-digit-ts>:<device>`),
+  deterministic fold client id, and the same active-body rule.
+- On write: fold Markdown into a new body, delete older bodies, project the doc
+  to `description`, and write both fields in one SQLite batch.
+- On pull: union the local and incoming docs before applying the page, queue the
+  merged document plus its projection, then set the local description.
+- Parser/projection currently covers paragraphs, headings, bullet/ordered and
+  checklist lists, blockquotes, code blocks, strong/em/strike/code/link marks.
+  Tables and images stay plain Markdown for now.
+- Android needs `flutter_js`'s Kotlin JVM target aligned to its Java 11 target;
+  the app keeps Java 17.
+
+**Workflow:**
+- Inspect upstream richtext.ts, build Yjs asset, wire Repo/TaskSheet/SyncEngine,
+  test fold/project/merge and a real Repo write, build Android debug + release.
+
+**Trajectory:**
+- [x] Verify Yjs in QuickJS
+- [x] Fold/project/merge bridge
+- [x] Atomic note write and pull merge
+- [x] Android debug and release builds
+- [ ] CI/full suite and v1.8.0 release
+
+**Observed:** `flutter_js` emits a Kotlin JVM 1.8 vs Java 11 error on AGP 9;
+aligned only that subproject. QuickJS needs a `crypto.getRandomValues` polyfill
+and warns when Yjs XML is built before attachment (suppressed intentionally).
+
+**Validation:** analyzer clean; `rich_notes_test` passes (fold, project, merge
+change detection, atomic Repo write); full suite pending.
+
+**Release:** not started.
+
+---
+
 ## 2026-12-05 09:10 — Outbox sealing before queue
 
 Aligned the outbox with the client guide: content fields are now encrypted
