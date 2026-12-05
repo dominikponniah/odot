@@ -205,6 +205,15 @@ class SystemBridge {
     }
   }
 
+  /// Makes the popup window pass touches through to what is behind it, while it finishes saving.
+  static Future<void> releaseTaskSheet() async {
+    try {
+      await _taskSheet.invokeMethod<bool>('release');
+    } on Object {
+      // not running inside the popup
+    }
+  }
+
   /// Closes the popup window.
   static Future<void> closeTaskSheet() async {
     try {

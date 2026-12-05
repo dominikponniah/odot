@@ -51,6 +51,12 @@ class TaskSheetActivity : FlutterActivity() {
                     result.success(id != null && openInApp(id))
                     finishAndRemoveTask()
                 }
+                "release" -> {
+                    // The sheet is gone but Dart is still saving: let touches fall through to the
+                    // launcher so the widget answers at once instead of waiting for "close".
+                    window?.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+                    result.success(true)
+                }
                 "close" -> {
                     result.success(true)
                     finishAndRemoveTask()
@@ -70,6 +76,8 @@ class TaskSheetActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        // A new row was tapped while releasing: this window is a live sheet again.
+        window?.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         intent.getStringExtra(EXTRA_ID)?.takeIf { it.isNotBlank() }?.let { channel?.invokeMethod("task", it) }
     }
 

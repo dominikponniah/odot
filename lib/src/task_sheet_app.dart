@@ -106,6 +106,8 @@ class _TaskSheetHostState extends State<_TaskSheetHost> {
       // A newer tap owns the window now; otherwise the edits must reach the widget and the reminders
       // before the window goes.
       if (mine == _generation) {
+        // The sheet is already off screen; do not let this invisible window eat taps while saving.
+        await SystemBridge.releaseTaskSheet();
         if (repo != null && !handedToApp) {
           try {
             await refreshTaskSurfaces(repo);
