@@ -232,7 +232,8 @@ class _NotesFieldState extends State<NotesField> {
                   ),
                 const Spacer(),
                 if (_editing)
-                  TextButton(onPressed: _done, child: const Text('Done'))
+                  // Not "Done": the task sheet already has a Done button that closes it.
+                  TextButton(onPressed: _done, child: const Text('Preview'))
                 else
                   IconButton(
                     tooltip: 'Edit notes',
@@ -281,7 +282,7 @@ class _NotesFieldState extends State<NotesField> {
                   contentPadding: EdgeInsets.zero,
                 ),
                 // Tapping elsewhere saves but keeps the keyboard and the
-                // toolbar; "Done" is the explicit way out.
+                // toolbar; "Preview" is the explicit way out.
                 onTapOutside: (_) => unawaited(_flush()),
               ),
             ),

@@ -83,7 +83,7 @@ Drawer → Notes  (library)            notes_screen.dart  NotesScreen
 NoteEditorScreen
  ├─ title (standalone notes only)
  ├─ project chip + "Move to project…" + Delete
- ├─ NotesField (focus-aware, serialised autosave, Done/Edit)
+ ├─ NotesField (focus-aware, serialised autosave, Preview/Edit)
  ├─ NotesToolbar docked above the keyboard (line-aware list/heading/quote,
  │   bold/italic/code toggles, indent/outdent, searchable link picker)
  └─ blank untitled notes are dropped on exit

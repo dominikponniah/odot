@@ -43,7 +43,7 @@ void main() {
     expect(find.textContaining('**'), findsNothing);
   });
 
-  testWidgets('an empty note opens in the editor and Done renders it', (
+  testWidgets('an empty note opens in the editor and Preview renders it', (
     tester,
   ) async {
     final controller = TextEditingController();
@@ -58,7 +58,7 @@ void main() {
     );
     expect(find.byType(TextField), findsOneWidget);
     await tester.enterText(find.byType(TextField), '- [ ] write tests');
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Preview'));
     await tester.pumpAndSettle();
     expect(saves, greaterThanOrEqualTo(1));
     expect(find.byType(TextField), findsNothing);
