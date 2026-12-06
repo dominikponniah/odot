@@ -31,6 +31,8 @@ class StoredAccount {
     this.userName = '',
     this.userRole = '',
     this.dbName,
+    this.accessClientId,
+    this.accessClientSecret,
   });
 
   final String serverUrl;
@@ -45,6 +47,10 @@ class StoredAccount {
   /// The local replica this account uses. Normally null (the user-id name), but
   /// an offline account can be detached to a fixed local file.
   final String? dbName;
+
+  /// Cloudflare Access service token, when the server is behind Access.
+  final String? accessClientId;
+  final String? accessClientSecret;
 
   bool get isLocal => method == AuthMethod.local;
 
@@ -66,6 +72,8 @@ class StoredAccount {
     userName: userName ?? this.userName,
     userRole: userRole ?? this.userRole,
     dbName: dbName ?? this.dbName,
+    accessClientId: accessClientId,
+    accessClientSecret: accessClientSecret,
   );
 }
 
@@ -96,6 +104,8 @@ class SessionStore {
         userName: map['userName'] as String? ?? '',
         userRole: map['userRole'] as String? ?? '',
         dbName: map['dbName'] as String?,
+        accessClientId: map['accessClientId'] as String?,
+        accessClientSecret: map['accessClientSecret'] as String?,
       );
     } on FormatException {
       return null; // an unreadable record is the same as signed out
@@ -114,6 +124,8 @@ class SessionStore {
       'userName': account.userName,
       'userRole': account.userRole,
       'dbName': account.dbName,
+      'accessClientId': account.accessClientId,
+      'accessClientSecret': account.accessClientSecret,
     }),
   );
 

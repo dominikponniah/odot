@@ -60,6 +60,8 @@ class ApiClient {
     required Uri baseUrl,
     required this.jar,
     this.token,
+    this.accessClientId,
+    this.accessClientSecret,
     http.Client? httpClient,
   }) : baseUrl = _normaliseBase(baseUrl),
        _http = httpClient ?? http.Client();
@@ -74,6 +76,12 @@ class ApiClient {
   final Uri baseUrl;
   final CookieJar jar;
   String? token;
+
+  /// Cloudflare Access service token (`CF-Access-Client-Id` / `-Secret`), for
+  /// servers that sit behind Access. Without it Access answers with a redirect
+  /// to its own login page, which a native client cannot complete.
+  final String? accessClientId;
+  final String? accessClientSecret;
   final http.Client _http;
 
   static const _timeout = Duration(seconds: 30);
@@ -87,6 +95,11 @@ class ApiClient {
     if (cookie != null) h['Cookie'] = cookie;
     if (token != null && token!.isNotEmpty)
       h['Authorization'] = 'Bearer $token';
+    final id = accessClientId, secret = accessClientSecret;
+    if (id != null && id.isNotEmpty && secret != null && secret.isNotEmpty) {
+      h['CF-Access-Client-Id'] = id;
+      h['CF-Access-Client-Secret'] = secret;
+    }
     return h;
   }
 
@@ -235,10 +248,12 @@ class ApiClient {
     }
     jar.absorb(response.headers['set-cookie']);
     if (response.statusCode >= 300 && response.statusCode < 400) {
+      final location = response.headers['location'] ?? '?';
       throw ApiException(
         response.statusCode,
-        'redirect',
-        'unexpected redirect to ${response.headers['location'] ?? '?'}',
+        // Cloudflare Access redirects unauthenticated clients to its login.
+        location.contains('cloudflareaccess.com') ? 'access_required' : 'redirect',
+        'unexpected redirect to $location',
       );
     }
     return response;
