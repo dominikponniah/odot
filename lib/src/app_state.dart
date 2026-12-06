@@ -680,6 +680,8 @@ class AppState extends ChangeNotifier {
       jar: client.jar,
       method: method,
       token: method == AuthMethod.token ? client.token : null,
+      accessClientId: client.accessClientId,
+      accessClientSecret: client.accessClientSecret,
       userId: signed.userId,
       userEmail: signed.email,
       userName: signed.name,
@@ -733,6 +735,8 @@ class AppState extends ChangeNotifier {
         baseUrl: Uri.parse(stored.serverUrl),
         jar: CookieJar(stored.jar.cookies),
         token: stored.token,
+        accessClientId: stored.accessClientId,
+        accessClientSecret: stored.accessClientSecret,
       );
       try {
         final me = await _auth.me(client);
@@ -774,8 +778,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  ApiClient newClient(Uri server) =>
-      ApiClient(baseUrl: server, jar: CookieJar());
+  ApiClient newClient(
+    Uri server, {
+    String? accessClientId,
+    String? accessClientSecret,
+  }) => ApiClient(
+    baseUrl: server,
+    jar: CookieJar(),
+    accessClientId: accessClientId,
+    accessClientSecret: accessClientSecret,
+  );
 
   Future<ServerInfo> probe(ApiClient client) => _auth.health(client);
 
@@ -830,6 +842,8 @@ class AppState extends ChangeNotifier {
       jar: client.jar,
       method: method,
       token: method == AuthMethod.token ? client.token : null,
+      accessClientId: client.accessClientId,
+      accessClientSecret: client.accessClientSecret,
       userId: signed.userId,
       userEmail: signed.email,
       userName: signed.name,

@@ -933,6 +933,8 @@ Future<void> syncHeadless(Repo repo) async {
       baseUrl: Uri.parse(stored.serverUrl),
       jar: CookieJar(stored.jar.cookies),
       token: stored.token,
+      accessClientId: stored.accessClientId,
+      accessClientSecret: stored.accessClientSecret,
     );
     final engine = SyncEngine(db: repo.db, client: client, clock: repo.clock);
     await engine.open();

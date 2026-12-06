@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../api/api_client.dart';
 import '../api/api_exception.dart';
 import '../app_state.dart';
 import '../auth/auth_service.dart';
@@ -24,6 +25,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   final _password = TextEditingController();
   final _token = TextEditingController();
   final _code = TextEditingController();
+  final _accessId = TextEditingController();
+  final _accessSecret = TextEditingController();
 
   Uri? _origin;
   ServerInfo? _info;
@@ -55,7 +58,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   @override
   void dispose() {
-    for (final c in [_server, _email, _password, _token, _code]) {
+    for (final c in [_server, _email, _password, _token, _code, _accessId, _accessSecret]) {
       c.dispose();
     }
     super.dispose();
@@ -87,13 +90,22 @@ class _ConnectScreenState extends State<ConnectScreen> {
     'invalid_server' || 'insecure_server' => e.message,
     'network' || 'timeout' =>
       'Could not reach the server. Check the address and your connection.',
+    'access_required' =>
+      'This server is protected by Cloudflare Access. Open "Cloudflare Access" below and enter a service token (Client ID and Secret) that has a Service Auth policy for this app.',
     'not_found' => 'That address is not an OpenTodo server.',
     _ => e.message,
   };
 
+  /// A client that carries the Cloudflare Access service token, when given.
+  ApiClient _newClient(Uri origin) => widget.state.newClient(
+    origin,
+    accessClientId: _accessId.text.trim(),
+    accessClientSecret: _accessSecret.text.trim(),
+  );
+
   Future<void> _connect() => _run(() async {
     final origin = AuthService.parseServer(_server.text);
-    final client = widget.state.newClient(origin);
+    final client = _newClient(origin);
     final info = await widget.state.probe(client);
     setState(() {
       _origin = origin;
@@ -102,7 +114,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   });
 
   Future<void> _signInPassword() => _run(() async {
-    final client = widget.state.newClient(_origin!);
+    final client = _newClient(_origin!);
     final outcome = await widget.state.signInWithPassword(
       client,
       _email.text,
@@ -119,7 +131,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   });
 
   Future<void> _submitCode() => _run(() async {
-    final client = widget.state.newClient(_origin!);
+    final client = _newClient(_origin!);
     await widget.state.finishMfa(
       client,
       _challenge!.challenge,
@@ -131,7 +143,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
   });
 
   Future<void> _signInToken() => _run(() async {
-    final client = widget.state.newClient(_origin!);
+    final client = _newClient(_origin!);
     await widget.state.signInWithToken(client, _token.text.trim());
     TextInput.finishAutofillContext();
     await _afterLocalSignIn();
@@ -353,6 +365,39 @@ class _ConnectScreenState extends State<ConnectScreen> {
         ],
       ),
     ],
+    Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: const Text('Cloudflare Access (optional)'),
+        subtitle: const Text('Only if the server sits behind Access'),
+        initiallyExpanded: _accessId.text.isNotEmpty,
+        children: [
+          TextField(
+            controller: _accessId,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
+              labelText: 'Access Client ID',
+              hintText: 'xxxx.access',
+              prefixIcon: Icon(Icons.badge_outlined),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _accessSecret,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            decoration: const InputDecoration(
+              labelText: 'Access Client Secret',
+              prefixIcon: Icon(Icons.key_outlined),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ),
     const SizedBox(height: 12),
     FilledButton(
       onPressed: _busy ? null : _connect,
